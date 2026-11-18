@@ -51,10 +51,7 @@ const Settings = () => {
       );
       setToggles(
         settingsPayload.toggles || {
-          twoFactor: false,
           darkMode: false,
-          weeklyDigest: true,
-          unusualActivity: true,
           budgetWarnings: false,
         }
       );

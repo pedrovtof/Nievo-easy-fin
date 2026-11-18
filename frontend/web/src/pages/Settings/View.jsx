@@ -24,7 +24,6 @@ import {
   SectionCard,
   SectionHeader,
   IconBadge,
-  DetailFieldBox,
 } from './styles';
 
 /**
@@ -137,29 +136,6 @@ const SettingsView = ({
                 </Box>
               </SectionHeader>
 
-              <Grid container spacing={2}>
-                <Grid item xs={12} sm={6}>
-                  <DetailFieldBox>
-                    <Typography variant="caption" color="secondary" sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                      Account Status
-                    </Typography>
-                    <Typography variant="subtitle1" color="primary" fontWeight={700}>
-                      {profile.status || 'ACTIVE'}
-                    </Typography>
-                  </DetailFieldBox>
-                </Grid>
-                <Grid item xs={12} sm={6}>
-                  <DetailFieldBox>
-                    <Typography variant="caption" color="secondary" sx={{ textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                      Registered Phone
-                    </Typography>
-                    <Typography variant="subtitle1" color="primary" fontWeight={700}>
-                      {formatUserPhone(profile.phone)}
-                    </Typography>
-                  </DetailFieldBox>
-                </Grid>
-              </Grid>
-
               <Box display="flex" flexDirection="column" gap={3}>
                 <Grid container spacing={2}>
                   <Grid item xs={12} sm={6}>
@@ -184,33 +160,27 @@ const SettingsView = ({
                       label="Phone Number"
                       value={profile.phone ?? ''}
                       onChange={(e) => onProfileChange('phone', e.target.value)}
-                      placeholder="Not registered"
+                      placeholder={formatUserPhone(profile.phone)}
                       fullWidth
                     />
                   </Grid>
                   <Grid item xs={12} sm={6}>
                     <TextField
-                      label="Status"
-                      value={profile.status || 'ACTIVE'}
-                      InputProps={{ readOnly: true }}
+                      select
+                      label="Default Currency"
+                      value={profile.currency}
+                      onChange={(e) => onProfileChange('currency', e.target.value)}
                       fullWidth
-                    />
+                      helperText="This will be the default currency for your budget reports."
+                    >
+                      <MenuItem value="USD">USD - United States Dollar</MenuItem>
+                      <MenuItem value="BRL">BRL - Brazilian Real</MenuItem>
+                      <MenuItem value="EUR">EUR - Euro</MenuItem>
+                      <MenuItem value="GBP">GBP - British Pound</MenuItem>
+                      <MenuItem value="CAD">CAD - Canadian Dollar</MenuItem>
+                    </TextField>
                   </Grid>
                 </Grid>
-                <TextField
-                  select
-                  label="Default Currency"
-                  value={profile.currency}
-                  onChange={(e) => onProfileChange('currency', e.target.value)}
-                  fullWidth
-                  helperText="This will be the default currency for your budget reports."
-                >
-                  <MenuItem value="USD">USD - United States Dollar</MenuItem>
-                  <MenuItem value="BRL">BRL - Brazilian Real</MenuItem>
-                  <MenuItem value="EUR">EUR - Euro</MenuItem>
-                  <MenuItem value="GBP">GBP - British Pound</MenuItem>
-                  <MenuItem value="CAD">CAD - Canadian Dollar</MenuItem>
-                </TextField>
               </Box>
             </SectionCard>
 
@@ -240,17 +210,6 @@ const SettingsView = ({
                 <Button variant="outlined" onClick={onChangePassword}>
                   Change Password
                 </Button>
-              </Box>
-              <Box display="flex" justifyContent="space-between" alignItems="center">
-                <Box>
-                  <Typography variant="body2" fontWeight="bold">
-                    Two-Factor Authentication (2FA)
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    Add an extra layer of security.
-                  </Typography>
-                </Box>
-                <Switch checked={toggles.twoFactor} onChange={() => onToggleChange('twoFactor')} />
               </Box>
             </SectionCard>
           </Box>
@@ -284,24 +243,6 @@ const SettingsView = ({
                 <Typography variant="body2" fontWeight="bold" mb={1}>
                   Notifications
                 </Typography>
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={toggles.weeklyDigest}
-                      onChange={() => onToggleChange('weeklyDigest')}
-                    />
-                  }
-                  label={<Typography variant="body2">Weekly Spending Digest</Typography>}
-                />
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={toggles.unusualActivity}
-                      onChange={() => onToggleChange('unusualActivity')}
-                    />
-                  }
-                  label={<Typography variant="body2">Unusual Activity Alerts</Typography>}
-                />
                 <FormControlLabel
                   control={
                     <Switch

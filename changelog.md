@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-11-18 - [FIX] - Remove duplicated user details and unset preference toggles from frontend Settings page (#72)
+
+Detalhes:
+
+- Remove duplicated Phone and User status fields and unset toggles (Two-Factor Authentication (2FA), Weekly Spending Digest, Unusual Activity Alerts) from Settings page View, Controller, and API service while keeping primary displays under The Silent Navigator design system, update frontend unit tests, and update README and MkDocs documentation - pedrovotf - 2026-11-18 - #72 - PENDING
+
 2026-11-16 - [NEW] - Add GET /api/public/v1/User/details endpoint and integrate user details in frontend Header and Settings (#69)
 
 Detalhes:

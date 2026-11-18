@@ -27,16 +27,21 @@ test('Settings Controller (index.jsx) fetches getUserDetails and normalizes name
   assert.match(controllerSource, /status:\s*raw\.status\s*\|\|\s*['"]ACTIVE['"]/);
 });
 
-test('Settings View (View.jsx) displays user details (name, email, phone, status) and complies with The Silent Navigator', () => {
+test('Settings View (View.jsx) displays primary user details without duplicated status/phone or unset toggles and complies with The Silent Navigator', () => {
   const viewSource = fs.readFileSync(path.join(__dirname, 'View.jsx'), 'utf-8');
   assert.match(viewSource, /export const formatUserPhone\s*=/);
   assert.match(viewSource, /ProfileHeroCard/);
   assert.match(viewSource, /User Details/);
-  assert.match(viewSource, /Account Status/);
-  assert.match(viewSource, /Registered Phone/);
   assert.match(viewSource, /formatUserPhone\(profile\.phone\)/);
   assert.match(viewSource, /label="Phone Number"/);
-  assert.match(viewSource, /label="Status"/);
+  assert.match(viewSource, /label=\{profile\.status\s*\|\|\s*['"]ACTIVE['"]\}/);
+
+  assert.doesNotMatch(viewSource, /Account Status/);
+  assert.doesNotMatch(viewSource, /Registered Phone/);
+  assert.doesNotMatch(viewSource, /label="Status"/);
+  assert.doesNotMatch(viewSource, /Two-Factor Authentication \(2FA\)/);
+  assert.doesNotMatch(viewSource, /Weekly Spending Digest/);
+  assert.doesNotMatch(viewSource, /Unusual Activity Alerts/);
 
   const stylesSource = fs.readFileSync(path.join(__dirname, 'styles.js'), 'utf-8');
   assert.doesNotMatch(stylesSource, /1px solid/);

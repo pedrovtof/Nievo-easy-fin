@@ -28,10 +28,7 @@ export const getSettingsData = async () => {
         currency: 'USD',
       },
       toggles: {
-        twoFactor: false,
         darkMode: false,
-        weeklyDigest: true,
-        unusualActivity: true,
         budgetWarnings: false,
       },
     },
