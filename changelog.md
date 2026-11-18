@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-11-18 - [FIX] - Remove ProfileHeroCard (Authenticated Account Holder banner) from frontend Settings page (#72)
+
+Detalhes:
+
+- Remove ProfileHeroCard banner ("Authenticated Account Holder") from Settings View, update Settings unit tests, and update MkDocs documentation - pedrovotf - 2026-11-18 - #72 - PENDING
+
 2026-11-18 - [FIX] - Make Email Address field read-only and disabled in frontend Settings page (#72)
 
 Detalhes:

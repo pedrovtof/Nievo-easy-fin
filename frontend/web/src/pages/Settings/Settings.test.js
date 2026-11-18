@@ -27,17 +27,17 @@ test('Settings Controller (index.jsx) fetches getUserDetails and normalizes name
   assert.match(controllerSource, /status:\s*raw\.status\s*\|\|\s*['"]ACTIVE['"]/);
 });
 
-test('Settings View (View.jsx) displays primary user details without duplicated status/phone or unset toggles and complies with The Silent Navigator', () => {
+test('Settings View (View.jsx) displays primary user details without duplicated status/phone, ProfileHeroCard, or unset toggles and complies with The Silent Navigator', () => {
   const viewSource = fs.readFileSync(path.join(__dirname, 'View.jsx'), 'utf-8');
   assert.match(viewSource, /export const formatUserPhone\s*=/);
-  assert.match(viewSource, /ProfileHeroCard/);
   assert.match(viewSource, /User Details/);
   assert.match(viewSource, /formatUserPhone\(profile\.phone\)/);
   assert.match(viewSource, /label="Phone Number"/);
-  assert.match(viewSource, /label=\{profile\.status\s*\|\|\s*['"]ACTIVE['"]\}/);
   assert.match(viewSource, /label="Email Address"[\s\S]*?disabled[\s\S]*?InputProps=\{\{\s*readOnly:\s*true\s*\}\}/);
   assert.doesNotMatch(viewSource, /onProfileChange\(['"]email['"]/);
 
+  assert.doesNotMatch(viewSource, /Authenticated Account Holder/);
+  assert.doesNotMatch(viewSource, /ProfileHeroCard/);
   assert.doesNotMatch(viewSource, /Account Status/);
   assert.doesNotMatch(viewSource, /Registered Phone/);
   assert.doesNotMatch(viewSource, /label="Status"/);
@@ -47,7 +47,6 @@ test('Settings View (View.jsx) displays primary user details without duplicated 
 
   const stylesSource = fs.readFileSync(path.join(__dirname, 'styles.js'), 'utf-8');
   assert.doesNotMatch(stylesSource, /1px solid/);
-  assert.match(stylesSource, /ProfileHeroCard/);
 });
 
 test('Header API and Controller integrate GET /api/public/v1/User/details to display authenticated user name and status', () => {

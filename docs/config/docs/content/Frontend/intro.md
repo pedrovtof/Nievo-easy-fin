@@ -58,7 +58,7 @@ flowchart TD
 | `/cards` | `Cards` | Protegida| `ProtectedRoute` | `GET / POST /api/public/v1/User/bank-card`<br>`GET /api/public/v1/Bank/card`<br>`GET /api/public/v1/Card/type`<br>`GET /api/public/v1/Card/flag` | Carteira de cartões do usuário, filtros por bandeira/banco e catálogo de cartões. |
 | `/budget` | `Budget` | Protegida| `ProtectedRoute` | `GET / POST /api/public/v1/User/goal` | Planejamento e criação de metas financeiras (valor fixo ou percentual). |
 | `/categories` | `Categories` | Protegida| `ProtectedRoute` | `GET / POST /api/public/v1/User/category`<br>`GET /api/public/v1/User/goal` | Hierarquia de categorias com vínculo exclusivo a Metas ou Categoria Pai. |
-| `/settings` | `Settings` | Protegida| `ProtectedRoute` | `GET /api/public/v1/User/details`<br>`POST /auth/change-password` | Exibição enxuta dos detalhes principais do usuário autenticado (`name`, `email` bloqueado para edição, `phone`, `status` no `ProfileHeroCard`), preferências de moeda/tema/alertas de orçamento e troca de senha, sem duplicações de status/telefone ou opções não implementadas. |
+| `/settings` | `Settings` | Protegida| `ProtectedRoute` | `GET /api/public/v1/User/details`<br>`POST /auth/change-password` | Exibição enxuta dos detalhes principais do usuário autenticado (`name`, `email` bloqueado para edição, `phone`), preferências de moeda/tema/alertas de orçamento e troca de senha, sem banners redundantes, duplicações de status/telefone ou opções não implementadas. |
 
 ---
 

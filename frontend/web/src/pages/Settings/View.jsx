@@ -9,18 +9,15 @@ import {
   Button,
   Grid,
   FormControlLabel,
-  Chip,
   Alert,
 } from '@mui/material';
 import PersonIcon from '@mui/icons-material/Person';
 import LockIcon from '@mui/icons-material/Lock';
 import TuneIcon from '@mui/icons-material/Tune';
 import SaveIcon from '@mui/icons-material/Save';
-import VerifiedUserIcon from '@mui/icons-material/VerifiedUser';
 import { useText } from '../../hooks/useText';
 import {
   SettingsContainer,
-  ProfileHeroCard,
   SectionCard,
   SectionHeader,
   IconBadge,
@@ -75,8 +72,6 @@ const SettingsView = ({
 
   if (!profile || !toggles) return null;
 
-  const isStatusActive = String(profile.status || '').toUpperCase() === 'ACTIVE';
-
   return (
     <SettingsContainer>
       <Box maxWidth={650}>
@@ -87,36 +82,6 @@ const SettingsView = ({
           Review your verified account details, security credentials, and personal preferences.
         </Typography>
       </Box>
-
-      <ProfileHeroCard>
-        <Box display="flex" flexDirection="column" gap={0.5}>
-          <Typography
-            variant="caption"
-            sx={{ opacity: 0.85, textTransform: 'uppercase', letterSpacing: 1 }}
-          >
-            Authenticated Account Holder
-          </Typography>
-          <Typography variant="h2" sx={{ color: '#ffffff' }}>
-            {profile.fullName || 'Nievo User'}
-          </Typography>
-          <Typography variant="body2" sx={{ opacity: 0.9 }}>
-            {profile.email}
-          </Typography>
-        </Box>
-        <Box display="flex" alignItems="center" gap={1.5}>
-          <Chip
-            icon={<VerifiedUserIcon style={{ color: '#ffffff' }} fontSize="small" />}
-            label={profile.status || 'ACTIVE'}
-            sx={{
-              bgcolor: isStatusActive ? 'rgba(200, 246, 197, 0.22)' : 'rgba(255, 218, 214, 0.22)',
-              color: '#ffffff',
-              fontWeight: 700,
-              letterSpacing: 0.5,
-              textTransform: 'uppercase',
-            }}
-          />
-        </Box>
-      </ProfileHeroCard>
 
       <Grid container spacing={4}>
         <Grid item xs={12} md={7}>
