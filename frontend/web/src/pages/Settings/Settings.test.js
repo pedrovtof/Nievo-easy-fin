@@ -35,6 +35,8 @@ test('Settings View (View.jsx) displays primary user details without duplicated 
   assert.match(viewSource, /formatUserPhone\(profile\.phone\)/);
   assert.match(viewSource, /label="Phone Number"/);
   assert.match(viewSource, /label=\{profile\.status\s*\|\|\s*['"]ACTIVE['"]\}/);
+  assert.match(viewSource, /label="Email Address"[\s\S]*?disabled[\s\S]*?InputProps=\{\{\s*readOnly:\s*true\s*\}\}/);
+  assert.doesNotMatch(viewSource, /onProfileChange\(['"]email['"]/);
 
   assert.doesNotMatch(viewSource, /Account Status/);
   assert.doesNotMatch(viewSource, /Registered Phone/);

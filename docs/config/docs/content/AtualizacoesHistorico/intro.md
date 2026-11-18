@@ -31,8 +31,9 @@ timeline
 
 ### 📅 Novembro / 2026 — Limpeza da Página de Configurações (#72), Detalhes do Usuário (#69), Valores Decimais em Transações (#66), Situação de Transações (#65), Integração Web Core API, Submódulo Nievo-AI e Correção de Unicidade de Cartões (#55)
 * **Issue #72 — Branch `fix/card-72-remove-duplicated-settings`:**
-  - **Remoção de Campos Duplicados e Opções Não Implementadas na Página Settings:**
+  - **Remoção de Campos Duplicados, Bloqueio de Edição de E-mail e Remoção de Opções Não Implementadas na Página Settings:**
     - Remoção das exibições duplicadas de `Phone` e `User status` em `frontend/web/src/pages/Settings/View.jsx` (mantendo a exibição principal do status no badge de `ProfileHeroCard` e do telefone no campo `Phone Number` da seção `User Details` seguindo o Design System *"The Silent Navigator"*).
+    - Bloqueio do campo `Email Address` (`disabled` e `readOnly`) em `View.jsx` e proteção contra alteração de `email` em `index.jsx`.
     - Remoção dos toggles não implementados (`Two-Factor Authentication (2FA)`, `Weekly Spending Digest` e `Unusual Activity Alerts`) em `View.jsx`, `index.jsx` e `api.js`.
     - Atualização da suíte de testes unitários do Frontend (`Settings.test.js`).
 

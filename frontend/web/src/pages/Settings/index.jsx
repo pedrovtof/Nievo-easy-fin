@@ -67,6 +67,7 @@ const Settings = () => {
   }, [fetchData]);
 
   const handleProfileChange = (key, value) => {
+    if (key === 'email') return;
     setProfile((prev) => ({ ...prev, [key]: value }));
   };
 

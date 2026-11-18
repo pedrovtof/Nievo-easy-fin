@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-11-18 - [FIX] - Make Email Address field read-only and disabled in frontend Settings page (#72)
+
+Detalhes:
+
+- Disable and lock Email Address input in Settings View and guard handleProfileChange against email modifications in Settings Controller, update frontend unit tests, and update MkDocs documentation - pedrovotf - 2026-11-18 - #72 - PENDING
+
 2026-11-18 - [FIX] - Remove duplicated user details and unset preference toggles from frontend Settings page (#72)
 
 Detalhes:

@@ -151,7 +151,8 @@ const SettingsView = ({
                       label="Email Address"
                       type="email"
                       value={profile.email}
-                      onChange={(e) => onProfileChange('email', e.target.value)}
+                      disabled
+                      InputProps={{ readOnly: true }}
                       fullWidth
                     />
                   </Grid>
