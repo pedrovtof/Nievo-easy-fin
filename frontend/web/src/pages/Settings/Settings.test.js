@@ -18,16 +18,22 @@ test('Settings API service exposes getUserDetails calling GET /api/public/v1/Use
   assert.match(apiSource, /coreApi\.get\(['"]\/api\/public\/v1\/User\/details['"]\)/);
 });
 
-test('Settings Controller (index.jsx) fetches getUserDetails and normalizes name, email, phone, and status', () => {
+test('Settings Controller (index.jsx) fetches getUserDetails, normalizes name, email, phone, and status, and fixes currency to BRL', () => {
   const controllerSource = fs.readFileSync(path.join(__dirname, 'index.jsx'), 'utf-8');
   assert.match(controllerSource, /getUserDetails/);
   assert.match(controllerSource, /export const normalizeUserDetailsProfile\s*=/);
   assert.match(controllerSource, /fullName:\s*raw\.name\s*\|\|\s*raw\.fullName/);
   assert.match(controllerSource, /phone:\s*raw\.phone/);
   assert.match(controllerSource, /status:\s*raw\.status\s*\|\|\s*['"]ACTIVE['"]/);
+  assert.match(controllerSource, /currency:\s*['"]BRL['"]/);
+  assert.doesNotMatch(controllerSource, /['"]USD['"]/);
+
+  const apiSource = fs.readFileSync(path.join(__dirname, 'api.js'), 'utf-8');
+  assert.match(apiSource, /currency:\s*['"]BRL['"]/);
+  assert.doesNotMatch(apiSource, /['"]USD['"]/);
 });
 
-test('Settings View (View.jsx) displays primary user details without duplicated status/phone, ProfileHeroCard, or unset toggles and complies with The Silent Navigator', () => {
+test('Settings View (View.jsx) displays primary user details without Default Currency selector, duplicated status/phone, ProfileHeroCard, or unset toggles and complies with The Silent Navigator', () => {
   const viewSource = fs.readFileSync(path.join(__dirname, 'View.jsx'), 'utf-8');
   assert.match(viewSource, /export const formatUserPhone\s*=/);
   assert.match(viewSource, /User Details/);
@@ -35,6 +41,9 @@ test('Settings View (View.jsx) displays primary user details without duplicated 
   assert.match(viewSource, /label="Phone Number"/);
   assert.match(viewSource, /label="Email Address"[\s\S]*?disabled[\s\S]*?InputProps=\{\{\s*readOnly:\s*true\s*\}\}/);
   assert.doesNotMatch(viewSource, /onProfileChange\(['"]email['"]/);
+  assert.doesNotMatch(viewSource, /Default Currency/);
+  assert.doesNotMatch(viewSource, /onProfileChange\(['"]currency['"]/);
+  assert.doesNotMatch(viewSource, /United States Dollar/);
 
   assert.doesNotMatch(viewSource, /Authenticated Account Holder/);
   assert.doesNotMatch(viewSource, /ProfileHeroCard/);
@@ -47,6 +56,28 @@ test('Settings View (View.jsx) displays primary user details without duplicated 
 
   const stylesSource = fs.readFileSync(path.join(__dirname, 'styles.js'), 'utf-8');
   assert.doesNotMatch(stylesSource, /1px solid/);
+});
+
+test('All financial views (Dashboard, Transactions, Budget, Categories) display Brazilian Real (R$) instead of USD ($)', () => {
+  const dashboardView = fs.readFileSync(path.join(__dirname, '../Dashboard/View.jsx'), 'utf-8');
+  assert.match(dashboardView, /R\$\s*\{data\.totalBalance\.toFixed\(2\)\}/);
+  assert.match(dashboardView, /\+R\$\s*\{data\.income\.toFixed\(2\)\}/);
+  assert.match(dashboardView, /-R\$\s*\{data\.expenses\.toFixed\(2\)\}/);
+  assert.doesNotMatch(dashboardView, /\$\{data\.(totalBalance|income|expenses)/);
+
+  const transactionsView = fs.readFileSync(path.join(__dirname, '../Transactions/View.jsx'), 'utf-8');
+  assert.match(transactionsView, /R\$\s*\{formatTransactionAmount\(tx\.amount\)\}/);
+  assert.match(transactionsView, /label="Amount \(R\$\)"/);
+  assert.doesNotMatch(transactionsView, /label="Amount \(\$\)"/);
+
+  const budgetView = fs.readFileSync(path.join(__dirname, '../Budget/View.jsx'), 'utf-8');
+  assert.match(budgetView, /R\$\s*\{totalMonetaryTarget\.toLocaleString\('pt-BR'/);
+  assert.match(budgetView, /R\$\s*\$\{Number\(goal\.amount\)\.toLocaleString\('pt-BR'/);
+  assert.match(budgetView, /Target Amount \(R\$\)/);
+  assert.doesNotMatch(budgetView, /Target Amount \(\$\)/);
+
+  const categoriesView = fs.readFileSync(path.join(__dirname, '../Categories/View.jsx'), 'utf-8');
+  assert.match(categoriesView, /R\$\s*\$\{g\.amount\}/);
 });
 
 test('Header API and Controller integrate GET /api/public/v1/User/details to display authenticated user name and status', () => {

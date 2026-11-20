@@ -14,7 +14,7 @@ export const normalizeUserDetailsProfile = (raw = {}) => ({
   email: raw.email || '',
   phone: raw.phone !== null && raw.phone !== undefined ? String(raw.phone) : '',
   status: raw.status || 'ACTIVE',
-  currency: raw.currency || 'USD',
+  currency: 'BRL',
 });
 
 /**
@@ -67,7 +67,7 @@ const Settings = () => {
   }, [fetchData]);
 
   const handleProfileChange = (key, value) => {
-    if (key === 'email') return;
+    if (key === 'email' || key === 'currency') return;
     setProfile((prev) => ({ ...prev, [key]: value }));
   };
 

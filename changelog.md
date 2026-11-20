@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-11-20 - [FIX] - Remove Default Currency selector from Settings and standardize currency display to Brazilian Real (BRL / R$) across frontend views (#72)
+
+Detalhes:
+
+- Remove Default Currency selector from Settings View, fix currency to BRL in Settings Controller and API service, replace USD ($) with Brazilian Real (R$) across Dashboard, Transactions, Budget, Categories, and MockGuidePopup views, update frontend unit tests, and update README and MkDocs documentation - pedrovotf - 2026-11-20 - #72 - PENDING
+
 2026-11-18 - [FIX] - Remove ProfileHeroCard (Authenticated Account Holder banner) from frontend Settings page (#72)
 
 Detalhes:

@@ -25,7 +25,7 @@ export const getSettingsData = async () => {
         email: payload.email || '',
         phone: payload.phone ?? '',
         status: payload.status || 'ACTIVE',
-        currency: 'USD',
+        currency: 'BRL',
       },
       toggles: {
         darkMode: false,

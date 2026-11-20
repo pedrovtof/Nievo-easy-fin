@@ -4,7 +4,6 @@ import {
   Box,
   CircularProgress,
   TextField,
-  MenuItem,
   Switch,
   Button,
   Grid,
@@ -129,22 +128,6 @@ const SettingsView = ({
                       placeholder={formatUserPhone(profile.phone)}
                       fullWidth
                     />
-                  </Grid>
-                  <Grid item xs={12} sm={6}>
-                    <TextField
-                      select
-                      label="Default Currency"
-                      value={profile.currency}
-                      onChange={(e) => onProfileChange('currency', e.target.value)}
-                      fullWidth
-                      helperText="This will be the default currency for your budget reports."
-                    >
-                      <MenuItem value="USD">USD - United States Dollar</MenuItem>
-                      <MenuItem value="BRL">BRL - Brazilian Real</MenuItem>
-                      <MenuItem value="EUR">EUR - Euro</MenuItem>
-                      <MenuItem value="GBP">GBP - British Pound</MenuItem>
-                      <MenuItem value="CAD">CAD - Canadian Dollar</MenuItem>
-                    </TextField>
                   </Grid>
                 </Grid>
               </Box>

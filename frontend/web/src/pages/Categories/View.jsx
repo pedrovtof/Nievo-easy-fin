@@ -255,7 +255,7 @@ const CategoriesView = ({
               >
                 {goals.map((g) => (
                   <MenuItem key={g.id} value={g.id}>
-                    {g.name} ({g.is_percent ? `${g.amount}%` : `$${g.amount}`})
+                    {g.name} ({g.is_percent ? `${g.amount}%` : `R$ ${g.amount}`})
                   </MenuItem>
                 ))}
               </TextField>
