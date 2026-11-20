@@ -424,4 +424,32 @@ public class CoreUserService : Controller, ICoreUserService
 
         return Ok(new ResponseApiSucess(response));
     }
+
+    /// <summary>
+    /// Updates the authenticated user's profile configuration (full name, phone, and budget alert preference).
+    /// </summary>
+    /// <param name="request">PatchUserRequest containing the user configuration updates.</param>
+    /// <returns>IActionResult</returns>
+    public async Task<IActionResult> PatchUser(PatchUserRequest request)
+    {
+        var validatorResult = await new PatchUserValidatorAsync().ValidateAsync(request);
+        if (!validatorResult.IsValid)
+            return BadRequest(
+                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
+            );
+
+        var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
+        if (user == null)
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.PATCHUSERASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
+            ));
+
+        bool updateUser = await _userModel.UpdateUserConfigAsync(user.Id, request.BudgetAlert, request.FullName, request.Phone);
+        if (!updateUser)
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.PATCHUSERASYNC_CORESERVICE_400_NOTUPDATED.GetDescription() }
+            ));
+
+        return Ok(new ResponseApiSucess(EnumErrosApi.PATCHUSERASYNC_CORESERVICE_200_UPDATED.GetDescription()));
+    }
 }

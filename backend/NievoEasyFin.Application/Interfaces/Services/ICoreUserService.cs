@@ -54,5 +54,10 @@ namespace NievoEasyFin.Application.Interfaces.Services
         /// Get user details
         /// </summary>
         Task<IActionResult> GetUserDetails([FromBody] GetUserDetailsRequest request);
+
+        /// <summary>
+        /// Update user details
+        /// </summary>
+        Task<IActionResult> PatchUser([FromBody] PatchUserRequest request);
     }
 }

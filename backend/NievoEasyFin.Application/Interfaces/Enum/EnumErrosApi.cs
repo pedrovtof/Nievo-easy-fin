@@ -1184,4 +1184,41 @@ public enum EnumErrosApi
     GETUSERDETAILSYASYNC_CORESERVICE_404_USER_NOT_FOUND,
 
     #endregion
+
+    #region 
+
+    /// <summary>
+    /// Please validate the user.
+    /// </summary>
+    [Description("Please validate the user.")]
+    PATCHUSERASYNC_CORESERVICE_404_USER_NOT_FOUND,
+
+    /// <summary>
+    /// Budget warning null.
+    /// </summary>
+    PATCHUSERASYNC_CORESERVICE_400_BUDGET_NULL,
+
+    /// <summary>
+    /// Name empty or null
+    /// </summary>
+    PATCHUSERASYNC_CORESERVICE_400_FULLNAME_NULL_OR_EMPTY,
+
+    /// <summary>
+    /// Invalid phone, must be null or with size equals to 11 => 11 11111 1111
+    /// </summary>
+    PATCHUSERASYNC_CORESERVICE_400_PHONE_INVALID,
+
+    /// <summary>
+    /// There was an error during updated the user settings.
+    /// </summary>
+    [Description("There was an error during updated the user settings.")]
+    PATCHUSERASYNC_CORESERVICE_400_NOTUPDATED,
+
+    /// <summary>
+    /// Updated with sucess.
+    /// </summary>
+    [Description("Updated with sucess.")]
+    PATCHUSERASYNC_CORESERVICE_200_UPDATED,
+
+    #endregion
 }

@@ -11,14 +11,21 @@ const __dirname = path.dirname(__filename);
  * Unit and integration test suite for User Details endpoint (/api/public/v1/User/details)
  * across Settings page, Header navigation, and mockData interceptor.
  */
-test('Settings API service exposes getUserDetails calling GET /api/public/v1/User/details via coreApi', () => {
+test('Settings API service exposes getUserDetails calling GET /api/public/v1/User/details and patchUser/updateSettings calling PATCH /api/public/v1/User via coreApi', () => {
   const apiSource = fs.readFileSync(path.join(__dirname, 'api.js'), 'utf-8');
   assert.match(apiSource, /import\s*\{[^}]*coreApi[^}]*\}\s*from\s*['"]\.\.\/\.\.\/services\/api['"]/);
   assert.match(apiSource, /export const getUserDetails\s*=/);
   assert.match(apiSource, /coreApi\.get\(['"]\/api\/public\/v1\/User\/details['"]\)/);
+  assert.match(apiSource, /export const parsePatchUserPhone\s*=/);
+  assert.match(apiSource, /export const patchUser\s*=/);
+  assert.match(apiSource, /export const updateSettings\s*=/);
+  assert.match(apiSource, /coreApi\.patch\(['"]\/api\/public\/v1\/User['"]/);
+  assert.match(apiSource, /full_name:/);
+  assert.match(apiSource, /phone:\s*parsePatchUserPhone\(rawPhone\)/);
+  assert.match(apiSource, /budget_alert:\s*budgetAlert/);
 });
 
-test('Settings Controller (index.jsx) fetches getUserDetails, normalizes name, email, phone, and status, and fixes currency to BRL', () => {
+test('Settings Controller (index.jsx) fetches getUserDetails, normalizes name, email, phone, and status, fixes currency to BRL, and sends PATCH payload on save', () => {
   const controllerSource = fs.readFileSync(path.join(__dirname, 'index.jsx'), 'utf-8');
   assert.match(controllerSource, /getUserDetails/);
   assert.match(controllerSource, /export const normalizeUserDetailsProfile\s*=/);
@@ -27,6 +34,9 @@ test('Settings Controller (index.jsx) fetches getUserDetails, normalizes name, e
   assert.match(controllerSource, /status:\s*raw\.status\s*\|\|\s*['"]ACTIVE['"]/);
   assert.match(controllerSource, /currency:\s*['"]BRL['"]/);
   assert.doesNotMatch(controllerSource, /['"]USD['"]/);
+  assert.match(controllerSource, /full_name:\s*profile\.fullName/);
+  assert.match(controllerSource, /phone:\s*profile\.phone/);
+  assert.match(controllerSource, /budget_alert:\s*toggles\.budgetWarnings/);
 
   const apiSource = fs.readFileSync(path.join(__dirname, 'api.js'), 'utf-8');
   assert.match(apiSource, /currency:\s*['"]BRL['"]/);
@@ -108,7 +118,7 @@ test('Header API and Controller integrate GET /api/public/v1/User/details to dis
   assert.match(headerViewSource, /userStatus/);
 });
 
-test('Mock interceptor (mockData.js) supports GET /User/details returning email, name, phone, and status', () => {
+test('Mock interceptor (mockData.js) supports GET /User/details and PATCH /User', () => {
   const mockSource = fs.readFileSync(
     path.join(__dirname, '../../services/mockData.js'),
     'utf-8'
@@ -118,4 +128,7 @@ test('Mock interceptor (mockData.js) supports GET /User/details returning email,
   assert.match(mockSource, /name:\s*currentUser\.name/);
   assert.match(mockSource, /phone:\s*currentUser\.phone\s*\?\?\s*null/);
   assert.match(mockSource, /status:\s*currentUser\.status\s*\|\|\s*['"]ACTIVE['"]/);
+  assert.match(mockSource, /method\s*===\s*['"]patch['"]/);
+  assert.match(mockSource, /body\.full_name/);
+  assert.match(mockSource, /body\.budget_alert/);
 });

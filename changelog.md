@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-11-20 - [NEW] - Add PATCH /api/public/v1/User endpoint and integrate user settings update in frontend Settings page (#72)
+
+Detalhes:
+
+- Implement PATCH /api/public/v1/User in UserController, CoreUserService, and UserModel with PatchUserRequest, PatchUserValidatorAsync, and Alembic migration 85784eaa0427_add_new_user_prop_for_budget_alert, integrate patchUser/updateSettings ({ full_name, phone, budget_alert }) in frontend Settings page and mockData.js, add backend and frontend unit/integration tests, and update README, MkDocs documentation, and Mermaid/DBML diagrams - pedrovotf - 2026-11-20 - #72 - PENDING
+
 2026-11-20 - [FIX] - Tighten vertical spacing between Save Changes and Cancel buttons in Settings action card (#72)
 
 Detalhes:

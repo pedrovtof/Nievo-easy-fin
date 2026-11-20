@@ -77,10 +77,14 @@ const Settings = () => {
 
   const handleSave = async () => {
     try {
-      await updateSettings({ profile, toggles });
+      await updateSettings({
+        full_name: profile.fullName,
+        phone: profile.phone,
+        budget_alert: toggles.budgetWarnings,
+      });
       alert('Settings saved successfully!');
-    } catch {
-      alert('Failed to save settings.');
+    } catch (err) {
+      alert(err.response?.data?.messages?.[0] || 'Failed to save settings.');
     }
   };
 
