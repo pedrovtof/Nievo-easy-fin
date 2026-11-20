@@ -8,6 +8,7 @@ import {
   Button,
   FormControlLabel,
   Alert,
+  Snackbar,
 } from '@mui/material';
 import PersonIcon from '@mui/icons-material/Person';
 import LockIcon from '@mui/icons-material/Lock';
@@ -47,6 +48,8 @@ const SettingsView = ({
   toggles,
   loading,
   error,
+  notification,
+  onCloseNotification,
   globalDarkMode,
   onGlobalDarkModeToggle,
   onProfileChange,
@@ -72,6 +75,22 @@ const SettingsView = ({
 
   return (
     <SettingsContainer>
+      <Snackbar
+        open={Boolean(notification?.open)}
+        autoHideDuration={4000}
+        onClose={onCloseNotification}
+        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
+      >
+        <Alert
+          onClose={onCloseNotification}
+          severity={notification?.severity || 'success'}
+          variant="filled"
+          sx={{ width: '100%' }}
+        >
+          {notification?.message}
+        </Alert>
+      </Snackbar>
+
       <Box maxWidth={650}>
         <Typography variant="h2" color="primary">
           {t('Settings.title')}

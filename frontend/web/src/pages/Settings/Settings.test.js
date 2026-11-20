@@ -25,7 +25,7 @@ test('Settings API service exposes getUserDetails calling GET /api/public/v1/Use
   assert.match(apiSource, /budget_alert:\s*budgetAlert/);
 });
 
-test('Settings Controller (index.jsx) fetches getUserDetails, normalizes name, email, phone, and status, fixes currency to BRL, and sends PATCH payload on save', () => {
+test('Settings Controller (index.jsx) fetches getUserDetails, normalizes name, email, phone, and status, fixes currency to BRL, sends PATCH payload on save, and uses top notification popup instead of browser alert()', () => {
   const controllerSource = fs.readFileSync(path.join(__dirname, 'index.jsx'), 'utf-8');
   assert.match(controllerSource, /getUserDetails/);
   assert.match(controllerSource, /export const normalizeUserDetailsProfile\s*=/);
@@ -37,19 +37,22 @@ test('Settings Controller (index.jsx) fetches getUserDetails, normalizes name, e
   assert.match(controllerSource, /full_name:\s*profile\.fullName/);
   assert.match(controllerSource, /phone:\s*profile\.phone/);
   assert.match(controllerSource, /budget_alert:\s*toggles\.budgetWarnings/);
+  assert.match(controllerSource, /setNotification\(/);
+  assert.doesNotMatch(controllerSource, /\balert\s*\(/);
 
   const apiSource = fs.readFileSync(path.join(__dirname, 'api.js'), 'utf-8');
   assert.match(apiSource, /currency:\s*['"]BRL['"]/);
   assert.doesNotMatch(apiSource, /['"]USD['"]/);
 });
 
-test('Settings View (View.jsx) displays primary user details in a stacked vertical layout without Default Currency selector, duplicated status/phone, ProfileHeroCard, or unset toggles and complies with The Silent Navigator', () => {
+test('Settings View (View.jsx) displays primary user details in a stacked vertical layout with top Snackbar popup and without Default Currency selector, duplicated status/phone, ProfileHeroCard, or unset toggles and complies with The Silent Navigator', () => {
   const viewSource = fs.readFileSync(path.join(__dirname, 'View.jsx'), 'utf-8');
   assert.match(viewSource, /export const formatUserPhone\s*=/);
   assert.match(viewSource, /User Details/);
   assert.match(viewSource, /formatUserPhone\(profile\.phone\)/);
   assert.match(viewSource, /label="Phone Number"/);
   assert.match(viewSource, /label="Email Address"[\s\S]*?disabled[\s\S]*?InputProps=\{\{\s*readOnly:\s*true\s*\}\}/);
+  assert.match(viewSource, /<Snackbar[\s\S]*?anchorOrigin=\{\{\s*vertical:\s*['"]top['"],\s*horizontal:\s*['"]center['"]\s*\}\}/);
   assert.doesNotMatch(viewSource, /onProfileChange\(['"]email['"]/);
   assert.doesNotMatch(viewSource, /Default Currency/);
   assert.doesNotMatch(viewSource, /onProfileChange\(['"]currency['"]/);

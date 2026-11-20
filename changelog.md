@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-11-20 - [FIX] - Replace browser alert() on Settings save with top-screen Snackbar notification popup (#72)
+
+Detalhes:
+
+- Remove native browser alert() calls in Settings Controller and add a top-centered MUI Snackbar + Alert popup in Settings View to display API response feedback, update frontend unit tests, and update MkDocs documentation - pedrovotf - 2026-11-20 - #72 - PENDING
+
 2026-11-20 - [NEW] - Add PATCH /api/public/v1/User endpoint and integrate user settings update in frontend Settings page (#72)
 
 Detalhes:
