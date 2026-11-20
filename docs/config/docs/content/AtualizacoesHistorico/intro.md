@@ -31,7 +31,8 @@ timeline
 
 ### 📅 Novembro / 2026 — Limpeza da Página de Configurações (#72), Detalhes do Usuário (#69), Valores Decimais em Transações (#66), Situação de Transações (#65), Integração Web Core API, Submódulo Nievo-AI e Correção de Unicidade de Cartões (#55)
 * **Issue #72 — Branch `fix/card-72-remove-duplicated-settings`:**
-  - **Remoção de Campos Duplicados, Banner Redundante, Bloqueio de Edição de E-mail, Padronização da Moeda Brasileira (`BRL` / `R$`) e Remoção de Opções Não Implementadas na Página Settings:**
+  - **Remoção de Campos Duplicados, Banner Redundante, Bloqueio de Edição de E-mail, Layout Vertical Empilhado, Padronização da Moeda Brasileira (`BRL` / `R$`) e Remoção de Opções Não Implementadas na Página Settings:**
+    - Reorganização do layout da página `Settings` (`frontend/web/src/pages/Settings/View.jsx`) para empilhar verticalmente tanto os cards de seção (`User Details`, `Security`, `Preferences` e ações) quanto os campos de perfil (`Full Name`, `Email Address`, `Phone Number`), substituindo a disposição lado a lado em múltiplas colunas.
     - Remoção do seletor `Default Currency` da página `Settings` (`frontend/web/src/pages/Settings/View.jsx`), fixação da moeda em `BRL` no controlador e serviço (`index.jsx`, `api.js`) e padronização de todos os valores monetários exibidos nas telas do Frontend (`Dashboard`, `Transactions`, `Budget`, `Categories` e `MockGuidePopup`) para Real Brasileiro (`R$`).
     - Remoção do banner redundante `ProfileHeroCard` ("Authenticated Account Holder") e das exibições duplicadas de `Phone` e `User status` em `frontend/web/src/pages/Settings/View.jsx` (mantendo a exibição do status no `Header` principal e do telefone no campo `Phone Number` da seção `User Details` seguindo o Design System *"The Silent Navigator"*).
     - Bloqueio do campo `Email Address` (`disabled` e `readOnly`) em `View.jsx` e proteção contra alteração de `email` em `index.jsx`.

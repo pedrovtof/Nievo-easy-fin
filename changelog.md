@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-11-20 - [FIX] - Stack Settings section cards and User Details fields vertically instead of side-by-side (#72)
+
+Detalhes:
+
+- Replace multi-column Grid layout in Settings View with a stacked vertical layout for both section cards (User Details, Security, Preferences, Actions) and profile fields (Full Name, Email Address, Phone Number), update frontend unit tests, and update MkDocs documentation - pedrovotf - 2026-11-20 - #72 - PENDING
+
 2026-11-20 - [FIX] - Remove Default Currency selector from Settings and standardize currency display to Brazilian Real (BRL / R$) across frontend views (#72)
 
 Detalhes:

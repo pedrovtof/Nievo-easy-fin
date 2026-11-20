@@ -6,7 +6,6 @@ import {
   TextField,
   Switch,
   Button,
-  Grid,
   FormControlLabel,
   Alert,
 } from '@mui/material';
@@ -38,7 +37,7 @@ export const formatUserPhone = (phone) => {
 /**
  * Settings View Template
  * Pure presentation component for displaying authenticated user details (name, email, phone, status)
- * and editing preferences under The Silent Navigator design system.
+ * and editing preferences in a stacked single-column layout under The Silent Navigator design system.
  *
  * @param {Object} props - Properties mapping state and handlers from the Controller.
  * @returns {JSX.Element} The rendered visual layer of the Settings page.
@@ -82,147 +81,131 @@ const SettingsView = ({
         </Typography>
       </Box>
 
-      <Grid container spacing={4}>
-        <Grid item xs={12} md={7}>
-          <Box display="flex" flexDirection="column" gap={4}>
-            <SectionCard>
-              <SectionHeader>
-                <IconBadge>
-                  <PersonIcon />
-                </IconBadge>
-                <Box>
-                  <Typography variant="h6" color="primary" fontWeight="bold">
-                    User Details
-                  </Typography>
-                  <Typography variant="caption" color="secondary">
-                    Synchronized from your Nievo EasyFin profile
-                  </Typography>
-                </Box>
-              </SectionHeader>
+      <Box display="flex" flexDirection="column" gap={4}>
+        <SectionCard>
+          <SectionHeader>
+            <IconBadge>
+              <PersonIcon />
+            </IconBadge>
+            <Box>
+              <Typography variant="h6" color="primary" fontWeight="bold">
+                User Details
+              </Typography>
+              <Typography variant="caption" color="secondary">
+                Synchronized from your Nievo EasyFin profile
+              </Typography>
+            </Box>
+          </SectionHeader>
 
-              <Box display="flex" flexDirection="column" gap={3}>
-                <Grid container spacing={2}>
-                  <Grid item xs={12} sm={6}>
-                    <TextField
-                      label="Full Name"
-                      value={profile.fullName}
-                      onChange={(e) => onProfileChange('fullName', e.target.value)}
-                      fullWidth
-                    />
-                  </Grid>
-                  <Grid item xs={12} sm={6}>
-                    <TextField
-                      label="Email Address"
-                      type="email"
-                      value={profile.email}
-                      disabled
-                      InputProps={{ readOnly: true }}
-                      fullWidth
-                    />
-                  </Grid>
-                  <Grid item xs={12} sm={6}>
-                    <TextField
-                      label="Phone Number"
-                      value={profile.phone ?? ''}
-                      onChange={(e) => onProfileChange('phone', e.target.value)}
-                      placeholder={formatUserPhone(profile.phone)}
-                      fullWidth
-                    />
-                  </Grid>
-                </Grid>
-              </Box>
-            </SectionCard>
-
-            <SectionCard>
-              <SectionHeader>
-                <IconBadge>
-                  <LockIcon />
-                </IconBadge>
-                <Box>
-                  <Typography variant="h6" color="primary" fontWeight="bold">
-                    Security
-                  </Typography>
-                  <Typography variant="caption" color="secondary">
-                    Manage authentication and account protection
-                  </Typography>
-                </Box>
-              </SectionHeader>
-              <Box display="flex" justifyContent="space-between" alignItems="center">
-                <Box>
-                  <Typography variant="body2" fontWeight="bold">
-                    Password
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    Protected with PBKDF2 cryptographic hashing
-                  </Typography>
-                </Box>
-                <Button variant="outlined" onClick={onChangePassword}>
-                  Change Password
-                </Button>
-              </Box>
-            </SectionCard>
+          <Box display="flex" flexDirection="column" gap={3}>
+            <TextField
+              label="Full Name"
+              value={profile.fullName}
+              onChange={(e) => onProfileChange('fullName', e.target.value)}
+              fullWidth
+            />
+            <TextField
+              label="Email Address"
+              type="email"
+              value={profile.email}
+              disabled
+              InputProps={{ readOnly: true }}
+              fullWidth
+            />
+            <TextField
+              label="Phone Number"
+              value={profile.phone ?? ''}
+              onChange={(e) => onProfileChange('phone', e.target.value)}
+              placeholder={formatUserPhone(profile.phone)}
+              fullWidth
+            />
           </Box>
-        </Grid>
+        </SectionCard>
 
-        <Grid item xs={12} md={5}>
-          <Box display="flex" flexDirection="column" gap={4}>
-            <SectionCard>
-              <SectionHeader>
-                <IconBadge>
-                  <TuneIcon />
-                </IconBadge>
-                <Box>
-                  <Typography variant="h6" color="primary" fontWeight="bold">
-                    Preferences
-                  </Typography>
-                  <Typography variant="caption" color="secondary">
-                    Customize display theme and notification alerts
-                  </Typography>
-                </Box>
-              </SectionHeader>
+        <SectionCard>
+          <SectionHeader>
+            <IconBadge>
+              <LockIcon />
+            </IconBadge>
+            <Box>
+              <Typography variant="h6" color="primary" fontWeight="bold">
+                Security
+              </Typography>
+              <Typography variant="caption" color="secondary">
+                Manage authentication and account protection
+              </Typography>
+            </Box>
+          </SectionHeader>
+          <Box display="flex" justifyContent="space-between" alignItems="center">
+            <Box>
+              <Typography variant="body2" fontWeight="bold">
+                Password
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                Protected with PBKDF2 cryptographic hashing
+              </Typography>
+            </Box>
+            <Button variant="outlined" onClick={onChangePassword}>
+              Change Password
+            </Button>
+          </Box>
+        </SectionCard>
 
-              <Box display="flex" justifyContent="space-between" alignItems="center">
-                <Typography variant="body2" fontWeight="bold">
-                  Dark Mode
-                </Typography>
-                <Switch checked={globalDarkMode} onChange={onGlobalDarkModeToggle} />
-              </Box>
+        <SectionCard>
+          <SectionHeader>
+            <IconBadge>
+              <TuneIcon />
+            </IconBadge>
+            <Box>
+              <Typography variant="h6" color="primary" fontWeight="bold">
+                Preferences
+              </Typography>
+              <Typography variant="caption" color="secondary">
+                Customize display theme and notification alerts
+              </Typography>
+            </Box>
+          </SectionHeader>
 
-              <Box mt={1} display="flex" flexDirection="column" gap={1}>
-                <Typography variant="body2" fontWeight="bold" mb={1}>
-                  Notifications
-                </Typography>
-                <FormControlLabel
-                  control={
-                    <Switch
-                      checked={toggles.budgetWarnings}
-                      onChange={() => onToggleChange('budgetWarnings')}
-                    />
-                  }
-                  label={<Typography variant="body2">Budget Limit Warnings</Typography>}
+          <Box display="flex" justifyContent="space-between" alignItems="center">
+            <Typography variant="body2" fontWeight="bold">
+              Dark Mode
+            </Typography>
+            <Switch checked={globalDarkMode} onChange={onGlobalDarkModeToggle} />
+          </Box>
+
+          <Box mt={1} display="flex" flexDirection="column" gap={1}>
+            <Typography variant="body2" fontWeight="bold" mb={1}>
+              Notifications
+            </Typography>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={toggles.budgetWarnings}
+                  onChange={() => onToggleChange('budgetWarnings')}
                 />
-              </Box>
-            </SectionCard>
-
-            <SectionCard>
-              <Button
-                variant="contained"
-                color="primary"
-                startIcon={<SaveIcon />}
-                fullWidth
-                size="large"
-                onClick={onSave}
-                sx={{ mb: 1 }}
-              >
-                Save Changes
-              </Button>
-              <Button variant="text" color="inherit" fullWidth size="large">
-                Cancel
-              </Button>
-            </SectionCard>
+              }
+              label={<Typography variant="body2">Budget Limit Warnings</Typography>}
+            />
           </Box>
-        </Grid>
-      </Grid>
+        </SectionCard>
+
+        <SectionCard>
+          <Button
+            variant="contained"
+            color="primary"
+            startIcon={<SaveIcon />}
+            fullWidth
+            size="large"
+            onClick={onSave}
+            sx={{ mb: 1 }}
+          >
+            Save Changes
+          </Button>
+          <Button variant="text" color="inherit" fullWidth size="large">
+            Cancel
+          </Button>
+        </SectionCard>
+      </Box>
     </SettingsContainer>
   );
 };

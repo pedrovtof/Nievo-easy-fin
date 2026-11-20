@@ -33,7 +33,7 @@ test('Settings Controller (index.jsx) fetches getUserDetails, normalizes name, e
   assert.doesNotMatch(apiSource, /['"]USD['"]/);
 });
 
-test('Settings View (View.jsx) displays primary user details without Default Currency selector, duplicated status/phone, ProfileHeroCard, or unset toggles and complies with The Silent Navigator', () => {
+test('Settings View (View.jsx) displays primary user details in a stacked vertical layout without Default Currency selector, duplicated status/phone, ProfileHeroCard, or unset toggles and complies with The Silent Navigator', () => {
   const viewSource = fs.readFileSync(path.join(__dirname, 'View.jsx'), 'utf-8');
   assert.match(viewSource, /export const formatUserPhone\s*=/);
   assert.match(viewSource, /User Details/);
@@ -44,6 +44,9 @@ test('Settings View (View.jsx) displays primary user details without Default Cur
   assert.doesNotMatch(viewSource, /Default Currency/);
   assert.doesNotMatch(viewSource, /onProfileChange\(['"]currency['"]/);
   assert.doesNotMatch(viewSource, /United States Dollar/);
+  assert.doesNotMatch(viewSource, /md=\{7\}/);
+  assert.doesNotMatch(viewSource, /md=\{5\}/);
+  assert.doesNotMatch(viewSource, /sm=\{6\}/);
 
   assert.doesNotMatch(viewSource, /Authenticated Account Holder/);
   assert.doesNotMatch(viewSource, /ProfileHeroCard/);
