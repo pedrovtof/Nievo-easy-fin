@@ -189,7 +189,7 @@ const SettingsView = ({
           </Box>
         </SectionCard>
 
-        <SectionCard>
+        <SectionCard sx={{ gap: 1 }}>
           <Button
             variant="contained"
             color="primary"
@@ -197,7 +197,6 @@ const SettingsView = ({
             fullWidth
             size="large"
             onClick={onSave}
-            sx={{ mb: 1 }}
           >
             Save Changes
           </Button>

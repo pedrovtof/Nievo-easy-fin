@@ -47,6 +47,8 @@ test('Settings View (View.jsx) displays primary user details in a stacked vertic
   assert.doesNotMatch(viewSource, /md=\{7\}/);
   assert.doesNotMatch(viewSource, /md=\{5\}/);
   assert.doesNotMatch(viewSource, /sm=\{6\}/);
+  assert.match(viewSource, /SectionCard\s+sx=\{\{\s*gap:\s*1\s*\}\}/);
+  assert.doesNotMatch(viewSource, /sx=\{\{\s*mb:\s*1\s*\}\}/);
 
   assert.doesNotMatch(viewSource, /Authenticated Account Holder/);
   assert.doesNotMatch(viewSource, /ProfileHeroCard/);

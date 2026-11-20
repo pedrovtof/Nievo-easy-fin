@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-11-20 - [FIX] - Tighten vertical spacing between Save Changes and Cancel buttons in Settings action card (#72)
+
+Detalhes:
+
+- Reduce SectionCard gap to 1 (8px) and remove extra mb: 1 margin between Save Changes and Cancel buttons in Settings View, update frontend unit tests, and update MkDocs documentation - pedrovotf - 2026-11-20 - #72 - PENDING
+
 2026-11-20 - [FIX] - Stack Settings section cards and User Details fields vertically instead of side-by-side (#72)
 
 Detalhes:
