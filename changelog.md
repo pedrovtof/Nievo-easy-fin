@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-11-23 - [NEW] - Create reusable NotificationPopup component with 3500ms default timeout and integrate in Settings (#72)
+
+Detalhes:
+
+- Create reusable NotificationPopup component (index.jsx, View.jsx, styles.js, NotificationPopup.test.js) with DEFAULT_NOTIFICATION_TIMEOUT = 3500 ms (3.5s) and integrate it in Settings View, update Settings unit tests, and update README and MkDocs documentation - pedrovotf - 2026-11-23 - #72 - PENDING
+
 2026-11-20 - [FIX] - Replace browser alert() on Settings save with top-screen Snackbar notification popup (#72)
 
 Detalhes:

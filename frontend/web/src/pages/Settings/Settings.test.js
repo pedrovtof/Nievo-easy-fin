@@ -52,7 +52,8 @@ test('Settings View (View.jsx) displays primary user details in a stacked vertic
   assert.match(viewSource, /formatUserPhone\(profile\.phone\)/);
   assert.match(viewSource, /label="Phone Number"/);
   assert.match(viewSource, /label="Email Address"[\s\S]*?disabled[\s\S]*?InputProps=\{\{\s*readOnly:\s*true\s*\}\}/);
-  assert.match(viewSource, /<Snackbar[\s\S]*?anchorOrigin=\{\{\s*vertical:\s*['"]top['"],\s*horizontal:\s*['"]center['"]\s*\}\}/);
+  assert.match(viewSource, /import\s+NotificationPopup\s+from\s+['"]\.\.\/\.\.\/components\/NotificationPopup['"]/);
+  assert.match(viewSource, /<NotificationPopup[\s\S]*?notification=\{notification\}[\s\S]*?onClose=\{onCloseNotification\}/);
   assert.doesNotMatch(viewSource, /onProfileChange\(['"]email['"]/);
   assert.doesNotMatch(viewSource, /Default Currency/);
   assert.doesNotMatch(viewSource, /onProfileChange\(['"]currency['"]/);

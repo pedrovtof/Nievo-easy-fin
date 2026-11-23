@@ -8,12 +8,12 @@ import {
   Button,
   FormControlLabel,
   Alert,
-  Snackbar,
 } from '@mui/material';
 import PersonIcon from '@mui/icons-material/Person';
 import LockIcon from '@mui/icons-material/Lock';
 import TuneIcon from '@mui/icons-material/Tune';
 import SaveIcon from '@mui/icons-material/Save';
+import NotificationPopup from '../../components/NotificationPopup';
 import { useText } from '../../hooks/useText';
 import {
   SettingsContainer,
@@ -75,21 +75,10 @@ const SettingsView = ({
 
   return (
     <SettingsContainer>
-      <Snackbar
-        open={Boolean(notification?.open)}
-        autoHideDuration={4000}
+      <NotificationPopup
+        notification={notification}
         onClose={onCloseNotification}
-        anchorOrigin={{ vertical: 'top', horizontal: 'center' }}
-      >
-        <Alert
-          onClose={onCloseNotification}
-          severity={notification?.severity || 'success'}
-          variant="filled"
-          sx={{ width: '100%' }}
-        >
-          {notification?.message}
-        </Alert>
-      </Snackbar>
+      />
 
       <Box maxWidth={650}>
         <Typography variant="h2" color="primary">
