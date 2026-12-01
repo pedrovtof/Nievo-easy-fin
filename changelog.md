@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-01 - [BUILD] - Update Nievo-AI submodule and configure new agents, skills, and project-scoped MCP (#74)
+
+Detalhes:
+
+- Update Nievo-AI submodule on branch develop to 8883d83, create relative symbolic links in .agents/skills/ for 13 new skills and in .agents/agents/ for 5 custom agents, scaffold project-scoped MCP plugin files (.agents/plugins/nievo/plugin.json, mcp_config.example.json, mcp_secrets_example.txt) with .gitignore protection for mcp_secrets.env and mcp_config.json, and align GEMINI.md directives - pedrovotf - 2026-12-01 - #74 - PENDING
+
 2026-11-25 - [BUILD] - Update Nievo-AI submodule to develop and link new backend generation skills
 
 Detalhes:
