@@ -287,7 +287,7 @@ const TransactionsView = ({
                     sx={{ fontSize: '1.25rem' }}
                     color={isIncome ? 'success.main' : 'primary.main'}
                   >
-                    {isIncome ? '+' : '-'}${formatTransactionAmount(tx.amount)}
+                    {isIncome ? '+' : '-'}R$ {formatTransactionAmount(tx.amount)}
                   </Typography>
                   <Typography variant="caption" color="secondary" display="block">
                     {tx.user_bank_nickname || tx.bank_name}
@@ -329,7 +329,7 @@ const TransactionsView = ({
             <Grid container spacing={2}>
               <Grid item xs={12} sm={6}>
                 <TextField
-                  label="Amount ($)"
+                  label="Amount (R$)"
                   type="number"
                   placeholder="0.00"
                   inputProps={{ min: 0.01, step: '0.01' }}

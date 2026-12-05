@@ -16,8 +16,8 @@ public class UserEntity
     [Column("email", TypeName = "VARCHAR(100)")]
     public string? Email { get; set; }
 
-    [Column("phone", TypeName = "INT")]
-    public int? Phone { get; set; }
+    [Column("phone", TypeName = "BIGINT")]
+    public long? Phone { get; set; }
 
     [Column("status_id", TypeName = "INT")]
     public int? StatusId { get; set; }
@@ -30,4 +30,7 @@ public class UserEntity
 
     [Column("updated_at", TypeName = "TIMESTAMP")]
     public DateTime? UpdatedAt { get; set; }
+
+    [Column("budget_warning", TypeName = "BOOL")]
+    public bool? BudgetWarning { get; set; }
 }

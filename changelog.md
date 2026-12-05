@@ -4,6 +4,59 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-11-23 - [NEW] - Create reusable NotificationPopup component with 3500ms default timeout and integrate in Settings (#72)
+
+Detalhes:
+
+- Create reusable NotificationPopup component (index.jsx, View.jsx, styles.js, NotificationPopup.test.js) with DEFAULT_NOTIFICATION_TIMEOUT = 3500 ms (3.5s) and integrate it in Settings View, update Settings unit tests, and update README and MkDocs documentation - pedrovotf - 2026-11-23 - #72 - PENDING
+
+2026-11-20 - [FIX] - Replace browser alert() on Settings save with top-screen Snackbar notification popup (#72)
+
+Detalhes:
+
+- Remove native browser alert() calls in Settings Controller and add a top-centered MUI Snackbar + Alert popup in Settings View to display API response feedback, update frontend unit tests, and update MkDocs documentation - pedrovotf - 2026-11-20 - #72 - PENDING
+
+2026-11-20 - [NEW] - Add PATCH /api/public/v1/User endpoint and integrate user settings update in frontend Settings page (#72)
+
+Detalhes:
+
+- Implement PATCH /api/public/v1/User in UserController, CoreUserService, and UserModel with PatchUserRequest, PatchUserValidatorAsync, and Alembic migration 85784eaa0427_add_new_user_prop_for_budget_alert, integrate patchUser/updateSettings ({ full_name, phone, budget_alert }) in frontend Settings page and mockData.js, add backend and frontend unit/integration tests, and update README, MkDocs documentation, and Mermaid/DBML diagrams - pedrovotf - 2026-11-20 - #72 - PENDING
+
+2026-11-20 - [FIX] - Tighten vertical spacing between Save Changes and Cancel buttons in Settings action card (#72)
+
+Detalhes:
+
+- Reduce SectionCard gap to 1 (8px) and remove extra mb: 1 margin between Save Changes and Cancel buttons in Settings View, update frontend unit tests, and update MkDocs documentation - pedrovotf - 2026-11-20 - #72 - PENDING
+
+2026-11-20 - [FIX] - Stack Settings section cards and User Details fields vertically instead of side-by-side (#72)
+
+Detalhes:
+
+- Replace multi-column Grid layout in Settings View with a stacked vertical layout for both section cards (User Details, Security, Preferences, Actions) and profile fields (Full Name, Email Address, Phone Number), update frontend unit tests, and update MkDocs documentation - pedrovotf - 2026-11-20 - #72 - PENDING
+
+2026-11-20 - [FIX] - Remove Default Currency selector from Settings and standardize currency display to Brazilian Real (BRL / R$) across frontend views (#72)
+
+Detalhes:
+
+- Remove Default Currency selector from Settings View, fix currency to BRL in Settings Controller and API service, replace USD ($) with Brazilian Real (R$) across Dashboard, Transactions, Budget, Categories, and MockGuidePopup views, update frontend unit tests, and update README and MkDocs documentation - pedrovotf - 2026-11-20 - #72 - PENDING
+
+2026-11-18 - [FIX] - Remove ProfileHeroCard (Authenticated Account Holder banner) from frontend Settings page (#72)
+
+Detalhes:
+
+- Remove ProfileHeroCard banner ("Authenticated Account Holder") from Settings View, update Settings unit tests, and update MkDocs documentation - pedrovotf - 2026-11-18 - #72 - PENDING
+
+2026-11-18 - [FIX] - Make Email Address field read-only and disabled in frontend Settings page (#72)
+
+Detalhes:
+
+- Disable and lock Email Address input in Settings View and guard handleProfileChange against email modifications in Settings Controller, update frontend unit tests, and update MkDocs documentation - pedrovotf - 2026-11-18 - #72 - PENDING
+
+2026-11-18 - [FIX] - Remove duplicated user details and unset preference toggles from frontend Settings page (#72)
+
+Detalhes:
+
+- Remove duplicated Phone and User status fields and unset toggles (Two-Factor Authentication (2FA), Weekly Spending Digest, Unusual Activity Alerts) from Settings page View, Controller, and API service while keeping primary displays under The Silent Navigator design system, update frontend unit tests, and update README and MkDocs documentation - pedrovotf - 2026-11-18 - #72 - PENDING
 2026-12-01 - [BUILD] - Update Nievo-AI submodule and configure new agents, skills, and project-scoped MCP (#74)
 
 Detalhes:

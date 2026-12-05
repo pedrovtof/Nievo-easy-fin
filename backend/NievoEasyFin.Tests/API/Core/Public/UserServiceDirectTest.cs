@@ -364,4 +364,115 @@ public class UserServiceDirectTest : AccountsServiceTestBase
         details.Phone.Should().Be(existingUser.Phone);
         details.UserStatus.Should().Be("ACTIVE");
     }
+
+    /// <summary>
+    /// Verifies that PatchUser returns BadRequest when full_name is empty.
+    /// </summary>
+    [Fact(DisplayName = "PatchUser When FullName Is Empty Returns BadRequest")]
+    public async Task PatchUser_WhenFullNameIsEmpty_ReturnsBadRequest()
+    {
+        // Arrange
+        var request = new PatchUserRequestBuilder().WithFullName("");
+        var (origin, replica) = CreateSharedCoreContexts();
+        var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
+        var service = CreateUserService(origin, replica, authOrigin, authReplica);
+
+        // Act
+        var result = await service.PatchUser(request);
+
+        // Assert
+        result.Should().BeOfType<BadRequestObjectResult>();
+        var badRequest = (BadRequestObjectResult)result;
+        var response = (ResponseApiError)badRequest.Value!;
+        response.Messages.Should().NotBeEmpty();
+    }
+
+    /// <summary>
+    /// Verifies that PatchUser returns BadRequest when phone length is not 11 digits.
+    /// </summary>
+    [Fact(DisplayName = "PatchUser When Phone Length Is Invalid Returns BadRequest")]
+    public async Task PatchUser_WhenPhoneIsInvalid_ReturnsBadRequest()
+    {
+        // Arrange
+        var request = new PatchUserRequestBuilder().WithPhone(12345);
+        var (origin, replica) = CreateSharedCoreContexts();
+        var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
+        var service = CreateUserService(origin, replica, authOrigin, authReplica);
+
+        // Act
+        var result = await service.PatchUser(request);
+
+        // Assert
+        result.Should().BeOfType<BadRequestObjectResult>();
+        var badRequest = (BadRequestObjectResult)result;
+        var response = (ResponseApiError)badRequest.Value!;
+        response.Messages.Should().NotBeEmpty();
+    }
+
+    /// <summary>
+    /// Verifies that PatchUser returns NotFound when the authenticated user is not found in the database.
+    /// </summary>
+    [Fact(DisplayName = "PatchUser When User Not Found Returns NotFound")]
+    public async Task PatchUser_WhenUserNotFound_ReturnsNotFound()
+    {
+        // Arrange
+        var request = new PatchUserRequestBuilder().WithEmail("missing@nievo.com");
+        var (origin, replica) = CreateSharedCoreContexts();
+        var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
+        var service = CreateUserService(origin, replica, authOrigin, authReplica);
+
+        // Act
+        var result = await service.PatchUser(request);
+
+        // Assert
+        result.Should().BeOfType<NotFoundObjectResult>();
+        var notFound = (NotFoundObjectResult)result;
+        var response = (ResponseApiError)notFound.Value!;
+        response.Messages.Should().Contain(EnumErrosApi.PATCHUSERASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription());
+    }
+
+    /// <summary>
+    /// Verifies that PatchUser updates the user's name, phone, and budget warning flag in the database and returns Ok.
+    /// </summary>
+    [Fact(DisplayName = "PatchUser With Valid Active User Updates User And Returns Ok")]
+    public async Task PatchUser_WithValidActiveUser_UpdatesAndReturnsOk()
+    {
+        // Arrange
+        var (origin, replica) = CreateSharedCoreContexts();
+        var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
+
+        var existingUser = UserEntityFaker.Create().Generate();
+        existingUser.Email = "patchuser@nievo.com";
+        existingUser.Name = "Old Name";
+        existingUser.Phone = 11900001111;
+        existingUser.BudgetWarning = false;
+        existingUser.StatusId = (int)EnumUserStatus.ACTIVE;
+        authOrigin.Users.Add(existingUser);
+
+        await authOrigin.SaveChangesAsync();
+        await DbContextMockFactory.SyncToAttachedDatabasesAsync(authOrigin);
+
+        var request = new PatchUserRequestBuilder()
+            .WithEmail(existingUser.Email)
+            .WithFullName("Updated Name")
+            .WithPhone(11988887777)
+            .WithBudgetAlert(true);
+
+        var service = CreateUserService(origin, replica, authOrigin, authReplica);
+
+        // Act
+        var result = await service.PatchUser(request);
+
+        // Assert
+        result.Should().BeOfType<OkObjectResult>();
+        var okResult = (OkObjectResult)result;
+        var response = (ResponseApiSucess)okResult.Value!;
+        response.Data.Should().Be(EnumErrosApi.PATCHUSERASYNC_CORESERVICE_200_UPDATED.GetDescription());
+
+        var updatedInDb = await authOrigin.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == existingUser.Id);
+        updatedInDb.Should().NotBeNull();
+        updatedInDb!.Name.Should().Be("Updated Name");
+        updatedInDb.Phone.Should().Be(11988887777);
+        updatedInDb.BudgetWarning.Should().BeTrue();
+    }
 }

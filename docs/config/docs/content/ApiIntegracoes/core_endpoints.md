@@ -257,7 +257,7 @@ Retorna os dados cadastrais e o status atual do usuário autenticado (`user_deta
     "data": {
       "email": "demo@nievo.com",
       "name": "Mock User",
-      "phone": 119876543,
+      "phone": 11987654321,
       "status": "ACTIVE"
     }
   }
@@ -308,6 +308,139 @@ sequenceDiagram
             Controller -->>- Client: 200 OK (ResponseApiSucess)
         end
     end
+```
+
+---
+
+### 8.2. `PATCH /api/public/v1/User`
+Atualiza os dados cadastrais editáveis (`full_name`, `phone`) e a preferência de alerta de orçamento (`budget_alert`) do usuário autenticado na tabela `user_details.user`, consumido pelo botão **Save Changes** da página `Settings`.
+
+- **Headers:** `Authorization: Bearer <token_jwt>` (o `UserController` extrai a claim `email` do token via `JsonWebTokenService`).
+- **Corpo da Requisição (`PatchUserRequest`):**
+  ```json
+  {
+    "full_name": "Mock User",
+    "phone": 11987654321,
+    "budget_alert": true
+  }
+  ```
+- **Regras de Validação (`PatchUserValidatorAsync`):**
+  - `full_name`: Obrigatório e não vazio (`PATCHUSERASYNC_CORESERVICE_400_FULLNAME_NULL_OR_EMPTY`).
+  - `phone`: Opcional (`long?`), porém quando informado deve conter exatamente 11 dígitos (`PATCHUSERASYNC_CORESERVICE_400_PHONE_INVALID`).
+  - `budget_alert`: Booleano obrigatório (`PATCHUSERASYNC_CORESERVICE_400_BUDGET_NULL`).
+- **Respostas:**
+  - `200 OK`: Configurações do usuário atualizadas com sucesso (`PATCHUSERASYNC_CORESERVICE_200_UPDATED` — `"Updated with sucess."`).
+  - `400 Bad Request`: Campos obrigatórios ausentes ou telefone inválido (`PATCHUSERASYNC_CORESERVICE_400_FULLNAME_NULL_OR_EMPTY`, `PATCHUSERASYNC_CORESERVICE_400_PHONE_INVALID`, `PATCHUSERASYNC_CORESERVICE_400_BUDGET_NULL`).
+  - `404 Not Found`: Usuário não encontrado/inativo (`PATCHUSERASYNC_CORESERVICE_404_USER_NOT_FOUND`) ou falha na atualização (`PATCHUSERASYNC_CORESERVICE_400_NOTUPDATED`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Cliente (Frontend - Settings)
+    box Application Layer (Core)
+        participant Controller as UserController
+        participant JwtService as JsonWebTokenService
+        participant Service as CoreUserService
+        participant Validator as PatchUserValidatorAsync
+    end
+    box Data Access Layer
+        participant UserModel as UserModel
+        participant DB as PostgreSQL (AuthOrigin / AuthReplica - user_details)
+    end
+
+    Client ->>+ Controller: PATCH /api/public/v1/User (JWT + PatchUserRequest)
+    Controller ->>+ JwtService: GetClaimValue(authorization, "email")
+    JwtService -->>- Controller: email
+    Controller ->> Controller: request.SetEmail(email)
+    Controller ->>+ Service: PatchUser(request)
+    Service ->>+ Validator: ValidateAsync(request)
+    Validator -->>- Service: ValidationResult
+
+    alt Payload Inválido (full_name vazio ou phone != 11 dígitos)
+        Service -->> Controller: 400 BadRequest (ResponseApiError)
+        Controller -->> Client: 400 BadRequest
+    else Payload Válido
+        Service ->>+ UserModel: GetUserByEmailAsync(email)
+        UserModel ->>+ DB: SELECT FROM user_details."user" WHERE email = @email AND status_id = ACTIVE
+        DB -->>- UserModel: UserEntity / null
+        UserModel -->>- Service: UserEntity / null
+
+        alt Usuário Não Encontrado
+            Service -->> Controller: 404 NotFound (PATCHUSERASYNC_CORESERVICE_404_USER_NOT_FOUND)
+            Controller -->> Client: 404 NotFound
+        else Usuário Ativo Encontrado
+            Service ->>+ UserModel: UpdateUserConfigAsync(user.Id, budgetAlert, fullName, phone)
+            UserModel ->>+ DB: UPDATE user_details."user" SET budget_warning, phone, name, updated_at WHERE id = @userId
+            DB -->>- UserModel: rowsAffected
+            UserModel -->>- Service: bool (rowsAffected > 0)
+
+            alt Nenhuma Linha Atualizada
+                Service -->> Controller: 404 NotFound (PATCHUSERASYNC_CORESERVICE_400_NOTUPDATED)
+                Controller -->> Client: 404 NotFound
+            else Atualização Concluída
+                Service -->>- Controller: 200 OK (PATCHUSERASYNC_CORESERVICE_200_UPDATED)
+                Controller -->>- Client: 200 OK (ResponseApiSucess)
+            end
+        end
+    end
+```
+
+```mermaid
+classDiagram
+    class UserController {
+        -ICoreUserService _userService
+        -JsonWebTokenService _jsonWebTokenService
+        +GetUserDetails(string authorization, GetUserDetailsRequest request) Task~IActionResult~
+        +PatchUser(string authorization, PatchUserRequest request) Task~IActionResult~
+    }
+
+    class ICoreUserService {
+        <<interface>>
+        +GetUserDetails(GetUserDetailsRequest request) Task~IActionResult~
+        +PatchUser(PatchUserRequest request) Task~IActionResult~
+    }
+
+    class CoreUserService {
+        -UserModel _userModel
+        +GetUserDetails(GetUserDetailsRequest request) Task~IActionResult~
+        +PatchUser(PatchUserRequest request) Task~IActionResult~
+    }
+
+    class PatchUserRequest {
+        +string FullName
+        +long? Phone
+        +bool BudgetAlert
+        +SetEmail(string email) void
+        +GetEmail() string
+    }
+
+    class PatchUserValidatorAsync {
+        +ValidateAsync(PatchUserRequest instance) Task~ValidationResult~
+    }
+
+    class UserModel {
+        +GetUserByEmailAsync(string email, int statusId) Task~UserEntity~
+        +GetUserDetailsByEmail(string email, EnumUserStatus userStatus) Task~UserDetailsViews~
+        +UpdateUserConfigAsync(int userId, bool budgetAlert, string fullName, long? phone) Task~bool~
+    }
+
+    class UserEntity {
+        +int Id
+        +string? Name
+        +string? Email
+        +long? Phone
+        +int? StatusId
+        +bool? BudgetWarning
+        +DateTime? CreatedAt
+        +DateTime? UpdatedAt
+    }
+
+    UserController --> ICoreUserService : delegates
+    CoreUserService ..|> ICoreUserService : implements
+    CoreUserService --> PatchUserValidatorAsync : validates
+    CoreUserService --> PatchUserRequest : consumes
+    CoreUserService --> UserModel : queries & updates
+    UserModel --|> UserEntity : inherits
 ```
 
 ---

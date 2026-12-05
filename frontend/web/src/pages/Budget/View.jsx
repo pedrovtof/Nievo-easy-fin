@@ -90,7 +90,7 @@ const BudgetView = ({
             {t('Budget.totalBudget')}
           </Typography>
           <Typography variant="h1" sx={{ color: '#ffffff' }}>
-            ${totalMonetaryTarget.toLocaleString('en-US', { minimumFractionDigits: 2 })}
+            R$ {totalMonetaryTarget.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
           </Typography>
           <Typography variant="body2" sx={{ opacity: 0.85 }}>
             Combined monetary goals across active plans
@@ -173,7 +173,7 @@ const BudgetView = ({
                       <Typography variant="h3" color="primary">
                         {goal.is_percent
                           ? `${goal.amount}%`
-                          : `$${Number(goal.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })}`}
+                          : `R$ ${Number(goal.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`}
                       </Typography>
                       <Typography variant="caption" color="secondary" fontWeight={600}>
                         {t('Budget.spent')}
@@ -228,7 +228,7 @@ const BudgetView = ({
             />
 
             <TextField
-              label={formData.is_percent ? 'Target Percentage (%)' : 'Target Amount ($)'}
+              label={formData.is_percent ? 'Target Percentage (%)' : 'Target Amount (R$)'}
               type="number"
               inputProps={{ min: 1 }}
               value={formData.amount}

@@ -28,15 +28,15 @@ const DashboardView = ({ data, loading, error }) => {
       <SummaryGrid>
         <SummaryCard variant="primary">
           <Typography variant="body2" color="secondary">{t('Dashboard.totalBalance')}</Typography>
-          <Typography variant="h2" color="primary">${data.totalBalance.toFixed(2)}</Typography>
+          <Typography variant="h2" color="primary">R$ {data.totalBalance.toFixed(2)}</Typography>
         </SummaryCard>
         <SummaryCard>
           <Typography variant="body2" color="secondary">{t('Dashboard.income')}</Typography>
-          <Typography variant="h3" color="success.main">+${data.income.toFixed(2)}</Typography>
+          <Typography variant="h3" color="success.main">+R$ {data.income.toFixed(2)}</Typography>
         </SummaryCard>
         <SummaryCard>
           <Typography variant="body2" color="secondary">{t('Dashboard.expenses')}</Typography>
-          <Typography variant="h3" color="error.main">-${data.expenses.toFixed(2)}</Typography>
+          <Typography variant="h3" color="error.main">-R$ {data.expenses.toFixed(2)}</Typography>
         </SummaryCard>
       </SummaryGrid>
 
@@ -54,7 +54,7 @@ const DashboardView = ({ data, loading, error }) => {
               <Box display="flex" alignItems="center" gap={2}>
                 <Chip label={tx.category} size="small" variant="outlined" />
                 <Typography variant="body1" fontWeight={600} color={tx.amount > 0 ? 'success.main' : 'error.main'}>
-                  {tx.amount > 0 ? '+' : ''}{tx.amount.toFixed(2)}
+                  {tx.amount > 0 ? '+' : '-'}R$ {Math.abs(tx.amount).toFixed(2)}
                 </Typography>
               </Box>
             </TransactionItem>

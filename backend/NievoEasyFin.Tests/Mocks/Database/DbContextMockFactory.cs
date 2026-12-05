@@ -104,7 +104,8 @@ public static class DbContextMockFactory
                     status_id INTEGER,
                     password TEXT,
                     created_at TEXT,
-                    updated_at TEXT
+                    updated_at TEXT,
+                    budget_warning INTEGER
                 );
                 CREATE TABLE user_details.user_status (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,

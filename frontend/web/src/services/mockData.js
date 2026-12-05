@@ -1,7 +1,7 @@
 // This file intercepts the Axios requests when VITE_USE_MOCK is true.
 
 let mockUsers = [
-  { id: 1, name: 'Mock User', email: 'demo@nievo.com', phone: 119876543, status: 'ACTIVE', password: 'password123' }
+  { id: 1, name: 'Mock User', email: 'demo@nievo.com', phone: 11987654321, status: 'ACTIVE', budget_alert: false, password: 'password123' }
 ];
 
 let mockCatalogBanks = [
@@ -376,7 +376,52 @@ export const setupMockAdapter = (apiClient) => {
               name: currentUser.name,
               phone: currentUser.phone ?? null,
               status: currentUser.status || 'ACTIVE',
+              budget_alert: Boolean(currentUser.budget_alert),
             },
+          },
+        };
+      }
+
+    // --- CORE: PATCH USER (/api/public/v1/User) ---
+    } else if (/\/User\/?$/i.test(url) && method === 'patch') {
+      const body = parseBody(config.data);
+      const currentUser = mockUsers[mockUsers.length - 1] || mockUsers[0];
+      const fullName = String(body.full_name ?? '').trim();
+      const phone = body.phone === null || body.phone === undefined || body.phone === '' ? null : Number(body.phone);
+
+      if (!currentUser) {
+        error.mockData = {
+          status: 404,
+          data: {
+            success: false,
+            messages: ['Please validate the user.'],
+          },
+        };
+      } else if (!fullName) {
+        error.mockData = {
+          status: 400,
+          data: {
+            success: false,
+            messages: ["'Full Name' must not be empty."],
+          },
+        };
+      } else if (phone !== null && (Number.isNaN(phone) || String(phone).length !== 11)) {
+        error.mockData = {
+          status: 400,
+          data: {
+            success: false,
+            messages: ['Invalid phone, must be null or with size equals to 11.'],
+          },
+        };
+      } else {
+        currentUser.name = fullName;
+        currentUser.phone = phone;
+        currentUser.budget_alert = Boolean(body.budget_alert);
+        error.mockData = {
+          status: 200,
+          data: {
+            success: true,
+            data: 'Updated with sucess.',
           },
         };
       }
