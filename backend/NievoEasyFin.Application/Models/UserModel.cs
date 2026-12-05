@@ -177,7 +177,7 @@ public class UserModel : UserEntity
                 .SetProperty(u => u.UpdatedAt, DateTime.Now)
             );
 
-        return rowsAffected > 0 ? true : false; ;
+        return rowsAffected > 0;
     }
 
     /// <summary>

@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-05 - [REFACTOR] - Simplify boolean return in UserModel.UpdateUserConfigAsync (#72)
+
+Detalhes:
+
+- Simplify ternary boolean return expression and remove redundant semicolon in UserModel.UpdateUserConfigAsync (rowsAffected > 0) - pedrovotf - 2026-12-05 - #72 - PENDING
+
 2026-12-05 - [FIX] - Fix typo in PATCHUSERASYNC_CORESERVICE_200_UPDATED success description (#72)
 
 Detalhes:
