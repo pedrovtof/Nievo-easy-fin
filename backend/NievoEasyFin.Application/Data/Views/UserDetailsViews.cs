@@ -20,7 +20,7 @@ namespace NievoEasyFin.Application.Data.Views
         /// <summary>
         /// Phone
         /// </summary>
-        public int? Phone { get; set; }
+        public long? Phone { get; set; }
 
         /// <summary>
         /// UserStatus

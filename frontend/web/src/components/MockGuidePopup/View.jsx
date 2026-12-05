@@ -75,9 +75,9 @@ const MockGuidePopupView = ({ open, mockData, onOpen, onClose, onCopy }) => {
             Dashboard Data
           </Typography>
           <Box p={2.5} bgcolor="surface.main" borderRadius={2}>
-            <MockField label="Total Balance" value={mockData?.dashboard?.totalBalance} onCopy={onCopy} />
-            <MockField label="Income" value={mockData?.dashboard?.income} onCopy={onCopy} />
-            <MockField label="Expenses" value={mockData?.dashboard?.expenses} onCopy={onCopy} />
+            <MockField label="Total Balance (R$)" value={mockData?.dashboard?.totalBalance} onCopy={onCopy} />
+            <MockField label="Income (R$)" value={mockData?.dashboard?.income} onCopy={onCopy} />
+            <MockField label="Expenses (R$)" value={mockData?.dashboard?.expenses} onCopy={onCopy} />
           </Box>
 
         </DialogContent>

@@ -29,7 +29,17 @@ timeline
 
 ## 📜 Histórico Detalhado por Milestones e Pull Requests
 
-### 📅 Novembro / 2026 — Detalhes do Usuário (#69), Valores Decimais em Transações (#66), Situação de Transações (#65), Integração Web Core API, Submódulo Nievo-AI e Correção de Unicidade de Cartões (#55)
+### 📅 Novembro / 2026 — Limpeza da Página de Configurações (#72), Detalhes do Usuário (#69), Valores Decimais em Transações (#66), Situação de Transações (#65), Integração Web Core API, Submódulo Nievo-AI e Correção de Unicidade de Cartões (#55)
+* **Issue #72 — Branch `fix/card-72-remove-duplicated-settings`:**
+  - **Endpoint `PATCH /api/public/v1/User`, Integração na Página Settings, Layout Vertical Empilhado, Padronização da Moeda Brasileira (`BRL` / `R$`), Bloqueio de Edição de E-mail e Limpeza de Campos:**
+    - Criação da migração Alembic `85784eaa0427_add_new_user_prop_for_budget_alert.py` adicionando `budget_warning` (`BOOL DEFAULT false NOT NULL`) em `user_details.user`, implementação de `PatchUserRequest`, `PatchUserValidatorAsync`, `UserModel.UpdateUserConfigAsync`, `CoreUserService.PatchUser` e rota `PATCH /api/public/v1/User` no `UserController`, além de integração de `updateSettings` / `patchUser` no Frontend (`frontend/web/src/pages/Settings/api.js`, `index.jsx`, `View.jsx` e `mockData.js`) com componente reutilizável `NotificationPopup` (`frontend/web/src/components/NotificationPopup/`, popup `Snackbar` no topo da tela com timeout padrão `DEFAULT_NOTIFICATION_TIMEOUT = 3500` ms / 3.5 segundos) substituindo o `alert()` nativo do navegador, e testes unitários/integração (`PatchUserAsyncTest`, `UserServiceDirectTest`, `Settings.test.js`, `NotificationPopup.test.js`).
+    - Reorganização do layout da página `Settings` (`frontend/web/src/pages/Settings/View.jsx`) para empilhar verticalmente tanto os cards de seção (`User Details`, `Security`, `Preferences` e ações) quanto os campos de perfil (`Full Name`, `Email Address`, `Phone Number`), com espaçamento compacto (`gap: 1`) entre os botões `Save Changes` e `Cancel`.
+    - Remoção do seletor `Default Currency` da página `Settings` (`frontend/web/src/pages/Settings/View.jsx`), fixação da moeda em `BRL` no controlador e serviço (`index.jsx`, `api.js`) e padronização de todos os valores monetários exibidos nas telas do Frontend (`Dashboard`, `Transactions`, `Budget`, `Categories` e `MockGuidePopup`) para Real Brasileiro (`R$`).
+    - Remoção do banner redundante `ProfileHeroCard` ("Authenticated Account Holder") e das exibições duplicadas de `Phone` e `User status` em `frontend/web/src/pages/Settings/View.jsx` (mantendo a exibição do status no `Header` principal e do telefone no campo `Phone Number` da seção `User Details` seguindo o Design System *"The Silent Navigator"*).
+    - Bloqueio do campo `Email Address` (`disabled` e `readOnly`) em `View.jsx` e proteção contra alteração de `email` em `index.jsx`.
+    - Remoção dos toggles não implementados (`Two-Factor Authentication (2FA)`, `Weekly Spending Digest` e `Unusual Activity Alerts`) em `View.jsx`, `index.jsx` e `api.js`.
+    - Atualização da suíte de testes unitários do Frontend (`Settings.test.js`).
+
 * **Issue #69 — Branch `feature/card-69-user-details`:**
   - **Endpoint de Detalhes do Usuário (`GET /api/public/v1/User/details`) e Exibição no Frontend:**
     - Implementação de `UserDetailsViews`, `GetUserDetailsRequest`, `GetUserDetailsResponse`, `GetUserDetailsValidatorAsync`, `UserModel.GetUserDetailsByEmail` (consulta com `INNER JOIN` entre `user_details."user"` e `user_details.user_status`), `CoreUserService.GetUserDetails` e rota `GET /api/public/v1/User/details` no `UserController`.

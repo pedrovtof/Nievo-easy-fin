@@ -25,13 +25,10 @@ export const getSettingsData = async () => {
         email: payload.email || '',
         phone: payload.phone ?? '',
         status: payload.status || 'ACTIVE',
-        currency: 'USD',
+        currency: 'BRL',
       },
       toggles: {
-        twoFactor: false,
         darkMode: false,
-        weeklyDigest: true,
-        unusualActivity: true,
         budgetWarnings: false,
       },
     },
@@ -39,13 +36,52 @@ export const getSettingsData = async () => {
 };
 
 /**
- * Persists user preference updates locally.
+ * Normalizes a phone input value into a nullable integer for PATCH /api/public/v1/User.
+ *
+ * @param {number|string|null|undefined} rawPhone - Raw phone value from the Settings form.
+ * @returns {number|null} Parsed integer phone or null when empty.
+ */
+export const parsePatchUserPhone = (rawPhone) => {
+  if (rawPhone === null || rawPhone === undefined) return null;
+  const digits = String(rawPhone).replace(/\D/g, '').trim();
+  if (!digits) return null;
+  const parsed = Number.parseInt(digits, 10);
+  return Number.isNaN(parsed) ? null : parsed;
+};
+
+/**
+ * Updates the authenticated user's profile and budget alert preference on the Core API.
+ *
+ * @param {Object} payload - Payload containing { full_name, phone, budget_alert } or { profile, toggles }.
+ * @returns {Promise<Object>} Axios response from PATCH /api/public/v1/User.
+ */
+export const patchUser = (payload = {}) => {
+  const fullName =
+    payload.full_name !== undefined
+      ? payload.full_name
+      : payload.profile?.fullName ?? '';
+  const rawPhone =
+    payload.phone !== undefined ? payload.phone : payload.profile?.phone;
+  const budgetAlert =
+    payload.budget_alert !== undefined
+      ? Boolean(payload.budget_alert)
+      : Boolean(payload.toggles?.budgetWarnings);
+
+  return coreApi.patch('/api/public/v1/User', {
+    full_name: String(fullName).trim(),
+    phone: parsePatchUserPhone(rawPhone),
+    budget_alert: budgetAlert,
+  });
+};
+
+/**
+ * Persists user profile and preference updates via PATCH /api/public/v1/User.
  *
  * @param {Object} data - Updated profile and toggles state.
- * @returns {Promise<Object>} Confirmation payload.
+ * @returns {Promise<Object>} Axios response from Core API.
  */
 export const updateSettings = (data) => {
-  return Promise.resolve({ success: true, data });
+  return patchUser(data);
 };
 
 /**

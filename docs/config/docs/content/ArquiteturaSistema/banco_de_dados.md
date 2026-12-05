@@ -27,6 +27,7 @@ erDiagram
         bigint phone "BIGINT UNIQUE"
         int status_id FK "DEFAULT 1"
         string password "TEXT (PBKDF2 Hash)"
+        bool budget_warning "BOOLEAN DEFAULT false NOT NULL"
         datetime created_at "TIMESTAMP"
         datetime updated_at "TIMESTAMP"
     }
@@ -39,6 +40,33 @@ erDiagram
         datetime created_at "TIMESTAMP"
         datetime updated_at "TIMESTAMP"
     }
+```
+
+```dbml
+Table user_details.user {
+  id serial [pk, increment]
+  name varchar(150) [not null]
+  email varchar(100) [not null, unique]
+  phone bigint [unique]
+  status_id integer [not null, default: 1]
+  password text
+  budget_warning boolean [not null, default: false]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+
+  Note: 'Authenticated users table with profile metadata and budget alert preference.'
+}
+
+Table user_details.user_status {
+  id serial [pk, increment]
+  name varchar(150) [not null, unique]
+  description varchar(255)
+  active boolean [not null, default: false]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+}
+
+Ref fk_user_status: user_details.user.status_id > user_details.user_status.id
 ```
 
 ---

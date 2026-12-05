@@ -14,7 +14,7 @@ export const normalizeUserDetailsProfile = (raw = {}) => ({
   email: raw.email || '',
   phone: raw.phone !== null && raw.phone !== undefined ? String(raw.phone) : '',
   status: raw.status || 'ACTIVE',
-  currency: raw.currency || 'USD',
+  currency: 'BRL',
 });
 
 /**
@@ -30,6 +30,11 @@ const Settings = () => {
   const [toggles, setToggles] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [notification, setNotification] = useState({
+    open: false,
+    severity: 'success',
+    message: '',
+  });
 
   const fetchData = useCallback(async () => {
     try {
@@ -51,10 +56,7 @@ const Settings = () => {
       );
       setToggles(
         settingsPayload.toggles || {
-          twoFactor: false,
           darkMode: false,
-          weeklyDigest: true,
-          unusualActivity: true,
           budgetWarnings: false,
         }
       );
@@ -70,6 +72,7 @@ const Settings = () => {
   }, [fetchData]);
 
   const handleProfileChange = (key, value) => {
+    if (key === 'email' || key === 'currency') return;
     setProfile((prev) => ({ ...prev, [key]: value }));
   };
 
@@ -77,12 +80,32 @@ const Settings = () => {
     setToggles((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
+  const handleCloseNotification = () => {
+    setNotification((prev) => ({ ...prev, open: false }));
+  };
+
   const handleSave = async () => {
     try {
-      await updateSettings({ profile, toggles });
-      alert('Settings saved successfully!');
-    } catch {
-      alert('Failed to save settings.');
+      const response = await updateSettings({
+        full_name: profile.fullName,
+        phone: profile.phone,
+        budget_alert: toggles.budgetWarnings,
+      });
+      const successMsg =
+        typeof response?.data?.data === 'string' && response.data.data.trim()
+          ? response.data.data
+          : 'Settings saved successfully!';
+      setNotification({
+        open: true,
+        severity: 'success',
+        message: successMsg,
+      });
+    } catch (err) {
+      setNotification({
+        open: true,
+        severity: 'error',
+        message: err.response?.data?.messages?.[0] || 'Failed to save settings.',
+      });
     }
   };
 
@@ -93,9 +116,19 @@ const Settings = () => {
     if (!newPassword) return;
     try {
       await changePassword(profile.email, oldPassword, newPassword);
-      alert('Password updated successfully!');
+      setNotification({
+        open: true,
+        severity: 'success',
+        message: 'Password updated successfully!',
+      });
     } catch (err) {
-      alert(err.response?.data?.messages?.[0] || 'Failed to update password. Check your current password.');
+      setNotification({
+        open: true,
+        severity: 'error',
+        message:
+          err.response?.data?.messages?.[0] ||
+          'Failed to update password. Check your current password.',
+      });
     }
   };
 
@@ -105,6 +138,8 @@ const Settings = () => {
       toggles={toggles}
       loading={loading}
       error={error}
+      notification={notification}
+      onCloseNotification={handleCloseNotification}
       globalDarkMode={mode === 'dark'}
       onGlobalDarkModeToggle={toggleColorMode}
       onProfileChange={handleProfileChange}

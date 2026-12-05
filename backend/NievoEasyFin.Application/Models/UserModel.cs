@@ -32,7 +32,7 @@ public class UserModel : UserEntity
     /// <param name="statusId">User status Id</param>
     /// <param name="phone">User phone</param>
     /// <returns>UserView</returns>
-    public async Task<UserEntity> CreateUserAsync(string name, string password, string email, int statusId = (int)EnumUserStatus.ACTIVE, int? phone = null)
+    public async Task<UserEntity> CreateUserAsync(string name, string password, string email, int statusId = (int)EnumUserStatus.ACTIVE, long? phone = null)
     {
         UserEntity user = new UserEntity()
         {
@@ -42,7 +42,8 @@ public class UserModel : UserEntity
             Password = password,
             StatusId = statusId,
             CreatedAt = DateTime.Now,
-            UpdatedAt = DateTime.Now
+            UpdatedAt = DateTime.Now,
+            BudgetWarning = false
         };
 
         await _AuthMainNodeDatabase.Users.AddAsync(user);
@@ -60,7 +61,7 @@ public class UserModel : UserEntity
     /// <param name="statusId">User status Id</param>
     /// <param name="phone">User phone</param>
     /// <returns></returns>
-    public async Task<UserEntity> CreateUserSsoAsync(string name, string email, string sub, int statusId = (int)EnumUserStatus.ACTIVE, int? phone = null)
+    public async Task<UserEntity> CreateUserSsoAsync(string name, string email, string sub, int statusId = (int)EnumUserStatus.ACTIVE, long? phone = null)
     {
         UserEntity user = new UserEntity()
         {
@@ -70,7 +71,8 @@ public class UserModel : UserEntity
             Password = null,
             StatusId = statusId,
             CreatedAt = DateTime.Now,
-            UpdatedAt = DateTime.Now
+            UpdatedAt = DateTime.Now,
+            BudgetWarning = false
         };
 
         await _AuthMainNodeDatabase.Users.AddAsync(user);
@@ -149,6 +151,33 @@ public class UserModel : UserEntity
             );
 
         return rowsAffected > 0 ? true : false; ;
+    }
+
+    /// <summary>
+    /// Method to update user info
+    /// </summary>
+    /// <param name="userId">User id</param>
+    /// <param name="budgetAlert">want budget alert</param>
+    /// <param name="fullName">New name</param>
+    /// <param name="phone">New phone</param>
+    /// <returns>true if user was updated successfully, false otherwise</returns>
+    public async Task<bool> UpdateUserConfigAsync(
+        int userId,
+        bool budgetAlert,
+        string fullName,
+        long? phone
+    )
+    {
+        int rowsAffected = await _AuthMainNodeDatabase.Users
+            .Where(u => u.Id == userId)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(u => u.BudgetWarning, budgetAlert)
+                .SetProperty(u => u.Phone, phone)
+                .SetProperty(u => u.Name, fullName)
+                .SetProperty(u => u.UpdatedAt, DateTime.Now)
+            );
+
+        return rowsAffected > 0;
     }
 
     /// <summary>

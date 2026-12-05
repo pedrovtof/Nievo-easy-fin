@@ -36,7 +36,7 @@ namespace NievoEasyFin.Application.Interfaces.Response
         /// Phone
         /// </summary>
         [JsonPropertyName("phone")]
-        public int? Phone { get; set; }
+        public long? Phone { get; set; }
 
         /// <summary>
         /// UserStatus
