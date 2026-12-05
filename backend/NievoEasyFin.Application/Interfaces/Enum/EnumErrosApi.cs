@@ -1217,7 +1217,7 @@ public enum EnumErrosApi
     /// <summary>
     /// Updated with sucess.
     /// </summary>
-    [Description("Updated with sucess.")]
+    [Description("Updated with success.")]
     PATCHUSERASYNC_CORESERVICE_200_UPDATED,
 
     #endregion

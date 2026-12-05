@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-05 - [FIX] - Fix typo in PATCHUSERASYNC_CORESERVICE_200_UPDATED success description (#72)
+
+Detalhes:
+
+- Fix typo in EnumErrosApi.PATCHUSERASYNC_CORESERVICE_200_UPDATED [Description] attribute from "Updated with sucess." to "Updated with success." - pedrovotf - 2026-12-05 - #72 - PENDING
+
 2026-11-23 - [NEW] - Create reusable NotificationPopup component with 3500ms default timeout and integrate in Settings (#72)
 
 Detalhes:
