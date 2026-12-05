@@ -57,6 +57,17 @@ Detalhes:
 Detalhes:
 
 - Remove duplicated Phone and User status fields and unset toggles (Two-Factor Authentication (2FA), Weekly Spending Digest, Unusual Activity Alerts) from Settings page View, Controller, and API service while keeping primary displays under The Silent Navigator design system, update frontend unit tests, and update README and MkDocs documentation - pedrovotf - 2026-11-18 - #72 - PENDING
+2026-12-01 - [BUILD] - Update Nievo-AI submodule and configure new agents, skills, and project-scoped MCP (#74)
+
+Detalhes:
+
+- Update Nievo-AI submodule on branch develop to 8883d83, create relative symbolic links in .agents/skills/ for 13 new skills and in .agents/agents/ for 5 custom agents, scaffold project-scoped MCP plugin files (.agents/plugins/nievo/plugin.json, mcp_config.example.json, mcp_secrets_example.txt) with .gitignore protection for mcp_secrets.env and mcp_config.json, and align GEMINI.md directives - pedrovotf - 2026-12-01 - #74 - PENDING
+
+2026-11-25 - [BUILD] - Update Nievo-AI submodule to develop and link new backend generation skills
+
+Detalhes:
+
+- Configure Nievo-AI submodule in .gitmodules to track develop, update pointer to 116260a, and create relative symbolic links in .agents/skills/ for dotnet-gen-controller, dotnet-gen-entity, dotnet-gen-service, dotnet-gen-test, and python-alembic-gen-entity - pedrovotf - 2026-11-25 - N/A - PENDING
 
 2026-11-16 - [NEW] - Add GET /api/public/v1/User/details endpoint and integrate user details in frontend Header and Settings (#69)
 
