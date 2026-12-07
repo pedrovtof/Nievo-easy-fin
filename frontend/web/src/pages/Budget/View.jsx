@@ -13,10 +13,20 @@ import {
   FormControlLabel,
   Switch,
   Alert,
+  IconButton,
+  Tooltip,
+  InputAdornment,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import FlagIcon from '@mui/icons-material/Flag';
 import EventAvailableIcon from '@mui/icons-material/EventAvailable';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import PercentIcon from '@mui/icons-material/Percent';
+import EntityEditModal, {
+  EntityEditFieldRow,
+  EntityEditToggleCard,
+} from '../../components/EntityEditModal';
+import NotificationPopup from '../../components/NotificationPopup';
 import { useText } from '../../hooks/useText';
 import {
   BudgetContainer,
@@ -29,7 +39,8 @@ import {
 
 /**
  * Budget & Goals View Template
- * Pure presentation layer displaying financial goals, target allocations, and creation modal.
+ * Pure presentation layer displaying financial goals, target allocations, creation dialog,
+ * and Stitch-aligned EntityEditModal for partial goal updates.
  *
  * @param {Object} props - Properties passed from the Budget controller.
  * @returns {JSX.Element} The rendered visual layer of the Budget page.
@@ -47,6 +58,16 @@ const BudgetView = ({
   onCloseModal,
   onFormChange,
   onSubmit,
+  editModalOpen,
+  editFormData,
+  editSubmitting,
+  editFeedback,
+  onOpenEditModal,
+  onCloseEditModal,
+  onEditFormChange,
+  onEditSubmit,
+  notification,
+  onCloseNotification,
 }) => {
   const { t } = useText();
 
@@ -64,6 +85,11 @@ const BudgetView = ({
 
   return (
     <BudgetContainer>
+      <NotificationPopup
+        notification={notification}
+        onClose={onCloseNotification}
+      />
+
       <Box display="flex" justifyContent="space-between" alignItems="flex-end" flexWrap="wrap" gap={2}>
         <Box maxWidth={620}>
           <Typography variant="h2" color="primary">
@@ -133,7 +159,7 @@ const BudgetView = ({
               return (
                 <CategoryCard key={goal.id}>
                   <Box display="flex" justifyContent="space-between" alignItems="flex-start" gap={2}>
-                    <Box display="flex" gap={2} alignItems="center">
+                    <Box display="flex" gap={2} alignItems="center" minWidth={0}>
                       <Box
                         sx={{
                           width: 44,
@@ -144,11 +170,12 @@ const BudgetView = ({
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
+                          flexShrink: 0,
                         }}
                       >
                         <FlagIcon fontSize="small" />
                       </Box>
-                      <Box>
+                      <Box minWidth={0}>
                         <Typography variant="subtitle1" fontWeight={700} color="primary">
                           {goal.name}
                         </Typography>
@@ -157,15 +184,33 @@ const BudgetView = ({
                         </Typography>
                       </Box>
                     </Box>
-                    <Chip
-                      label={goal.is_percent ? 'Percentage' : 'Fixed Target'}
-                      size="small"
-                      sx={{
-                        bgcolor: 'surface.high',
-                        color: goal.is_percent ? 'tertiary.main' : 'primary.main',
-                        fontWeight: 600,
-                      }}
-                    />
+                    <Box display="flex" alignItems="center" gap={0.75} flexShrink={0}>
+                      <Chip
+                        label={goal.is_percent ? 'Percentage' : 'Fixed Target'}
+                        size="small"
+                        sx={{
+                          bgcolor: 'surface.high',
+                          color: goal.is_percent ? 'tertiary.main' : 'primary.main',
+                          fontWeight: 600,
+                        }}
+                      />
+                      <Tooltip title={t('Common.edit')}>
+                        <IconButton
+                          size="small"
+                          aria-label={`Edit ${goal.name}`}
+                          onClick={() => onOpenEditModal(goal)}
+                          sx={{
+                            color: 'text.secondary',
+                            '&:hover': {
+                              color: 'primary.main',
+                              bgcolor: 'surface.high',
+                            },
+                          }}
+                        >
+                          <EditOutlinedIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    </Box>
                   </Box>
 
                   <Box mt="auto">
@@ -267,6 +312,80 @@ const BudgetView = ({
           </DialogActions>
         </form>
       </Dialog>
+
+      <EntityEditModal
+        open={editModalOpen}
+        onClose={onCloseEditModal}
+        onSubmit={onEditSubmit}
+        subtitle={t('Budget.editSubtitle')}
+        entityLabel="Goal"
+        submitting={editSubmitting}
+        feedback={editFeedback}
+      >
+        <TextField
+          label="Goal Name"
+          placeholder="e.g., Emergency Reserve"
+          value={editFormData.name}
+          onChange={(e) => onEditFormChange('name', e.target.value)}
+          inputProps={{ minLength: 2, maxLength: 99 }}
+          fullWidth
+          required
+        />
+
+        <TextField
+          label="Description"
+          placeholder="Describe the purpose of this financial goal"
+          value={editFormData.description}
+          onChange={(e) => onEditFormChange('description', e.target.value)}
+          inputProps={{ maxLength: 255 }}
+          fullWidth
+          multiline
+          rows={2}
+        />
+
+        <EntityEditFieldRow>
+          <TextField
+            label={editFormData.is_percent ? 'Target Percentage (%)' : 'Target Amount (R$)'}
+            type="number"
+            inputProps={{
+              min: 1,
+              step: 1,
+              ...(editFormData.is_percent ? { max: 100 } : {}),
+            }}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  {editFormData.is_percent ? '%' : 'R$'}
+                </InputAdornment>
+              ),
+            }}
+            value={editFormData.amount}
+            onChange={(e) => onEditFormChange('amount', e.target.value)}
+            fullWidth
+            required
+          />
+
+          <TextField
+            label="Target Completion Date"
+            type="date"
+            value={editFormData.expire_at}
+            onChange={(e) => onEditFormChange('expire_at', e.target.value)}
+            InputLabelProps={{ shrink: true }}
+            fullWidth
+            required
+          />
+        </EntityEditFieldRow>
+
+        <EntityEditToggleCard
+          icon={<PercentIcon sx={{ fontSize: 20 }} />}
+          title="Percentage Target (%)"
+          subtitle="Define this goal as a percentage (1–100%) of monthly income"
+          checked={editFormData.is_percent}
+          onChange={(e) => onEditFormChange('is_percent', e.target.checked)}
+          disabled={editSubmitting}
+          ariaLabel="Define target as percentage"
+        />
+      </EntityEditModal>
     </BudgetContainer>
   );
 };

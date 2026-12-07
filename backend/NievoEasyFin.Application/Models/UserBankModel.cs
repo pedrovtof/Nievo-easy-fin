@@ -97,5 +97,24 @@ namespace NievoEasyFin.Application.Models
 
             return userBank;
         }
+
+        /// <summary>
+        /// Updates the nickname of an active user bank account.
+        /// </summary>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <param name="bankId">Bank identifier.</param>
+        /// <param name="nickName">New nickname for the user bank account.</param>
+        /// <returns>True when at least one active record is updated; otherwise false.</returns>
+        public async Task<bool> UpdateUserBankAsync(int userId, int bankId, string nickName)
+        {
+            int rowsAffected = await _CoreMainNodeDatabase.UserBank
+                .Where(x => x.UserId == userId && x.BankId == bankId && x.Active == true)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.NickName, nickName)
+                    .SetProperty(x => x.UpdatedAt, DateTime.Now)
+                );
+
+            return rowsAffected > 0;
+        }
     }
 }

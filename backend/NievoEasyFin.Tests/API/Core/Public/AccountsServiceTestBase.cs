@@ -1,3 +1,5 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -367,5 +369,22 @@ public abstract class AccountsServiceTestBase : IDisposable
             ";
             await cmd.ExecuteNonQueryAsync();
         }
+    }
+
+    /// <summary>
+    /// Writes the test scenario status, HTTP status code, and serialized payload to xUnit test output.
+    /// </summary>
+    protected void LogTestResult(string scenario, IActionResult result, bool passed)
+    {
+        var objectResult = result as ObjectResult;
+        var statusCode = objectResult?.StatusCode ?? (result as StatusCodeResult)?.StatusCode;
+        var payloadJson = JsonSerializer.Serialize(
+            objectResult?.Value,
+            new JsonSerializerOptions { WriteIndented = true }
+        );
+
+        Output.WriteLine($"[{(passed ? "PASS" : "FAIL")}] {scenario}");
+        Output.WriteLine($"StatusCode: {statusCode}");
+        Output.WriteLine($"Content: {payloadJson}");
     }
 }

@@ -1,6 +1,20 @@
+/* eslint-disable react-refresh/only-export-components */
 import React, { useState, useEffect, useCallback } from 'react';
 import BudgetView from './View';
-import { getUserGoals, createUserGoal } from './api';
+import { getUserGoals, createUserGoal, updateUserGoal } from './api';
+import {
+  formatGoalDateForInput,
+  isFutureGoalDate,
+  buildPatchUserGoalPayload,
+  validateEditGoalForm,
+} from './helpers';
+
+export {
+  formatGoalDateForInput,
+  isFutureGoalDate,
+  buildPatchUserGoalPayload,
+  validateEditGoalForm,
+};
 
 /**
  * Extract array items safely from standard or paginated Core API responses.
@@ -16,8 +30,26 @@ const extractList = (response) => {
 };
 
 /**
+ * Extracts a human-readable success message from Core API update responses.
+ *
+ * @param {Object} response - Axios response returned by the API.
+ * @param {string} fallback - Default message when the payload has no text.
+ * @returns {string} Confirmation message to display in NotificationPopup.
+ */
+const extractSuccessMessage = (response, fallback) => {
+  const payload = response?.data?.data;
+  if (payload && typeof payload.message === 'string' && payload.message.trim()) {
+    return payload.message.trim();
+  }
+  if (typeof payload === 'string' && payload.trim()) {
+    return payload.trim();
+  }
+  return fallback;
+};
+
+/**
  * Budget & Goals Page Controller
- * Fetches and manages the state for user financial goals via /api/public/v1/User/goal.
+ * Fetches and manages user financial goals via GET, POST, and PATCH /api/public/v1/User/goal.
  *
  * @returns {JSX.Element} The rendered Budget page controller.
  */
@@ -35,6 +67,23 @@ const Budget = () => {
     amount: '',
     is_percent: false,
     expire_at: '2027-12-31',
+  });
+
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editingGoal, setEditingGoal] = useState(null);
+  const [editFormData, setEditFormData] = useState({
+    name: '',
+    description: '',
+    amount: '',
+    is_percent: false,
+    expire_at: '',
+  });
+  const [editSubmitting, setEditSubmitting] = useState(false);
+  const [editFeedback, setEditFeedback] = useState(null);
+  const [notification, setNotification] = useState({
+    open: false,
+    severity: 'success',
+    message: '',
   });
 
   const fetchGoals = useCallback(async () => {
@@ -96,6 +145,67 @@ const Budget = () => {
     }
   };
 
+  const handleOpenEditModal = (goal) => {
+    setEditingGoal(goal);
+    setEditFormData({
+      name: goal.name || '',
+      description: goal.description || '',
+      amount: goal.amount !== null && goal.amount !== undefined ? String(goal.amount) : '',
+      is_percent: Boolean(goal.is_percent),
+      expire_at: formatGoalDateForInput(goal.expire_at),
+    });
+    setEditFeedback(null);
+    setEditModalOpen(true);
+  };
+
+  const handleCloseEditModal = () => {
+    setEditModalOpen(false);
+    setEditingGoal(null);
+    setEditFeedback(null);
+  };
+
+  const handleEditFormChange = (field, value) => {
+    setEditFormData((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleCloseNotification = () => {
+    setNotification((prev) => ({ ...prev, open: false }));
+  };
+
+  const handleEditSubmit = async () => {
+    const payload = buildPatchUserGoalPayload(editingGoal, editFormData);
+    const validationError = validateEditGoalForm(editingGoal, editFormData, payload);
+    if (validationError) {
+      setEditFeedback({ type: 'error', message: validationError });
+      return;
+    }
+
+    try {
+      setEditSubmitting(true);
+      setEditFeedback(null);
+      const response = await updateUserGoal(payload);
+      if (response?.status >= 400 || response?.data?.error || response?.data?.success === false) {
+        const msg = response?.data?.messages?.[0] || 'Failed to update financial goal.';
+        setEditFeedback({ type: 'error', message: msg });
+        return;
+      }
+      const successMsg = extractSuccessMessage(response, 'Goal updated successfully.');
+      setEditModalOpen(false);
+      setEditingGoal(null);
+      setNotification({
+        open: true,
+        severity: 'success',
+        message: successMsg,
+      });
+      await fetchGoals();
+    } catch (err) {
+      const msg = err.response?.data?.messages?.[0] || 'Failed to update financial goal.';
+      setEditFeedback({ type: 'error', message: msg });
+    } finally {
+      setEditSubmitting(false);
+    }
+  };
+
   const totalMonetaryTarget = goals
     .filter((g) => !g.is_percent)
     .reduce((acc, g) => acc + (Number(g.amount) || 0), 0);
@@ -114,6 +224,17 @@ const Budget = () => {
       onCloseModal={handleCloseModal}
       onFormChange={handleFormChange}
       onSubmit={handleSubmit}
+      editModalOpen={editModalOpen}
+      editingGoal={editingGoal}
+      editFormData={editFormData}
+      editSubmitting={editSubmitting}
+      editFeedback={editFeedback}
+      onOpenEditModal={handleOpenEditModal}
+      onCloseEditModal={handleCloseEditModal}
+      onEditFormChange={handleEditFormChange}
+      onEditSubmit={handleEditSubmit}
+      notification={notification}
+      onCloseNotification={handleCloseNotification}
     />
   );
 };

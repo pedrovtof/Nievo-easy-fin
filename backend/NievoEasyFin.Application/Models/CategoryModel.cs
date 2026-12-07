@@ -37,6 +37,69 @@ namespace NievoEasyFin.Application.Models
             => await _CoreReplicaNodeDatabase.Category.FirstOrDefaultAsync(x => x.UserId == userId && x.Active == true && x.Name == name);
 
         /// <summary>
+        /// Retrieves an active category by identifier and owning user.
+        /// </summary>
+        /// <param name="categoryId">Category identifier.</param>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <returns>The matching active <see cref="CategoryEntity"/>, or null if not found.</returns>
+        public async Task<CategoryEntity?> GetCategoryValidByIdAndUserIdAsync(int categoryId, int userId)
+            => await _CoreReplicaNodeDatabase.Category.FirstOrDefaultAsync(x => x.Id == categoryId && x.UserId == userId && x.Active == true);
+
+        /// <summary>
+        /// Retrieves an active category by name and owning user excluding a specific category identifier.
+        /// </summary>
+        /// <param name="name">Category name to check for duplicates.</param>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <param name="excludeCategoryId">Category identifier to exclude from the check.</param>
+        /// <returns>The conflicting active <see cref="CategoryEntity"/>, or null if none exists.</returns>
+        public async Task<CategoryEntity?> GetCategoryValidByNameAndUserIdExcludingIdAsync(string name, int userId, int excludeCategoryId)
+            => await _CoreReplicaNodeDatabase.Category.FirstOrDefaultAsync(x => x.UserId == userId && x.Active == true && x.Name == name && x.Id != excludeCategoryId);
+
+        /// <summary>
+        /// Retrieves a map of active category identifiers to their parent category identifiers for a user, enabling cycle detection in a single query.
+        /// </summary>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <returns>Dictionary mapping each active category ID to its optional parent category ID.</returns>
+        public async Task<Dictionary<int, int?>> GetActiveCategoryParentMapByUserIdAsync(int userId)
+            => await _CoreReplicaNodeDatabase.Category
+                .AsNoTracking()
+                .Where(x => x.UserId == userId && x.Active == true)
+                .Select(x => new { x.Id, x.ParentCategory })
+                .ToDictionaryAsync(x => x.Id, x => x.ParentCategory);
+
+        /// <summary>
+        /// Updates the mutable fields of an active user category without altering its active status.
+        /// </summary>
+        /// <param name="categoryId">Category identifier.</param>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <param name="name">Updated category name.</param>
+        /// <param name="description">Updated category description.</param>
+        /// <param name="goalId">Updated linked goal identifier, or null when linked to a parent category.</param>
+        /// <param name="parentCategory">Updated parent category identifier, or null when linked to a goal.</param>
+        /// <returns>True when at least one active record is updated; otherwise false.</returns>
+        public async Task<bool> UpdateCategoryAsync(
+            int categoryId,
+            int userId,
+            string name,
+            string? description,
+            int? goalId,
+            int? parentCategory
+        )
+        {
+            int rowsAffected = await _CoreMainNodeDatabase.Category
+                .Where(x => x.Id == categoryId && x.UserId == userId && x.Active == true)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.Name, name)
+                    .SetProperty(x => x.Description, description)
+                    .SetProperty(x => x.GoalId, goalId)
+                    .SetProperty(x => x.ParentCategory, parentCategory)
+                    .SetProperty(x => x.UpdatedAt, DateTime.Now)
+                );
+
+            return rowsAffected > 0;
+        }
+
+        /// <summary>
         /// Create a category
         /// </summary>
         /// <param name="name">str</param>

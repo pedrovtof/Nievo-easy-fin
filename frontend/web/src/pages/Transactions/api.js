@@ -21,6 +21,16 @@ export const createPaymentTransaction = (data) => {
 };
 
 /**
+ * Partially updates an existing user payment transaction across any changed editable fields.
+ *
+ * @param {Object} data - Partial payload ({ id, name?, description?, amount?, pay_date?, category_name?, transaction_status?, transaction_situation?, transaction_type?, bank?, card?, scheduler? }).
+ * @returns {Promise<Object>} Axios response containing update confirmation code and message.
+ */
+export const updatePaymentTransaction = (data) => {
+  return coreApi.patch('/api/public/v1/Payment', data);
+};
+
+/**
  * Fetches transaction status metadata options.
  *
  * @param {Object} params - Pagination parameters ({ page, page_size }).

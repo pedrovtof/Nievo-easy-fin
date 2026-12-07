@@ -281,9 +281,9 @@ export const getMockState = () => ({
   }
 });
 
-export const setupMockAdapter = (apiClient) => {
+export const setupMockAdapter = (apiClient, { forceMock = false } = {}) => {
   apiClient.interceptors.request.use((config) => {
-    if (import.meta.env.VITE_USE_MOCK !== 'true') return config;
+    if (!forceMock && import.meta.env?.VITE_USE_MOCK !== 'true') return config;
 
     const method = (config.method || 'get').toLowerCase();
     const url = config.url || '';
@@ -460,6 +460,34 @@ export const setupMockAdapter = (apiClient) => {
             error.mockData = { status: 200, data: { success: true, data: 'User bank account linked successfully.' } };
           }
         }
+      } else if (method === 'put') {
+        const body = parseBody(config.data);
+        const trimmedNickname = String(body.nickname ?? '').trim();
+        const bankIndex = mockUserBanks.findIndex(
+          (ub) => Number(ub.bank_id) === Number(body.bank_id) || Number(ub.id) === Number(body.bank_id)
+        );
+        if (bankIndex === -1) {
+          error.mockData = {
+            status: 404,
+            data: { error: true, messages: ['Linked bank account not found.'], errors: 1 },
+          };
+        } else if (trimmedNickname.length < 1 || trimmedNickname.length > 150) {
+          error.mockData = {
+            status: 400,
+            data: { error: true, messages: ['Account nickname must be between 1 and 150 characters.'], errors: 1 },
+          };
+        } else {
+          mockUserBanks = mockUserBanks.map((ub, idx) =>
+            idx === bankIndex ? { ...ub, nick_name: trimmedNickname } : ub
+          );
+          error.mockData = {
+            status: 200,
+            data: {
+              success: true,
+              data: { code: 200, message: 'User bank updated successfully.' },
+            },
+          };
+        }
       }
 
     // --- CORE: USER BANK CARDS (/api/public/v1/User/bank-card) ---
@@ -498,6 +526,49 @@ export const setupMockAdapter = (apiClient) => {
           mockUserBankCards = [...mockUserBankCards, newCard];
           error.mockData = { status: 200, data: { success: true, data: 'User card registered successfully.' } };
         }
+      } else if (method === 'put') {
+        const body = parseBody(config.data);
+        const trimmedNickname = String(body.nickname ?? '').trim();
+        const parsedExpire = body.expire_at ? new Date(body.expire_at) : null;
+        const todayEnd = new Date();
+        todayEnd.setUTCHours(23, 59, 59, 999);
+        const cardIndex = mockUserBankCards.findIndex(
+          (c) => Number(c.user_bank_card_id) === Number(body.id)
+        );
+
+        if (cardIndex === -1) {
+          error.mockData = {
+            status: 404,
+            data: { error: true, messages: ['User bank card not found.'], errors: 1 },
+          };
+        } else if (trimmedNickname.length < 1 || trimmedNickname.length > 150) {
+          error.mockData = {
+            status: 400,
+            data: { error: true, messages: ['Card nickname must be between 1 and 150 characters.'], errors: 1 },
+          };
+        } else if (!parsedExpire || Number.isNaN(parsedExpire.getTime()) || parsedExpire <= todayEnd) {
+          error.mockData = {
+            status: 400,
+            data: { error: true, messages: ['Expiration date must be in the future.'], errors: 1 },
+          };
+        } else {
+          mockUserBankCards = mockUserBankCards.map((c, idx) =>
+            idx === cardIndex
+              ? {
+                  ...c,
+                  user_bank_card_nickname: trimmedNickname,
+                  expired_at: parsedExpire.toISOString(),
+                }
+              : c
+          );
+          error.mockData = {
+            status: 200,
+            data: {
+              success: true,
+              data: { code: 200, message: 'User bank card updated successfully.' },
+            },
+          };
+        }
       }
 
     // --- CORE: USER GOALS (/api/public/v1/User/goal) ---
@@ -529,6 +600,85 @@ export const setupMockAdapter = (apiClient) => {
           };
           mockUserGoals = [newGoal, ...mockUserGoals];
           error.mockData = { status: 200, data: { success: true, data: 'Goal created successfully.' } };
+        }
+      } else if (method === 'patch') {
+        const body = parseBody(config.data);
+        const goalIndex = mockUserGoals.findIndex((g) => Number(g.id) === Number(body.id));
+        if (goalIndex === -1) {
+          error.mockData = {
+            status: 404,
+            data: { error: true, messages: ['Goal not found.'], errors: 1 },
+          };
+        } else {
+          const current = mockUserGoals[goalIndex];
+          const nextName = body.name !== undefined ? String(body.name).trim() : current.name;
+          const nextDesc = body.description !== undefined ? String(body.description).trim() : current.description;
+          const nextIsPercent = body.is_percent !== undefined ? Boolean(body.is_percent) : current.is_percent;
+          const nextAmount = body.amount !== undefined ? Number(body.amount) : current.amount;
+          const nextExpire = body.expire_at !== undefined ? new Date(body.expire_at) : null;
+          const todayEnd = new Date();
+          todayEnd.setUTCHours(23, 59, 59, 999);
+
+          if (body.name !== undefined && (nextName.length < 2 || nextName.length > 99)) {
+            error.mockData = {
+              status: 400,
+              data: { error: true, messages: ['Goal name must be between 2 and 99 characters.'], errors: 1 },
+            };
+          } else if (
+            body.name !== undefined &&
+            mockUserGoals.some(
+              (g, idx) => idx !== goalIndex && g.active && g.name.toLowerCase() === nextName.toLowerCase()
+            )
+          ) {
+            error.mockData = {
+              status: 400,
+              data: { error: true, messages: ['An active goal with this name already exists.'], errors: 1 },
+            };
+          } else if (body.description !== undefined && nextDesc.length > 255) {
+            error.mockData = {
+              status: 400,
+              data: { error: true, messages: ['Description must be at most 255 characters.'], errors: 1 },
+            };
+          } else if (!Number.isInteger(nextAmount) || nextAmount <= 0 || (nextIsPercent && nextAmount > 100)) {
+            error.mockData = {
+              status: 400,
+              data: {
+                error: true,
+                messages: [
+                  nextIsPercent
+                    ? 'Percentage target must be an integer between 1 and 100.'
+                    : 'Target amount must be a positive integer.',
+                ],
+                errors: 1,
+              },
+            };
+          } else if (body.expire_at !== undefined && (!nextExpire || Number.isNaN(nextExpire.getTime()) || nextExpire <= todayEnd)) {
+            error.mockData = {
+              status: 400,
+              data: { error: true, messages: ['Target completion date must be in the future.'], errors: 1 },
+            };
+          } else {
+            mockUserGoals = mockUserGoals.map((g, idx) =>
+              idx === goalIndex
+                ? {
+                    ...g,
+                    name: nextName,
+                    description: nextDesc,
+                    amount: nextAmount,
+                    is_percent: nextIsPercent,
+                    expire_at: nextExpire ? nextExpire.toISOString() : g.expire_at,
+                    updated_at: new Date().toISOString(),
+                  }
+                : g
+            );
+            error.mockData = {
+              status: 200,
+              data: {
+                success: true,
+                data: { code: 200, message: 'User goal updated successfully.' },
+              },
+            };
+          }
         }
       }
 
@@ -571,6 +721,115 @@ export const setupMockAdapter = (apiClient) => {
           };
           mockUserCategories = [newCat, ...mockUserCategories];
           error.mockData = { status: 200, data: { success: true, data: 'Category created successfully.' } };
+        }
+      } else if (method === 'patch') {
+        const body = parseBody(config.data);
+        const catIndex = mockUserCategories.findIndex((c) => String(c.id) === String(body.id));
+        if (catIndex === -1) {
+          error.mockData = {
+            status: 404,
+            data: { error: true, messages: ['Category not found.'], errors: 1 },
+          };
+        } else {
+          const current = mockUserCategories[catIndex];
+          const hasGoal = body.goal !== null && body.goal !== undefined && Number(body.goal) > 0;
+          const hasParent =
+            body.parent_category !== null &&
+            body.parent_category !== undefined &&
+            Number(body.parent_category) > 0;
+          const nextName = body.name !== undefined ? String(body.name).trim() : current.name;
+          const nextDesc = body.description !== undefined ? String(body.description).trim() : current.description;
+
+          if (hasGoal && hasParent) {
+            error.mockData = {
+              status: 400,
+              data: {
+                error: true,
+                messages: ['A category must be linked exclusively to either a Goal OR a Parent Category.'],
+                errors: 1,
+              },
+            };
+          } else if (hasParent && Number(body.parent_category) === Number(current.id)) {
+            error.mockData = {
+              status: 400,
+              data: { error: true, messages: ['A category cannot be its own parent.'], errors: 1 },
+            };
+          } else if (body.name !== undefined && (nextName.length < 2 || nextName.length > 99)) {
+            error.mockData = {
+              status: 400,
+              data: { error: true, messages: ['Category name must be between 2 and 99 characters.'], errors: 1 },
+            };
+          } else if (
+            body.name !== undefined &&
+            mockUserCategories.some(
+              (c, idx) => idx !== catIndex && c.active && c.name.toLowerCase() === nextName.toLowerCase()
+            )
+          ) {
+            error.mockData = {
+              status: 400,
+              data: { error: true, messages: ['Category with this name already exists.'], errors: 1 },
+            };
+          } else if (body.description !== undefined && nextDesc.length > 255) {
+            error.mockData = {
+              status: 400,
+              data: { error: true, messages: ['Description must be at most 255 characters.'], errors: 1 },
+            };
+          } else {
+            let nextParent = current.parent_category;
+            let nextGoalName = current.goal_name;
+            let nextGoalDesc = current.goal_description;
+
+            if (hasGoal) {
+              const linkedGoal = mockUserGoals.find((g) => Number(g.id) === Number(body.goal));
+              if (!linkedGoal) {
+                error.mockData = {
+                  status: 404,
+                  data: { error: true, messages: ['Target financial goal not found.'], errors: 1 },
+                };
+              } else {
+                nextParent = null;
+                nextGoalName = linkedGoal.name;
+                nextGoalDesc = linkedGoal.description;
+              }
+            } else if (hasParent) {
+              const linkedParent = mockUserCategories.find(
+                (c) => Number(c.id) === Number(body.parent_category)
+              );
+              if (!linkedParent) {
+                error.mockData = {
+                  status: 404,
+                  data: { error: true, messages: ['Parent category not found.'], errors: 1 },
+                };
+              } else {
+                nextParent = Number(body.parent_category);
+                nextGoalName = '';
+                nextGoalDesc = '';
+              }
+            }
+
+            if (!error.mockData) {
+              mockUserCategories = mockUserCategories.map((c, idx) =>
+                idx === catIndex
+                  ? {
+                      ...c,
+                      name: nextName,
+                      description: nextDesc,
+                      parent_category: nextParent,
+                      goal_name: nextGoalName,
+                      goal_description: nextGoalDesc,
+                      updated_at: new Date().toISOString(),
+                    }
+                  : c
+              );
+              error.mockData = {
+                status: 200,
+                data: {
+                  success: true,
+                  data: { code: 200, message: 'User category updated successfully.' },
+                },
+              };
+            }
+          }
         }
       }
 
@@ -681,6 +940,131 @@ export const setupMockAdapter = (apiClient) => {
           };
           mockPaymentTransactions = [newTx, ...mockPaymentTransactions];
           error.mockData = { status: 201, data: { success: true, data: 'Payment transaction created successfully.' } };
+        }
+      } else if (method === 'patch') {
+        const body = parseBody(config.data);
+        const txIndex = mockPaymentTransactions.findIndex((t) => String(t.id) === String(body.id));
+        if (txIndex === -1) {
+          error.mockData = {
+            status: 404,
+            data: { error: true, messages: ['Payment transaction not found.'], errors: 1 },
+          };
+        } else {
+          const current = mockPaymentTransactions[txIndex];
+          const nextName = body.name !== undefined ? String(body.name).trim() : current.name;
+          const nextDesc = body.description !== undefined ? String(body.description).trim() : current.description;
+          let amountValid = true;
+          let nextAbsAmount = Math.abs(Number(current.amount) || 0);
+
+          if (body.amount !== undefined) {
+            const normalizedAmountStr = String(body.amount ?? '').trim().replace(',', '.');
+            const parsedAmount = Number.parseFloat(normalizedAmountStr);
+            if (
+              Number.isNaN(parsedAmount) ||
+              parsedAmount <= 0 ||
+              !/^\d+(\.\d{1,2})?$/.test(normalizedAmountStr)
+            ) {
+              amountValid = false;
+            } else {
+              nextAbsAmount = Number(parsedAmount.toFixed(2));
+            }
+          }
+
+          if (body.name !== undefined && (nextName.length < 1 || nextName.length > 150)) {
+            error.mockData = {
+              status: 400,
+              data: { error: true, messages: ['Transaction title must be between 1 and 150 characters.'], errors: 1 },
+            };
+          } else if (body.description !== undefined && nextDesc.length > 255) {
+            error.mockData = {
+              status: 400,
+              data: { error: true, messages: ['Description must be at most 255 characters.'], errors: 1 },
+            };
+          } else if (!amountValid) {
+            error.mockData = {
+              status: 400,
+              data: {
+                error: true,
+                messages: ["'Amount' must be greater than '0.00' and contain at most 2 decimal places."],
+                errors: 1,
+              },
+            };
+          } else {
+            const nextStatusObj =
+              body.transaction_status !== undefined
+                ? mockTransactionStatuses.find((s) => Number(s.id) === Number(body.transaction_status))
+                : null;
+            const nextSituationObj =
+              body.transaction_situation !== undefined
+                ? mockTransactionSituations.find((s) => Number(s.id) === Number(body.transaction_situation))
+                : null;
+            const nextTypeObj =
+              body.transaction_type !== undefined
+                ? mockTransactionTypes.find((t) => Number(t.id) === Number(body.transaction_type))
+                : null;
+            const nextBankObj =
+              body.bank !== undefined
+                ? mockUserBanks.find(
+                    (b) => Number(b.bank_id) === Number(body.bank) || Number(b.id) === Number(body.bank)
+                  )
+                : null;
+
+            let nextCardName = current.user_card_name;
+            if (body.card !== undefined) {
+              if (Number(body.card) === 0 || body.card === null) {
+                nextCardName = '';
+              } else {
+                const matchedCard = mockUserBankCards.find(
+                  (c) => Number(c.user_bank_card_id) === Number(body.card)
+                );
+                if (matchedCard) nextCardName = matchedCard.user_bank_card_nickname;
+              }
+            }
+
+            let nextCronTab = current.cron_tab;
+            if (body.scheduler !== undefined) {
+              if (Number(body.scheduler) === 0 || body.scheduler === null) {
+                nextCronTab = '';
+              } else {
+                const matchedSched = mockSchedulers.find((s) => Number(s.id) === Number(body.scheduler));
+                nextCronTab = matchedSched?.cron_tab || '';
+              }
+            }
+
+            const effectiveSituation = nextSituationObj ? nextSituationObj.name : current.situation;
+            const signedAmount =
+              String(effectiveSituation || '').toLowerCase() === 'saida'
+                ? -Math.abs(nextAbsAmount)
+                : Math.abs(nextAbsAmount);
+
+            mockPaymentTransactions = mockPaymentTransactions.map((t, idx) =>
+              idx === txIndex
+                ? {
+                    ...t,
+                    name: nextName,
+                    description: nextDesc,
+                    amount: signedAmount,
+                    status: nextStatusObj ? nextStatusObj.name : t.status,
+                    situation: effectiveSituation,
+                    type: nextTypeObj ? nextTypeObj.name : t.type,
+                    category: body.category_name !== undefined ? body.category_name : t.category,
+                    pay_date: body.pay_date !== undefined ? body.pay_date : t.pay_date,
+                    user_card_name: nextCardName,
+                    user_bank_nickname: nextBankObj ? nextBankObj.nick_name : t.user_bank_nickname,
+                    bank_name: nextBankObj ? nextBankObj.name : t.bank_name,
+                    cron_tab: nextCronTab,
+                  }
+                : t
+            );
+
+            error.mockData = {
+              status: 200,
+              data: {
+                success: true,
+                data: { code: 200, message: 'Payment transaction updated successfully.' },
+              },
+            };
+          }
         }
       }
     } else {

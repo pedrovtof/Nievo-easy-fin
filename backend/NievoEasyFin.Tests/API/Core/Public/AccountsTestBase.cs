@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using NievoEasyFin.Application.Extensions.Enum;
 using NievoEasyFin.Application.Interfaces.Enum;
@@ -57,5 +58,22 @@ public abstract class AccountsTestBase
     {
         var response = new ResponseApiSucess(data);
         return new OkObjectResult(response);
+    }
+
+    /// <summary>
+    /// Writes the test scenario status, HTTP status code, and serialized payload to xUnit test output.
+    /// </summary>
+    protected void LogTestResult(string scenario, IActionResult result, bool passed)
+    {
+        var objectResult = result as ObjectResult;
+        var statusCode = objectResult?.StatusCode ?? (result as StatusCodeResult)?.StatusCode;
+        var payloadJson = JsonSerializer.Serialize(
+            objectResult?.Value,
+            new JsonSerializerOptions { WriteIndented = true }
+        );
+
+        Output.WriteLine($"[{(passed ? "PASS" : "FAIL")}] {scenario}");
+        Output.WriteLine($"StatusCode: {statusCode}");
+        Output.WriteLine($"Content: {payloadJson}");
     }
 }

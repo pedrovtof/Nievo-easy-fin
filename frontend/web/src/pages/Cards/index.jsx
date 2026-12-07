@@ -1,13 +1,28 @@
+/* eslint-disable react-refresh/only-export-components */
 import React, { useState, useEffect, useCallback } from 'react';
 import CardsView from './View';
 import {
   getUserCards,
   createUserCard,
+  updateUserCard,
   getCatalogBankCards,
   getCatalogBanks,
   getCardTypes,
   getCardFlags,
 } from './api';
+import {
+  formatCardDateForInput,
+  isFutureCardDate,
+  validateEditCardForm,
+  buildPutUserCardPayload,
+} from './helpers';
+
+export {
+  formatCardDateForInput,
+  isFutureCardDate,
+  validateEditCardForm,
+  buildPutUserCardPayload,
+};
 
 /**
  * Extract array items safely from standard or paginated Core API responses.
@@ -23,8 +38,26 @@ const extractList = (response) => {
 };
 
 /**
+ * Extracts a human-readable success message from Core API update responses.
+ *
+ * @param {Object} response - Axios response returned by the API.
+ * @param {string} fallback - Default message when the payload has no text.
+ * @returns {string} Confirmation message to display in NotificationPopup.
+ */
+const extractSuccessMessage = (response, fallback) => {
+  const payload = response?.data?.data;
+  if (payload && typeof payload.message === 'string' && payload.message.trim()) {
+    return payload.message.trim();
+  }
+  if (typeof payload === 'string' && payload.trim()) {
+    return payload.trim();
+  }
+  return fallback;
+};
+
+/**
  * Cards Page Controller
- * Orchestrates user wallet cards, card catalog products, and card metadata (types and flags).
+ * Orchestrates user wallet cards, card catalog products, card metadata, and wallet card updates.
  *
  * @returns {JSX.Element} The rendered Cards page controller.
  */
@@ -51,6 +84,20 @@ const Cards = () => {
     card_id: '',
     nickname: '',
     expire_at: '2029-12-31',
+  });
+
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editingCard, setEditingCard] = useState(null);
+  const [editFormData, setEditFormData] = useState({
+    nickname: '',
+    expire_at: '',
+  });
+  const [editSubmitting, setEditSubmitting] = useState(false);
+  const [editFeedback, setEditFeedback] = useState(null);
+  const [notification, setNotification] = useState({
+    open: false,
+    severity: 'success',
+    message: '',
   });
 
   const fetchMetadataAndCatalog = useCallback(async () => {
@@ -165,6 +212,64 @@ const Cards = () => {
     }
   };
 
+  const handleOpenEditModal = (card) => {
+    setEditingCard(card);
+    setEditFormData({
+      nickname: card.user_bank_card_nickname || '',
+      expire_at: formatCardDateForInput(card.expired_at),
+    });
+    setEditFeedback(null);
+    setEditModalOpen(true);
+  };
+
+  const handleCloseEditModal = () => {
+    setEditModalOpen(false);
+    setEditingCard(null);
+    setEditFeedback(null);
+  };
+
+  const handleEditFormChange = (field, value) => {
+    setEditFormData((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleCloseNotification = () => {
+    setNotification((prev) => ({ ...prev, open: false }));
+  };
+
+  const handleEditSubmit = async () => {
+    const validationError = validateEditCardForm(editFormData);
+    if (validationError) {
+      setEditFeedback({ type: 'error', message: validationError });
+      return;
+    }
+
+    try {
+      setEditSubmitting(true);
+      setEditFeedback(null);
+      const payload = buildPutUserCardPayload(editingCard, editFormData);
+      const response = await updateUserCard(payload);
+      if (response?.status >= 400 || response?.data?.error || response?.data?.success === false) {
+        const msg = response?.data?.messages?.[0] || 'Failed to update wallet card.';
+        setEditFeedback({ type: 'error', message: msg });
+        return;
+      }
+      const successMsg = extractSuccessMessage(response, 'Card updated successfully.');
+      setEditModalOpen(false);
+      setEditingCard(null);
+      setNotification({
+        open: true,
+        severity: 'success',
+        message: successMsg,
+      });
+      await fetchWalletCards();
+    } catch (err) {
+      const msg = err.response?.data?.messages?.[0] || 'Failed to update wallet card.';
+      setEditFeedback({ type: 'error', message: msg });
+    } finally {
+      setEditSubmitting(false);
+    }
+  };
+
   return (
     <CardsView
       userCards={userCards}
@@ -184,6 +289,17 @@ const Cards = () => {
       onCloseModal={handleCloseModal}
       onFormChange={handleFormChange}
       onSubmit={handleSubmit}
+      editModalOpen={editModalOpen}
+      editingCard={editingCard}
+      editFormData={editFormData}
+      editSubmitting={editSubmitting}
+      editFeedback={editFeedback}
+      onOpenEditModal={handleOpenEditModal}
+      onCloseEditModal={handleCloseEditModal}
+      onEditFormChange={handleEditFormChange}
+      onEditSubmit={handleEditSubmit}
+      notification={notification}
+      onCloseNotification={handleCloseNotification}
     />
   );
 };

@@ -1,8 +1,10 @@
+/* eslint-disable react-refresh/only-export-components */
 import React, { useState, useEffect, useCallback } from 'react';
 import TransactionsView from './View';
 import {
   getPaymentTransactions,
   createPaymentTransaction,
+  updatePaymentTransaction,
   getTransactionStatuses,
   getTransactionSituations,
   getTransactionTypes,
@@ -12,6 +14,19 @@ import {
   getCatalogBanks,
   getUserCards,
 } from './api';
+import {
+  isValidAmountInput,
+  parseAmountInput,
+  mapTransactionToEditForm,
+  buildPatchTransactionPayload,
+  validateEditTransactionForm,
+} from './helpers';
+
+export {
+  mapTransactionToEditForm,
+  buildPatchTransactionPayload,
+  validateEditTransactionForm,
+};
 
 /**
  * Extract array items safely from standard or paginated Core API responses.
@@ -27,16 +42,30 @@ const extractList = (response) => {
 };
 
 /**
+ * Extracts a human-readable success message from Core API update responses.
+ *
+ * @param {Object} response - Axios response returned by the API.
+ * @param {string} fallback - Default message when the payload has no text.
+ * @returns {string} Confirmation message to display in NotificationPopup.
+ */
+const extractSuccessMessage = (response, fallback) => {
+  const payload = response?.data?.data;
+  if (payload && typeof payload.message === 'string' && payload.message.trim()) {
+    return payload.message.trim();
+  }
+  if (typeof payload === 'string' && payload.trim()) {
+    return payload.trim();
+  }
+  return fallback;
+};
+
+/**
  * Validates whether a raw financial amount input is positive and has at most 2 decimal places.
  *
  * @param {string|number} rawValue - Raw user input value for transaction amount.
  * @returns {boolean} True when the value is a positive number with up to 2 decimal places.
  */
-export const isValidTransactionAmountInput = (rawValue) => {
-  const normalized = String(rawValue ?? '').trim().replace(',', '.');
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) return false;
-  return Number(normalized) >= 0.01;
-};
+export const isValidTransactionAmountInput = (rawValue) => isValidAmountInput(rawValue);
 
 /**
  * Parses a raw financial input into a 2-decimal number while avoiding IEEE-754 floating-point drift.
@@ -45,15 +74,14 @@ export const isValidTransactionAmountInput = (rawValue) => {
  * @returns {number} Normalized financial amount with up to 2 decimal places.
  */
 export const parseTransactionAmount = (rawValue) => {
-  const normalized = String(rawValue ?? '').trim().replace(',', '.');
-  const parsed = Number.parseFloat(normalized);
-  if (Number.isNaN(parsed)) return 0;
+  const parsed = parseAmountInput(rawValue);
   return Number(parsed.toFixed(2));
 };
 
 /**
  * Transactions Page Controller
- * Fetches and manages the state for the user's payment transaction history and creation modal.
+ * Fetches and manages the user's payment transaction history, creation modal,
+ * and partial transaction updates via PATCH /api/public/v1/Payment.
  *
  * @returns {JSX.Element} The rendered Transactions page controller.
  */
@@ -95,6 +123,30 @@ const Transactions = () => {
     scheduler: 0,
   });
 
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editingTransaction, setEditingTransaction] = useState(null);
+  const [initialEditForm, setInitialEditForm] = useState(null);
+  const [editFormData, setEditFormData] = useState({
+    name: '',
+    description: '',
+    amount: '',
+    pay_date: new Date().toISOString().slice(0, 10),
+    category_name: '',
+    transaction_status: '',
+    transaction_situation: '',
+    transaction_type: '',
+    bank: '',
+    card: 0,
+    scheduler: 0,
+  });
+  const [editSubmitting, setEditSubmitting] = useState(false);
+  const [editFeedback, setEditFeedback] = useState(null);
+  const [notification, setNotification] = useState({
+    open: false,
+    severity: 'success',
+    message: '',
+  });
+
   const fetchMetadata = useCallback(async () => {
     try {
       const [statusRes, situationRes, typeRes, schedRes, catRes, userBankRes, catalogBankRes, cardRes] =
@@ -118,7 +170,6 @@ const Transactions = () => {
       const catalogBankList = extractList(catalogBankRes);
       const cardList = extractList(cardRes);
 
-      // Map user banks to their corresponding catalog bank_id
       const enrichedBanks = userBankList.map((ub, idx) => {
         const matched = catalogBankList.find(
           (cb) => cb.name?.toLowerCase() === ub.name?.toLowerCase()
@@ -263,6 +314,76 @@ const Transactions = () => {
     }
   };
 
+  const handleOpenEditModal = (tx) => {
+    const mapped = mapTransactionToEditForm(tx, {
+      statuses,
+      situations,
+      types,
+      schedulers,
+      banks,
+      cards,
+    });
+    setEditingTransaction(tx);
+    setInitialEditForm(mapped);
+    setEditFormData(mapped);
+    setEditFeedback(null);
+    setEditModalOpen(true);
+  };
+
+  const handleCloseEditModal = () => {
+    setEditModalOpen(false);
+    setEditingTransaction(null);
+    setInitialEditForm(null);
+    setEditFeedback(null);
+  };
+
+  const handleEditFormChange = (field, value) => {
+    setEditFormData((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleCloseNotification = () => {
+    setNotification((prev) => ({ ...prev, open: false }));
+  };
+
+  const handleEditSubmit = async () => {
+    const payload = buildPatchTransactionPayload(
+      initialEditForm,
+      editFormData,
+      editingTransaction?.id
+    );
+    const validationError = validateEditTransactionForm(editFormData, payload);
+    if (validationError) {
+      setEditFeedback({ type: 'error', message: validationError });
+      return;
+    }
+
+    try {
+      setEditSubmitting(true);
+      setEditFeedback(null);
+      const response = await updatePaymentTransaction(payload);
+      if (response?.status >= 400 || response?.data?.error || response?.data?.success === false) {
+        const msg = response?.data?.messages?.[0] || 'Failed to update payment transaction.';
+        setEditFeedback({ type: 'error', message: msg });
+        return;
+      }
+      const successMsg = extractSuccessMessage(response, 'Transaction updated successfully.');
+      setEditModalOpen(false);
+      setEditingTransaction(null);
+      setInitialEditForm(null);
+      setNotification({
+        open: true,
+        severity: 'success',
+        message: successMsg,
+      });
+      await fetchTransactions();
+    } catch (err) {
+      const msg = err.response?.data?.messages?.[0] || 'Failed to update payment transaction.';
+      setEditFeedback({ type: 'error', message: msg });
+    } finally {
+      setEditSubmitting(false);
+    }
+  };
+
   return (
     <TransactionsView
       transactions={transactions}
@@ -286,6 +407,16 @@ const Transactions = () => {
       onCloseModal={handleCloseModal}
       onFormChange={handleFormChange}
       onSubmit={handleSubmit}
+      editModalOpen={editModalOpen}
+      editFormData={editFormData}
+      editSubmitting={editSubmitting}
+      editFeedback={editFeedback}
+      onOpenEditModal={handleOpenEditModal}
+      onCloseEditModal={handleCloseEditModal}
+      onEditFormChange={handleEditFormChange}
+      onEditSubmit={handleEditSubmit}
+      notification={notification}
+      onCloseNotification={handleCloseNotification}
     />
   );
 };

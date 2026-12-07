@@ -16,11 +16,16 @@ import {
   Radio,
   FormLabel,
   Alert,
+  IconButton,
+  Tooltip,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CategoryIcon from '@mui/icons-material/Category';
 import SubdirectoryArrowRightIcon from '@mui/icons-material/SubdirectoryArrowRight';
 import FlagIcon from '@mui/icons-material/Flag';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import EntityEditModal from '../../components/EntityEditModal';
+import NotificationPopup from '../../components/NotificationPopup';
 import { useText } from '../../hooks/useText';
 import {
   CategoriesWrapper,
@@ -32,7 +37,8 @@ import {
 
 /**
  * Categories View Template
- * Pure presentation layer displaying the user's categories and the creation modal with exclusive linkage.
+ * Pure presentation layer displaying user categories, creation dialog with exclusive linkage,
+ * and Stitch-aligned EntityEditModal for partial category updates.
  *
  * @param {Object} props - Properties passed from the Categories controller.
  * @returns {JSX.Element} The rendered visual layer of the Categories page.
@@ -50,6 +56,17 @@ const CategoriesView = ({
   onCloseModal,
   onFormChange,
   onSubmit,
+  editModalOpen,
+  editingCategory,
+  editFormData,
+  editSubmitting,
+  editFeedback,
+  onOpenEditModal,
+  onCloseEditModal,
+  onEditFormChange,
+  onEditSubmit,
+  notification,
+  onCloseNotification,
 }) => {
   const { t } = useText();
 
@@ -67,9 +84,17 @@ const CategoriesView = ({
 
   const rootCount = categories.filter((c) => !c.parent_category).length;
   const subCount = categories.filter((c) => Boolean(c.parent_category)).length;
+  const availableParentCategories = categories.filter(
+    (c) => Number(c.id) !== Number(editingCategory?.id)
+  );
 
   return (
     <CategoriesWrapper>
+      <NotificationPopup
+        notification={notification}
+        onClose={onCloseNotification}
+      />
+
       <Box display="flex" justifyContent="space-between" alignItems="flex-end" flexWrap="wrap" gap={2}>
         <Box maxWidth={620}>
           <Typography variant="h2" color="primary">
@@ -189,6 +214,22 @@ const CategoriesView = ({
                         }}
                       />
                     )}
+                    <Tooltip title={t('Common.edit')}>
+                      <IconButton
+                        size="small"
+                        aria-label={`Edit ${cat.name}`}
+                        onClick={() => onOpenEditModal(cat)}
+                        sx={{
+                          color: 'text.secondary',
+                          '&:hover': {
+                            color: 'primary.main',
+                            bgcolor: 'surface.high',
+                          },
+                        }}
+                      >
+                        <EditOutlinedIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
                   </Box>
                 </CategoryRow>
               );
@@ -286,6 +327,92 @@ const CategoriesView = ({
           </DialogActions>
         </form>
       </Dialog>
+
+      <EntityEditModal
+        open={editModalOpen}
+        onClose={onCloseEditModal}
+        onSubmit={onEditSubmit}
+        subtitle={t('Categories.editSubtitle')}
+        entityLabel="Category"
+        submitting={editSubmitting}
+        feedback={editFeedback}
+      >
+        <TextField
+          label="Category Name"
+          placeholder="e.g., Groceries & Market"
+          value={editFormData.name}
+          onChange={(e) => onEditFormChange('name', e.target.value)}
+          inputProps={{ minLength: 2, maxLength: 99 }}
+          fullWidth
+          required
+        />
+
+        <TextField
+          label="Description"
+          placeholder="Brief note about what belongs in this category"
+          value={editFormData.description}
+          onChange={(e) => onEditFormChange('description', e.target.value)}
+          inputProps={{ maxLength: 255 }}
+          fullWidth
+          multiline
+          rows={2}
+        />
+
+        <Box>
+          <FormLabel sx={{ fontWeight: 600, fontSize: '0.8rem', color: 'text.secondary' }}>
+            Linkage Type (Exclusive)
+          </FormLabel>
+          <RadioGroup
+            row
+            value={editFormData.linkMode}
+            onChange={(e) => onEditFormChange('linkMode', e.target.value)}
+          >
+            <FormControlLabel
+              value="goal"
+              control={<Radio size="small" />}
+              label="Financial Goal"
+            />
+            <FormControlLabel
+              value="parent"
+              control={<Radio size="small" />}
+              label="Parent Category"
+              disabled={availableParentCategories.length === 0}
+            />
+          </RadioGroup>
+        </Box>
+
+        {editFormData.linkMode === 'goal' ? (
+          <TextField
+            select
+            label="Target Financial Goal"
+            value={editFormData.goalId}
+            onChange={(e) => onEditFormChange('goalId', e.target.value)}
+            fullWidth
+            required
+          >
+            {goals.map((g) => (
+              <MenuItem key={g.id} value={g.id}>
+                {g.name} ({g.is_percent ? `${g.amount}%` : `R$ ${g.amount}`})
+              </MenuItem>
+            ))}
+          </TextField>
+        ) : (
+          <TextField
+            select
+            label="Parent Category"
+            value={editFormData.parentCategoryId}
+            onChange={(e) => onEditFormChange('parentCategoryId', e.target.value)}
+            fullWidth
+            required
+          >
+            {availableParentCategories.map((c) => (
+              <MenuItem key={c.id} value={Number(c.id)}>
+                {c.name}
+              </MenuItem>
+            ))}
+          </TextField>
+        )}
+      </EntityEditModal>
     </CategoriesWrapper>
   );
 };

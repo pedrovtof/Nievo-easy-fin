@@ -12,9 +12,14 @@ import {
   TextField,
   MenuItem,
   Alert,
+  IconButton,
+  Tooltip,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CreditCardIcon from '@mui/icons-material/CreditCard';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import EntityEditModal, { EntityEditContextBanner } from '../../components/EntityEditModal';
+import NotificationPopup from '../../components/NotificationPopup';
 import { useText } from '../../hooks/useText';
 import {
   CardsWrapper,
@@ -26,7 +31,8 @@ import {
 
 /**
  * Cards View Template
- * Pure presentation layer displaying the user's card wallet, metadata filters, and card catalog.
+ * Pure presentation layer displaying the user's card wallet, metadata filters, card catalog,
+ * creation dialog, and Stitch-aligned EntityEditModal for updating card details.
  *
  * @param {Object} props - Properties passed from the Cards controller.
  * @returns {JSX.Element} The rendered visual layer of the Cards page.
@@ -49,11 +55,27 @@ const CardsView = ({
   onCloseModal,
   onFormChange,
   onSubmit,
+  editModalOpen,
+  editingCard,
+  editFormData,
+  editSubmitting,
+  editFeedback,
+  onOpenEditModal,
+  onCloseEditModal,
+  onEditFormChange,
+  onEditSubmit,
+  notification,
+  onCloseNotification,
 }) => {
   const { t } = useText();
 
   return (
     <CardsWrapper>
+      <NotificationPopup
+        notification={notification}
+        onClose={onCloseNotification}
+      />
+
       <Box display="flex" justifyContent="space-between" alignItems="flex-end" flexWrap="wrap" gap={2}>
         <Box maxWidth={620}>
           <Typography variant="h2" color="primary">
@@ -147,8 +169,8 @@ const CardsView = ({
                 : '12/29';
               return (
                 <CreditCardVisual key={card.user_bank_card_id || index} primaryCard={isPrimary ? 1 : 0}>
-                  <Box display="flex" justifyContent="space-between" alignItems="flex-start">
-                    <Box>
+                  <Box display="flex" justifyContent="space-between" alignItems="flex-start" gap={1}>
+                    <Box minWidth={0}>
                       <Typography variant="caption" sx={{ opacity: 0.8, textTransform: 'uppercase', letterSpacing: 1 }}>
                         {card.bank_name}
                       </Typography>
@@ -156,7 +178,25 @@ const CardsView = ({
                         {card.user_bank_card_nickname}
                       </Typography>
                     </Box>
-                    <CreditCardIcon sx={{ opacity: 0.85 }} />
+                    <Box display="flex" alignItems="center" gap={0.5}>
+                      <Tooltip title={t('Common.edit')}>
+                        <IconButton
+                          size="small"
+                          aria-label={`Edit ${card.user_bank_card_nickname}`}
+                          onClick={() => onOpenEditModal(card)}
+                          sx={{
+                            color: isPrimary ? 'rgba(255, 255, 255, 0.9)' : 'text.secondary',
+                            '&:hover': {
+                              color: isPrimary ? '#ffffff' : 'primary.main',
+                              bgcolor: isPrimary ? 'rgba(255, 255, 255, 0.16)' : 'surface.highest',
+                            },
+                          }}
+                        >
+                          <EditOutlinedIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                      <CreditCardIcon sx={{ opacity: 0.85 }} />
+                    </Box>
                   </Box>
 
                   <Box my={2}>
@@ -311,6 +351,65 @@ const CardsView = ({
           </DialogActions>
         </form>
       </Dialog>
+
+      <EntityEditModal
+        open={editModalOpen}
+        onClose={onCloseEditModal}
+        onSubmit={onEditSubmit}
+        subtitle={t('Cards.editSubtitle')}
+        entityLabel="Card"
+        submitting={editSubmitting}
+        feedback={editFeedback}
+      >
+        {editingCard && (
+          <EntityEditContextBanner>
+            <Box>
+              <Typography variant="caption" color="text.secondary" display="block">
+                {editingCard.bank_name}
+              </Typography>
+              <Typography variant="subtitle2" fontWeight={700} color="text.primary">
+                {editingCard.bank_card_name}
+              </Typography>
+            </Box>
+            <Box display="flex" gap={1}>
+              {editingCard.bank_card_type && (
+                <Chip
+                  label={editingCard.bank_card_type}
+                  size="small"
+                  sx={{ bgcolor: 'surface.high', color: 'text.primary', fontWeight: 600 }}
+                />
+              )}
+              {editingCard.bank_card_flag && (
+                <Chip
+                  label={editingCard.bank_card_flag}
+                  size="small"
+                  sx={{ bgcolor: 'surface.highest', color: 'tertiary.main', fontWeight: 700 }}
+                />
+              )}
+            </Box>
+          </EntityEditContextBanner>
+        )}
+
+        <TextField
+          label="Card Nickname in Wallet"
+          placeholder="e.g., Family Household Credit Card"
+          value={editFormData.nickname}
+          onChange={(e) => onEditFormChange('nickname', e.target.value)}
+          inputProps={{ maxLength: 150 }}
+          fullWidth
+          required
+        />
+
+        <TextField
+          label="Expiration Date"
+          type="date"
+          value={editFormData.expire_at}
+          onChange={(e) => onEditFormChange('expire_at', e.target.value)}
+          InputLabelProps={{ shrink: true }}
+          fullWidth
+          required
+        />
+      </EntityEditModal>
     </CardsWrapper>
   );
 };

@@ -18,16 +18,17 @@ O objetivo principal desta documentação é apresentar detalhadamente toda a es
 - **[Sobre e Casos de Uso](content/FluxosNegocio/about.md):** Objetivos do produto, público-alvo, comparativo de mercado e diagramas UML/Mermaid atualizados (Casos de Uso, Sequência e Implantação).
 - **[Onboarding e Aceite de Termos](content/FluxosNegocio/onboarding_termos.md):** Registro tradicional e via SSO Google, fluxo de e-mail de validação e auditoria de aceite de termos (`journey.users_accepted_terms`).
 - **[Autenticação e Segurança](content/FluxosNegocio/autenticacao_seguranca.md):** Fluxo de login, tokens JWT com claims personalizadas, hashing PBKDF2 e fluxo de redefinição de senha por PIN numérico de 6 dígitos via SMTP.
-- **[Gestão de Contas e Cartões](content/FluxosNegocio/gestao_contas_cartoes.md):** Vínculo de usuários com instituições financeiras (`UserBank`) e cartões de crédito/débito (`UserBankCard`).
-- **[Planejamento de Metas e Categorias](content/FluxosNegocio/metas_categorias.md):** Metas de economia (`goals.goals`), prazos de expiração, árvore hierárquica de categorias (`goals.category`) e regras de exclusividade de vínculo.
+- **[Gestão de Contas e Cartões](content/FluxosNegocio/gestao_contas_cartoes.md):** Vínculo e atualização de contas bancárias (`UserBank`) e cartões de crédito/débito (`UserBankCard`) preservando registros ativos.
+- **[Planejamento de Metas e Categorias](content/FluxosNegocio/metas_categorias.md):** Criação e atualização parcial de metas (`goals.goals`) com teto percentual (`<= 100`) e árvore hierárquica de categorias (`goals.category`) com exclusividade XOR e detecção de ciclos.
+- **[Transações e Situação de Caixa](content/FluxosNegocio/transacoes_pagamentos.md):** Lançamento, consulta filtrada e atualização parcial (`PATCH`) de transações financeiras (`payment.transaction`), limpeza de vínculos (`card: 0` / `scheduler: 0`) e normalização de sinal (`Entrada` / `Saida`).
 
 ### 💻 3. Frontend
-- **[Arquitetura e Componentes](content/Frontend/intro.md):** Migração Next.js/Tailwind para React 18 + Vite + MUI (Material UI), padrão de arquivos (`index`, `View`, `styles`, `api`), rotas protegidas e públicas, gerenciamento de temas e guias de suporte a dados simulados (`mockData`).
+- **[Arquitetura e Componentes](content/Frontend/intro.md):** Aplicação React 19 + Vite 7 + MUI (Material UI), padrão MVC (`index`, `View`, `styles`, `api`, `helpers`), modal reutilizável `EntityEditModal` (`Ethos Clarity` Light & `Nocturnal Calm` Dark) sem botão de inativação, rotas protegidas/públicas e suporte completo a dados simulados (`mockData`).
 
 ### 🔌 4. APIs e Integrações
 - **[Visão Geral e Kong Gateway](content/ApiIntegracoes/intro.md):** Padrões RESTful, headers obrigatórios (`Host`, `User-Agent`, `Authorization`), controle de versão de API e respostas padronizadas (`ResponseApiSucess`, `ResponseApiError`).
 - **[Endpoints de Autenticação (Auth)](content/ApiIntegracoes/auth_endpoints.md):** Especificação completa das rotas públicas e administrativas do microsserviço de autenticação.
-- **[Endpoints de Contas, Cartões, Metas e Categorias (Core)](content/ApiIntegracoes/core_endpoints.md):** Especificação completa das rotas públicas e privadas do microsserviço Core.
+- **[Endpoints de Contas, Cartões, Metas, Categorias e Pagamentos (Core)](content/ApiIntegracoes/core_endpoints.md):** Especificação completa das rotas públicas (`GET`, `POST`, `PUT`, `PATCH`) e privadas do microsserviço Core.
 
 ### 🛠️ 5. Procedimentos Operacionais
 - **[Ambiente e Desenvolvimento](content/ProcedimentosOperacionais/intro.md):** Requisitos, configuração de variáveis de ambiente (`.env`), comandos do `Makefile` e pipeline automatizada de testes em CI/CD (GitHub Actions).

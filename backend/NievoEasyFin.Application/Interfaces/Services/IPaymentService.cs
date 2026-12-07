@@ -43,4 +43,10 @@ public interface IPaymentService
     /// </summary>
     /// <param name="request">GetPaymentTransactionSituationRequest</param>
     Task<IActionResult> GetPaymentTransactionSituation(GetPaymentTransactionSituationRequest request);
+
+    /// <summary>
+    /// Partially updates an existing user payment transaction.
+    /// </summary>
+    /// <param name="request">PatchPaymentTransactionRequest</param>
+    Task<IActionResult> PatchPaymentTransaction(PatchPaymentTransactionRequest request);
 }

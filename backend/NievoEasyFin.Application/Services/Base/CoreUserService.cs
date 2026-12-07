@@ -452,4 +452,318 @@ public class CoreUserService : Controller, ICoreUserService
 
         return Ok(new ResponseApiSucess(EnumErrosApi.PATCHUSERASYNC_CORESERVICE_200_UPDATED.GetDescription()));
     }
+
+    /// <summary>
+    /// Updates the nickname of an active user bank account.
+    /// </summary>
+    /// <param name="request">PutUserBanksRequest</param>
+    /// <returns>IActionResult</returns>
+    public async Task<IActionResult> PutUserBanks(PutUserBanksRequest request)
+    {
+        var validatorResult = await new PutUserBanksValidatorAsync().ValidateAsync(request);
+        if (!validatorResult.IsValid)
+            return BadRequest(
+                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
+            );
+
+        var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
+        if (user == null)
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.PUTUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
+            ));
+
+        var existingUserBank = await _userBankModel.GetUserBankByUserAndBankAsync(user.Id, request.BankId);
+        if (existingUserBank == null)
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.PUTUSERBANKSASYNC_CORESERVICE_404_USER_BANK_NOT_FOUND.GetDescription() }
+            ));
+
+        bool updated = await _userBankModel.UpdateUserBankAsync(user.Id, request.BankId, request.NickName.Trim());
+        if (!updated)
+            return BadRequest(new ResponseApiError(
+                new List<string>() { EnumErrosApi.PUTUSERBANKSASYNC_CORESERVICE_400_NOT_UPDATED.GetDescription() }
+            ));
+
+        return Ok(new ResponseApiSucess(
+            new PutUserBanksResponse(EnumErrosApi.PUTUSERBANKSASYNC_CORESERVICE_200_UPDATED)
+        ));
+    }
+
+    /// <summary>
+    /// Updates the nickname and expiration date of an active user bank card.
+    /// </summary>
+    /// <param name="request">PutUserCardRequest</param>
+    /// <returns>IActionResult</returns>
+    public async Task<IActionResult> PutUserCard(PutUserCardRequest request)
+    {
+        var validatorResult = await new PutUserCardValidatorAsync().ValidateAsync(request);
+        if (!validatorResult.IsValid)
+            return BadRequest(
+                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
+            );
+
+        var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
+        if (user == null)
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.PUTUSERCARDASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
+            ));
+
+        var existingCard = await _userBankCardModel.GetUserBankCardByIdAndUserIdAsync(request.Id, user.Id);
+        if (existingCard == null)
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.PUTUSERCARDASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND.GetDescription() }
+            ));
+
+        bool updated = await _userBankCardModel.UpdateUserBankCardAsync(
+            existingCard.Id,
+            user.Id,
+            request.CardUserName.Trim(),
+            request.ExpireAt
+        );
+        if (!updated)
+            return BadRequest(new ResponseApiError(
+                new List<string>() { EnumErrosApi.PUTUSERCARDASYNC_CORESERVICE_400_NOT_UPDATED.GetDescription() }
+            ));
+
+        return Ok(new ResponseApiSucess(
+            new PutUserCardResponse(EnumErrosApi.PUTUSERCARDASYNC_CORESERVICE_200_UPDATED)
+        ));
+    }
+
+    /// <summary>
+    /// Partially updates an active financial goal for the authenticated user.
+    /// </summary>
+    /// <param name="request">PatchUserGoalRequest</param>
+    /// <returns>IActionResult</returns>
+    public async Task<IActionResult> PatchUserGoal(PatchUserGoalRequest request)
+    {
+        var validatorResult = await new PatchUserGoalValidatorAsync().ValidateAsync(request);
+        if (!validatorResult.IsValid)
+            return BadRequest(
+                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
+            );
+
+        var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
+        if (user == null)
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.PATCHUSERGOALASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
+            ));
+
+        var existingGoal = await _goalModel.GetGoalValidByIdAndUserIdAsync(request.Id, user.Id);
+        if (existingGoal == null)
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.PATCHUSERGOALASYNC_CORESERVICE_404_GOAL_NOT_FOUND.GetDescription() }
+            ));
+
+        bool effectiveIsPercent = request.IsPercent ?? existingGoal.IsPercent;
+        int effectiveAmount = request.Amount ?? existingGoal.Amount;
+        if (effectiveIsPercent && effectiveAmount > 100)
+            return BadRequest(new ResponseApiError(
+                new List<string>() { EnumErrosApi.PATCHUSERGOALASYNC_CORESERVICE_400_INVALID_PERCENT_AMOUNT.GetDescription() }
+            ));
+
+        string effectiveName = request.Name != null ? request.Name.Trim() : existingGoal.Name;
+        if (request.Name != null && !string.Equals(effectiveName, existingGoal.Name, StringComparison.Ordinal))
+        {
+            var duplicateGoal = await _goalModel.GetGoalValidByUserAndNameExcludingIdAsync(user.Id, effectiveName, existingGoal.Id);
+            if (duplicateGoal != null)
+                return BadRequest(new ResponseApiError(
+                    new List<string>() { EnumErrosApi.PATCHUSERGOALASYNC_CORESERVICE_400_GOAL_ALREADY_EXIST.GetDescription() }
+                ));
+        }
+
+        string? effectiveDescription = request.Description != null ? request.Description : existingGoal.Description;
+        DateTime effectiveExpireAt = request.ExpireAt ?? existingGoal.ExpireAt;
+
+        bool updated = await _goalModel.UpdateGoalAsync(
+            existingGoal.Id,
+            user.Id,
+            effectiveName,
+            effectiveDescription,
+            effectiveAmount,
+            effectiveIsPercent,
+            effectiveExpireAt
+        );
+        if (!updated)
+            return BadRequest(new ResponseApiError(
+                new List<string>() { EnumErrosApi.PATCHUSERGOALASYNC_CORESERVICE_400_NOT_UPDATED.GetDescription() }
+            ));
+
+        return Ok(new ResponseApiSucess(
+            new PatchUserGoalResponse(EnumErrosApi.PATCHUSERGOALASYNC_CORESERVICE_200_UPDATED)
+        ));
+    }
+
+    /// <summary>
+    /// Partially updates an active category for the authenticated user, preserving strict goal/parent exclusivity and hierarchy acyclicity.
+    /// </summary>
+    /// <param name="request">PatchUserCategoryRequest</param>
+    /// <returns>IActionResult</returns>
+    public async Task<IActionResult> PatchUserCategory(PatchUserCategoryRequest request)
+    {
+        var validatorResult = await new PatchUserCategoryValidatorAsync().ValidateAsync(request);
+        if (!validatorResult.IsValid)
+            return BadRequest(
+                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
+            );
+
+        var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
+        if (user == null)
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
+            ));
+
+        var existingCategory = await _categoryModel.GetCategoryValidByIdAndUserIdAsync(request.Id, user.Id);
+        if (existingCategory == null)
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_404_CATEGORY_NOT_FOUND.GetDescription() }
+            ));
+
+        string effectiveName = request.Name != null ? request.Name.Trim() : existingCategory.Name;
+        if (request.Name != null && !string.Equals(effectiveName, existingCategory.Name, StringComparison.Ordinal))
+        {
+            var duplicateCategory = await _categoryModel.GetCategoryValidByNameAndUserIdExcludingIdAsync(
+                effectiveName,
+                user.Id,
+                existingCategory.Id
+            );
+            if (duplicateCategory != null)
+                return BadRequest(new ResponseApiError(
+                    new List<string>() { EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_400_CATEGORY_ALREADY_EXIST.GetDescription() }
+                ));
+        }
+
+        var (relationError, effectiveGoalId, effectiveParentCategory) = await ResolveCategoryRelationAsync(
+            request,
+            existingCategory,
+            user.Id
+        );
+        if (relationError != null)
+            return relationError;
+
+        string? effectiveDescription = request.Description != null ? request.Description : existingCategory.Description;
+
+        bool updated = await _categoryModel.UpdateCategoryAsync(
+            existingCategory.Id,
+            user.Id,
+            effectiveName,
+            effectiveDescription,
+            effectiveGoalId,
+            effectiveParentCategory
+        );
+        if (!updated)
+            return BadRequest(new ResponseApiError(
+                new List<string>() { EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_400_NOT_UPDATED.GetDescription() }
+            ));
+
+        return Ok(new ResponseApiSucess(
+            new PatchUserCategoryResponse(EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_200_UPDATED)
+        ));
+    }
+
+    /// <summary>
+    /// Resolves and validates the updated goal and parent category relation while enforcing XOR exclusivity and cycle prevention.
+    /// </summary>
+    private async Task<(IActionResult? ErrorResult, int? GoalId, int? ParentCategory)> ResolveCategoryRelationAsync(
+        PatchUserCategoryRequest request,
+        CategoryEntity existingCategory,
+        int userId
+    )
+    {
+        int? newGoalId = existingCategory.GoalId;
+        int? newParentCategory = existingCategory.ParentCategory;
+
+        if (request.Goal > 0)
+        {
+            var goal = await _goalModel.GetGoalValidByIdAndUserIdAsync(request.Goal.Value, userId);
+            if (goal == null)
+                return (
+                    NotFound(new ResponseApiError(
+                        new List<string>() { EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_404_GOAL_NOT_FOUND.GetDescription() }
+                    )),
+                    null,
+                    null
+                );
+
+            newGoalId = goal.Id;
+            newParentCategory = null;
+        }
+        else if (request.ParentCategory > 0)
+        {
+            if (request.ParentCategory.Value == existingCategory.Id)
+                return (
+                    BadRequest(new ResponseApiError(
+                        new List<string>() { EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_400_SELF_PARENT_NOT_ALLOWED.GetDescription() }
+                    )),
+                    null,
+                    null
+                );
+
+            var parentCategory = await _categoryModel.GetCategoryValidByIdAndUserIdAsync(request.ParentCategory.Value, userId);
+            if (parentCategory == null)
+                return (
+                    NotFound(new ResponseApiError(
+                        new List<string>() { EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_404_PARENT_CATEGORY_NOT_FOUND.GetDescription() }
+                    )),
+                    null,
+                    null
+                );
+
+            var parentMap = await _categoryModel.GetActiveCategoryParentMapByUserIdAsync(userId);
+            if (HasCircularParent(existingCategory.Id, parentCategory.Id, parentMap))
+                return (
+                    BadRequest(new ResponseApiError(
+                        new List<string>() { EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_400_CIRCULAR_PARENT_NOT_ALLOWED.GetDescription() }
+                    )),
+                    null,
+                    null
+                );
+
+            newParentCategory = parentCategory.Id;
+            newGoalId = null;
+        }
+        else if (request.Goal == 0 || request.ParentCategory == 0)
+        {
+            if (request.Goal == 0)
+                newGoalId = null;
+
+            if (request.ParentCategory == 0)
+                newParentCategory = null;
+
+            bool hasGoal = newGoalId is > 0;
+            bool hasParent = newParentCategory is > 0;
+            if (hasGoal == hasParent)
+                return (
+                    BadRequest(new ResponseApiError(
+                        new List<string>() { EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_400_CATEGORY_ONLY_CAN_HAVE_ONE_GOAL_OR_PARENT.GetDescription() }
+                    )),
+                    null,
+                    null
+                );
+        }
+
+        return (null, newGoalId, newParentCategory);
+    }
+
+    /// <summary>
+    /// Detects whether assigning a target parent category creates a circular ancestor chain back to the category being updated.
+    /// </summary>
+    private static bool HasCircularParent(int categoryId, int candidateParentId, Dictionary<int, int?> parentMap)
+    {
+        HashSet<int> visited = new();
+        int? cursor = candidateParentId;
+
+        while (cursor.HasValue)
+        {
+            if (cursor.Value == categoryId)
+                return true;
+
+            if (!visited.Add(cursor.Value))
+                break;
+
+            cursor = parentMap.TryGetValue(cursor.Value, out int? nextParent) ? nextParent : null;
+        }
+
+        return false;
+    }
 }

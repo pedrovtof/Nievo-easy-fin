@@ -28,3 +28,13 @@ export const getUserBanks = () => {
 export const createUserBank = (data) => {
   return coreApi.post('/api/public/v1/User/banks', data);
 };
+
+/**
+ * Updates the nickname of a linked bank account for the authenticated user.
+ *
+ * @param {Object} data - Payload ({ bank_id, nickname }).
+ * @returns {Promise<Object>} Axios response containing update confirmation code and message.
+ */
+export const updateUserBank = (data) => {
+  return coreApi.put('/api/public/v1/User/banks', data);
+};

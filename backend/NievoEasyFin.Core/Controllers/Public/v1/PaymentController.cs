@@ -111,4 +111,23 @@ public class PaymentController : Controller
     [ProducesResponseType(typeof(ResponseApiError), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> GetPaymentTransactionSituation([FromHeader] string authorization, [FromQuery] GetPaymentTransactionSituationRequest request)
         => await _paymentService.GetPaymentTransactionSituation(request);
+
+    /// <summary>
+    /// Partially updates an existing user payment transaction.
+    /// </summary>
+    /// <param name="authorization">Token JWT</param>
+    /// <param name="request">PatchPaymentTransactionRequest</param>
+    /// <returns>IActionResult</returns>
+    [HttpPatch("")]
+    [Authorize]
+    [ProducesResponseType(typeof(ResponseApiSucess), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ResponseApiError), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ResponseApiError), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> PatchPaymentTransaction([FromHeader] string authorization, [FromBody] PatchPaymentTransactionRequest request)
+    {
+        request.SetEmail(
+            await _jsonWebTokenService.GetClaimValue(authorization, "email")
+        );
+        return await _paymentService.PatchPaymentTransaction(request);
+    }
 }

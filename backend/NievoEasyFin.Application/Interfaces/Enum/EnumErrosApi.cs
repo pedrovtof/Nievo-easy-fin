@@ -1221,4 +1221,510 @@ public enum EnumErrosApi
     PATCHUSERASYNC_CORESERVICE_200_UPDATED,
 
     #endregion
+
+    #region PutUserBanks
+
+    /// <summary>
+    /// Empty email.
+    /// </summary>
+    [Description("Email must not be empty.")]
+    PUTUSERBANKSASYNC_CORESERVICE_400_EMPTY_EMAIL,
+
+    /// <summary>
+    /// Invalid email.
+    /// </summary>
+    [Description("Email is invalid.")]
+    PUTUSERBANKSASYNC_CORESERVICE_400_INVALID_EMAIL,
+
+    /// <summary>
+    /// Invalid bank identifier.
+    /// </summary>
+    [Description("Bank identifier must be greater than zero.")]
+    PUTUSERBANKSASYNC_CORESERVICE_400_INVALID_BANK_ID,
+
+    /// <summary>
+    /// Empty nickname.
+    /// </summary>
+    [Description("Nickname must not be empty.")]
+    PUTUSERBANKSASYNC_CORESERVICE_400_EMPTY_NICKNAME,
+
+    /// <summary>
+    /// Invalid nickname length.
+    /// </summary>
+    [Description("Nickname must be at most 150 characters.")]
+    PUTUSERBANKSASYNC_CORESERVICE_400_INVALID_NICKNAME,
+
+    /// <summary>
+    /// User not found.
+    /// </summary>
+    [Description("There isn't any user with that email, try again with another one.")]
+    PUTUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND,
+
+    /// <summary>
+    /// Active user bank account not found.
+    /// </summary>
+    [Description("Not found an active bank account for this user with the provided bank identifier.")]
+    PUTUSERBANKSASYNC_CORESERVICE_404_USER_BANK_NOT_FOUND,
+
+    /// <summary>
+    /// Failed to update user bank account.
+    /// </summary>
+    [Description("There was an error while updating the user bank account.")]
+    PUTUSERBANKSASYNC_CORESERVICE_400_NOT_UPDATED,
+
+    /// <summary>
+    /// User bank account updated successfully.
+    /// </summary>
+    [Description("User bank account updated successfully.")]
+    PUTUSERBANKSASYNC_CORESERVICE_200_UPDATED,
+
+    #endregion
+
+    #region PutUserCard
+
+    /// <summary>
+    /// Empty email.
+    /// </summary>
+    [Description("Email must not be empty.")]
+    PUTUSERCARDASYNC_CORESERVICE_400_EMPTY_EMAIL,
+
+    /// <summary>
+    /// Invalid email.
+    /// </summary>
+    [Description("Email is invalid.")]
+    PUTUSERCARDASYNC_CORESERVICE_400_INVALID_EMAIL,
+
+    /// <summary>
+    /// Invalid user bank card identifier.
+    /// </summary>
+    [Description("User bank card identifier must be greater than zero.")]
+    PUTUSERCARDASYNC_CORESERVICE_400_INVALID_ID,
+
+    /// <summary>
+    /// Empty card nickname.
+    /// </summary>
+    [Description("Card nickname must not be empty.")]
+    PUTUSERCARDASYNC_CORESERVICE_400_EMPTY_NICKNAME,
+
+    /// <summary>
+    /// Invalid card nickname length.
+    /// </summary>
+    [Description("Card nickname must be at most 150 characters.")]
+    PUTUSERCARDASYNC_CORESERVICE_400_INVALID_NICKNAME,
+
+    /// <summary>
+    /// Invalid card expiration date.
+    /// </summary>
+    [Description("Card expiration date must be a valid future date.")]
+    PUTUSERCARDASYNC_CORESERVICE_400_INVALID_EXPIRE_AT,
+
+    /// <summary>
+    /// User not found.
+    /// </summary>
+    [Description("There isn't any user with that email, try again with another one.")]
+    PUTUSERCARDASYNC_CORESERVICE_404_USER_NOT_FOUND,
+
+    /// <summary>
+    /// Active user bank card not found.
+    /// </summary>
+    [Description("Not found an active card for this user with the provided identifier.")]
+    PUTUSERCARDASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND,
+
+    /// <summary>
+    /// Failed to update user bank card.
+    /// </summary>
+    [Description("There was an error while updating the user bank card.")]
+    PUTUSERCARDASYNC_CORESERVICE_400_NOT_UPDATED,
+
+    /// <summary>
+    /// User bank card updated successfully.
+    /// </summary>
+    [Description("User bank card updated successfully.")]
+    PUTUSERCARDASYNC_CORESERVICE_200_UPDATED,
+
+    #endregion
+
+    #region PatchUserGoal
+
+    /// <summary>
+    /// Empty email.
+    /// </summary>
+    [Description("Email must not be empty.")]
+    PATCHUSERGOALASYNC_CORESERVICE_400_EMPTY_EMAIL,
+
+    /// <summary>
+    /// Invalid email.
+    /// </summary>
+    [Description("Email is invalid.")]
+    PATCHUSERGOALASYNC_CORESERVICE_400_INVALID_EMAIL,
+
+    /// <summary>
+    /// Invalid goal identifier.
+    /// </summary>
+    [Description("Goal identifier must be greater than zero.")]
+    PATCHUSERGOALASYNC_CORESERVICE_400_INVALID_ID,
+
+    /// <summary>
+    /// No updatable fields provided.
+    /// </summary>
+    [Description("At least one updatable field must be provided.")]
+    PATCHUSERGOALASYNC_CORESERVICE_400_NO_FIELDS_TO_UPDATE,
+
+    /// <summary>
+    /// Empty goal name.
+    /// </summary>
+    [Description("Goal name must not be empty when provided.")]
+    PATCHUSERGOALASYNC_CORESERVICE_400_EMPTY_NAME,
+
+    /// <summary>
+    /// Invalid goal name length.
+    /// </summary>
+    [Description("Goal name must be between 2 and 99 characters.")]
+    PATCHUSERGOALASYNC_CORESERVICE_400_INVALID_NAME,
+
+    /// <summary>
+    /// Invalid goal description length.
+    /// </summary>
+    [Description("Goal description must be at most 255 characters.")]
+    PATCHUSERGOALASYNC_CORESERVICE_400_INVALID_DESCRIPTION,
+
+    /// <summary>
+    /// Invalid goal amount.
+    /// </summary>
+    [Description("Goal amount must be greater than zero.")]
+    PATCHUSERGOALASYNC_CORESERVICE_400_INVALID_AMOUNT,
+
+    /// <summary>
+    /// Invalid percentage goal amount.
+    /// </summary>
+    [Description("Goal percentage amount must be between 1 and 100.")]
+    PATCHUSERGOALASYNC_CORESERVICE_400_INVALID_PERCENT_AMOUNT,
+
+    /// <summary>
+    /// Invalid goal expiration date.
+    /// </summary>
+    [Description("Goal expiration date must be a future date.")]
+    PATCHUSERGOALASYNC_CORESERVICE_400_INVALID_EXPIRE_AT,
+
+    /// <summary>
+    /// User not found.
+    /// </summary>
+    [Description("There isn't any user with that email, try again with another one.")]
+    PATCHUSERGOALASYNC_CORESERVICE_404_USER_NOT_FOUND,
+
+    /// <summary>
+    /// Active user goal not found.
+    /// </summary>
+    [Description("Not found an active goal for this user with the provided identifier.")]
+    PATCHUSERGOALASYNC_CORESERVICE_404_GOAL_NOT_FOUND,
+
+    /// <summary>
+    /// Active goal with same name already exists for this user.
+    /// </summary>
+    [Description("Already exist an active goal for the user with this name.")]
+    PATCHUSERGOALASYNC_CORESERVICE_400_GOAL_ALREADY_EXIST,
+
+    /// <summary>
+    /// Failed to update user goal.
+    /// </summary>
+    [Description("There was an error while updating the user goal.")]
+    PATCHUSERGOALASYNC_CORESERVICE_400_NOT_UPDATED,
+
+    /// <summary>
+    /// User goal updated successfully.
+    /// </summary>
+    [Description("User goal updated successfully.")]
+    PATCHUSERGOALASYNC_CORESERVICE_200_UPDATED,
+
+    #endregion
+
+    #region PatchUserCategory
+
+    /// <summary>
+    /// Empty email.
+    /// </summary>
+    [Description("Email must not be empty.")]
+    PATCHUSERCATEGORYASYNC_CORESERVICE_400_EMPTY_EMAIL,
+
+    /// <summary>
+    /// Invalid email.
+    /// </summary>
+    [Description("Email is invalid.")]
+    PATCHUSERCATEGORYASYNC_CORESERVICE_400_INVALID_EMAIL,
+
+    /// <summary>
+    /// Invalid category identifier.
+    /// </summary>
+    [Description("Category identifier must be greater than zero.")]
+    PATCHUSERCATEGORYASYNC_CORESERVICE_400_INVALID_ID,
+
+    /// <summary>
+    /// No updatable fields provided.
+    /// </summary>
+    [Description("At least one updatable field must be provided.")]
+    PATCHUSERCATEGORYASYNC_CORESERVICE_400_NO_FIELDS_TO_UPDATE,
+
+    /// <summary>
+    /// Empty category name.
+    /// </summary>
+    [Description("Category name must not be empty when provided.")]
+    PATCHUSERCATEGORYASYNC_CORESERVICE_400_EMPTY_NAME,
+
+    /// <summary>
+    /// Invalid category name length.
+    /// </summary>
+    [Description("Category name must be between 2 and 99 characters.")]
+    PATCHUSERCATEGORYASYNC_CORESERVICE_400_INVALID_NAME,
+
+    /// <summary>
+    /// Invalid category description length.
+    /// </summary>
+    [Description("Category description must be at most 255 characters.")]
+    PATCHUSERCATEGORYASYNC_CORESERVICE_400_INVALID_DESCRIPTION,
+
+    /// <summary>
+    /// Invalid goal identifier.
+    /// </summary>
+    [Description("Goal identifier must be zero or greater.")]
+    PATCHUSERCATEGORYASYNC_CORESERVICE_400_INVALID_GOAL,
+
+    /// <summary>
+    /// Invalid parent category identifier.
+    /// </summary>
+    [Description("Parent category identifier must be zero or greater.")]
+    PATCHUSERCATEGORYASYNC_CORESERVICE_400_INVALID_PARENT_CATEGORY,
+
+    /// <summary>
+    /// Category must belong exclusively to a goal or a parent category.
+    /// </summary>
+    [Description("A category must have either a goal or a parent category, never both or neither.")]
+    PATCHUSERCATEGORYASYNC_CORESERVICE_400_CATEGORY_ONLY_CAN_HAVE_ONE_GOAL_OR_PARENT,
+
+    /// <summary>
+    /// Category cannot reference itself as parent.
+    /// </summary>
+    [Description("A category cannot reference itself as its parent category.")]
+    PATCHUSERCATEGORYASYNC_CORESERVICE_400_SELF_PARENT_NOT_ALLOWED,
+
+    /// <summary>
+    /// Circular parent category hierarchy detected.
+    /// </summary>
+    [Description("Circular parent category hierarchy is not allowed.")]
+    PATCHUSERCATEGORYASYNC_CORESERVICE_400_CIRCULAR_PARENT_NOT_ALLOWED,
+
+    /// <summary>
+    /// User not found.
+    /// </summary>
+    [Description("There isn't any user with that email, try again with another one.")]
+    PATCHUSERCATEGORYASYNC_CORESERVICE_404_USER_NOT_FOUND,
+
+    /// <summary>
+    /// Active user category not found.
+    /// </summary>
+    [Description("Not found an active category for this user with the provided identifier.")]
+    PATCHUSERCATEGORYASYNC_CORESERVICE_404_CATEGORY_NOT_FOUND,
+
+    /// <summary>
+    /// Active goal not found for user.
+    /// </summary>
+    [Description("Not found an active goal for this user with the provided identifier.")]
+    PATCHUSERCATEGORYASYNC_CORESERVICE_404_GOAL_NOT_FOUND,
+
+    /// <summary>
+    /// Active parent category not found for user.
+    /// </summary>
+    [Description("There isn't any valid parent category with this id, try again with another one.")]
+    PATCHUSERCATEGORYASYNC_CORESERVICE_404_PARENT_CATEGORY_NOT_FOUND,
+
+    /// <summary>
+    /// Active category with same name already exists for this user.
+    /// </summary>
+    [Description("Already exist an active category for the user with this name.")]
+    PATCHUSERCATEGORYASYNC_CORESERVICE_400_CATEGORY_ALREADY_EXIST,
+
+    /// <summary>
+    /// Failed to update user category.
+    /// </summary>
+    [Description("There was an error while updating the user category.")]
+    PATCHUSERCATEGORYASYNC_CORESERVICE_400_NOT_UPDATED,
+
+    /// <summary>
+    /// User category updated successfully.
+    /// </summary>
+    [Description("User category updated successfully.")]
+    PATCHUSERCATEGORYASYNC_CORESERVICE_200_UPDATED,
+
+    #endregion
+
+    #region PatchPaymentTransaction
+
+    /// <summary>
+    /// Empty email.
+    /// </summary>
+    [Description("Email must not be empty.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_EMPTY_EMAIL,
+
+    /// <summary>
+    /// Invalid email.
+    /// </summary>
+    [Description("Email is invalid.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_EMAIL,
+
+    /// <summary>
+    /// Invalid transaction UUID identifier.
+    /// </summary>
+    [Description("Transaction identifier must be a valid non-empty UUID.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_ID,
+
+    /// <summary>
+    /// No updatable fields provided.
+    /// </summary>
+    [Description("At least one updatable field must be provided.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NO_FIELDS_TO_UPDATE,
+
+    /// <summary>
+    /// Invalid transaction status identifier.
+    /// </summary>
+    [Description("Transaction status identifier must be greater than zero.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_TRANSACTION_STATUS,
+
+    /// <summary>
+    /// Invalid transaction situation identifier.
+    /// </summary>
+    [Description("Transaction situation identifier must be greater than zero.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_SITUATION,
+
+    /// <summary>
+    /// Invalid transaction type identifier.
+    /// </summary>
+    [Description("Transaction type identifier must be greater than zero.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_TRANSACTION_TYPE,
+
+    /// <summary>
+    /// Invalid bank identifier.
+    /// </summary>
+    [Description("Bank identifier must be greater than zero.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_BANK,
+
+    /// <summary>
+    /// Invalid card identifier.
+    /// </summary>
+    [Description("Card identifier must be zero or greater.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_CARD,
+
+    /// <summary>
+    /// Invalid scheduler identifier.
+    /// </summary>
+    [Description("Scheduler identifier must be zero or greater.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_SCHEDULER,
+
+    /// <summary>
+    /// Invalid transaction amount.
+    /// </summary>
+    [Description("Transaction amount must be at least 0.01.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_AMOUNT,
+
+    /// <summary>
+    /// Empty transaction name.
+    /// </summary>
+    [Description("Transaction name must not be empty when provided.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_EMPTY_NAME,
+
+    /// <summary>
+    /// Invalid transaction name length.
+    /// </summary>
+    [Description("Transaction name must be at most 150 characters.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_NAME,
+
+    /// <summary>
+    /// Invalid transaction description length.
+    /// </summary>
+    [Description("Transaction description must be at most 255 characters.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_DESCRIPTION,
+
+    /// <summary>
+    /// Empty category name.
+    /// </summary>
+    [Description("Category name must not be empty when provided.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_EMPTY_CATEGORY,
+
+    /// <summary>
+    /// Invalid category name length.
+    /// </summary>
+    [Description("Category name must be at most 150 characters.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_CATEGORY,
+
+    /// <summary>
+    /// Invalid payment date.
+    /// </summary>
+    [Description("Payment date must be a valid date after 1900-01-01.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_PAYDATE,
+
+    /// <summary>
+    /// User not found.
+    /// </summary>
+    [Description("Not found a valid user.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_NOT_FOUND,
+
+    /// <summary>
+    /// Payment transaction not found for user.
+    /// </summary>
+    [Description("Not found a payment transaction for this user with the provided identifier.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_NOT_FOUND,
+
+    /// <summary>
+    /// User bank not found.
+    /// </summary>
+    [Description("Not found a valid bank for the user.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_BANK_NOT_FOUND,
+
+    /// <summary>
+    /// User bank card not found.
+    /// </summary>
+    [Description("Not found any card with this identification for the user.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND,
+
+    /// <summary>
+    /// Transaction type not found.
+    /// </summary>
+    [Description("Not found the type informed.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_TYPE_NOT_FOUND,
+
+    /// <summary>
+    /// Transaction status not found.
+    /// </summary>
+    [Description("Not found the status informed.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_STATUS_NOT_FOUND,
+
+    /// <summary>
+    /// Scheduler type not found.
+    /// </summary>
+    [Description("Not found the scheduler informed.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SCHEDULER_NOT_FOUND,
+
+    /// <summary>
+    /// Category not found for user.
+    /// </summary>
+    [Description("Not found the category informed.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_CATEGORY_NOT_FOUND,
+
+    /// <summary>
+    /// Transaction situation not found.
+    /// </summary>
+    [Description("Not found the situation informed.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SITUATION_NOT_FOUND,
+
+    /// <summary>
+    /// Failed to update payment transaction.
+    /// </summary>
+    [Description("There was an error while updating the payment transaction.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NOT_UPDATED,
+
+    /// <summary>
+    /// Payment transaction updated successfully.
+    /// </summary>
+    [Description("Payment transaction updated successfully.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_200_UPDATED,
+
+    #endregion
 }

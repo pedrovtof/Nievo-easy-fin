@@ -1,6 +1,25 @@
+/* eslint-disable react-refresh/only-export-components */
 import React, { useState, useEffect, useCallback } from 'react';
 import CategoriesView from './View';
-import { getUserCategories, createUserCategory, getUserGoals } from './api';
+import {
+  getUserCategories,
+  createUserCategory,
+  updateUserCategory,
+  getUserGoals,
+} from './api';
+import {
+  resolveCategoryOriginalGoalId,
+  mapCategoryToEditForm,
+  buildPatchUserCategoryPayload,
+  validateEditCategoryForm,
+} from './helpers';
+
+export {
+  resolveCategoryOriginalGoalId,
+  mapCategoryToEditForm,
+  buildPatchUserCategoryPayload,
+  validateEditCategoryForm,
+};
 
 /**
  * Extract array items safely from standard or paginated Core API responses.
@@ -16,8 +35,27 @@ const extractList = (response) => {
 };
 
 /**
+ * Extracts a human-readable success message from Core API update responses.
+ *
+ * @param {Object} response - Axios response returned by the API.
+ * @param {string} fallback - Default message when the payload has no text.
+ * @returns {string} Confirmation message to display in NotificationPopup.
+ */
+const extractSuccessMessage = (response, fallback) => {
+  const payload = response?.data?.data;
+  if (payload && typeof payload.message === 'string' && payload.message.trim()) {
+    return payload.message.trim();
+  }
+  if (typeof payload === 'string' && payload.trim()) {
+    return payload.trim();
+  }
+  return fallback;
+};
+
+/**
  * Categories Page Controller
- * Manages user spending categories and enforces the exclusive Goal vs. Parent Category linkage rule.
+ * Manages user spending categories, exclusive Goal vs. Parent Category linkage,
+ * and partial category updates via PATCH /api/public/v1/User/category.
  *
  * @returns {JSX.Element} The rendered Categories page controller.
  */
@@ -33,9 +71,26 @@ const Categories = () => {
   const [formData, setFormData] = useState({
     name: '',
     description: '',
-    linkMode: 'goal', // 'goal' or 'parent'
+    linkMode: 'goal',
     goalId: '',
     parentCategoryId: '',
+  });
+
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editingCategory, setEditingCategory] = useState(null);
+  const [editFormData, setEditFormData] = useState({
+    name: '',
+    description: '',
+    linkMode: 'goal',
+    goalId: '',
+    parentCategoryId: '',
+  });
+  const [editSubmitting, setEditSubmitting] = useState(false);
+  const [editFeedback, setEditFeedback] = useState(null);
+  const [notification, setNotification] = useState({
+    open: false,
+    severity: 'success',
+    message: '',
   });
 
   const fetchAll = useCallback(async () => {
@@ -102,6 +157,61 @@ const Categories = () => {
     }
   };
 
+  const handleOpenEditModal = (category) => {
+    setEditingCategory(category);
+    setEditFormData(mapCategoryToEditForm(category, goals, categories));
+    setEditFeedback(null);
+    setEditModalOpen(true);
+  };
+
+  const handleCloseEditModal = () => {
+    setEditModalOpen(false);
+    setEditingCategory(null);
+    setEditFeedback(null);
+  };
+
+  const handleEditFormChange = (field, value) => {
+    setEditFormData((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleCloseNotification = () => {
+    setNotification((prev) => ({ ...prev, open: false }));
+  };
+
+  const handleEditSubmit = async () => {
+    const payload = buildPatchUserCategoryPayload(editingCategory, editFormData, goals);
+    const validationError = validateEditCategoryForm(editingCategory, editFormData, payload);
+    if (validationError) {
+      setEditFeedback({ type: 'error', message: validationError });
+      return;
+    }
+
+    try {
+      setEditSubmitting(true);
+      setEditFeedback(null);
+      const response = await updateUserCategory(payload);
+      if (response?.status >= 400 || response?.data?.error || response?.data?.success === false) {
+        const msg = response?.data?.messages?.[0] || 'Failed to update category.';
+        setEditFeedback({ type: 'error', message: msg });
+        return;
+      }
+      const successMsg = extractSuccessMessage(response, 'Category updated successfully.');
+      setEditModalOpen(false);
+      setEditingCategory(null);
+      setNotification({
+        open: true,
+        severity: 'success',
+        message: successMsg,
+      });
+      await fetchAll();
+    } catch (err) {
+      const msg = err.response?.data?.messages?.[0] || 'Failed to update category.';
+      setEditFeedback({ type: 'error', message: msg });
+    } finally {
+      setEditSubmitting(false);
+    }
+  };
+
   return (
     <CategoriesView
       categories={categories}
@@ -116,6 +226,17 @@ const Categories = () => {
       onCloseModal={handleCloseModal}
       onFormChange={handleFormChange}
       onSubmit={handleSubmit}
+      editModalOpen={editModalOpen}
+      editingCategory={editingCategory}
+      editFormData={editFormData}
+      editSubmitting={editSubmitting}
+      editFeedback={editFeedback}
+      onOpenEditModal={handleOpenEditModal}
+      onCloseEditModal={handleCloseEditModal}
+      onEditFormChange={handleEditFormChange}
+      onEditSubmit={handleEditSubmit}
+      notification={notification}
+      onCloseNotification={handleCloseNotification}
     />
   );
 };

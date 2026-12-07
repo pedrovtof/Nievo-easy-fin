@@ -234,5 +234,69 @@ namespace NievoEasyFin.Application.Models
 
             return entity;
         }
+
+        /// <summary>
+        /// Retrieves a payment transaction by its UUID identifier and owning user identifier.
+        /// </summary>
+        /// <param name="id">Payment transaction UUID identifier.</param>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <returns>The matching <see cref="TransactionEntity"/>, or null if not found.</returns>
+        public async Task<TransactionEntity?> GetPaymentTransactionByIdAndUserIdAsync(Guid id, int userId)
+            => await _CoreReplicaNodeDatabase.Transaction.FirstOrDefaultAsync(x => x.Id == id && x.UserId == userId);
+
+        /// <summary>
+        /// Updates the mutable fields of a user's payment transaction.
+        /// </summary>
+        /// <param name="id">Payment transaction UUID identifier.</param>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <param name="name">Updated transaction name.</param>
+        /// <param name="description">Updated transaction description.</param>
+        /// <param name="transactionStatusId">Updated transaction status identifier.</param>
+        /// <param name="transactionTypeId">Updated transaction type identifier.</param>
+        /// <param name="categoryId">Updated category identifier.</param>
+        /// <param name="payDate">Updated payment date.</param>
+        /// <param name="amount">Updated signed transaction amount.</param>
+        /// <param name="cardId">Updated user bank card identifier, or null to clear.</param>
+        /// <param name="bankId">Updated user bank identifier.</param>
+        /// <param name="schedulerId">Updated scheduler type identifier, or null to clear.</param>
+        /// <param name="transactionSituationId">Updated transaction situation identifier.</param>
+        /// <returns>True when the transaction record is updated; otherwise false.</returns>
+        public async Task<bool> UpdatePaymentTransactionAsync(
+            Guid id,
+            int userId,
+            string name,
+            string? description,
+            int transactionStatusId,
+            int transactionTypeId,
+            int? categoryId,
+            DateTime payDate,
+            decimal amount,
+            int? cardId,
+            int? bankId,
+            int? schedulerId,
+            int transactionSituationId
+        )
+        {
+            DateTime normalizedPayDate = DateTime.SpecifyKind(payDate, DateTimeKind.Unspecified);
+
+            int rowsAffected = await _CoreMainNodeDatabase.Transaction
+                .Where(x => x.Id == id && x.UserId == userId)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.Name, name)
+                    .SetProperty(x => x.Description, description)
+                    .SetProperty(x => x.TransactionStatusId, transactionStatusId)
+                    .SetProperty(x => x.TransactionTypeId, transactionTypeId)
+                    .SetProperty(x => x.CategorieId, categoryId)
+                    .SetProperty(x => x.PayDate, normalizedPayDate)
+                    .SetProperty(x => x.Amount, amount)
+                    .SetProperty(x => x.CardId, cardId)
+                    .SetProperty(x => x.BankId, bankId)
+                    .SetProperty(x => x.SchedulerId, schedulerId)
+                    .SetProperty(x => x.TransactionSituationId, transactionSituationId)
+                    .SetProperty(x => x.UpdatedAt, DateTime.Now)
+                );
+
+            return rowsAffected > 0;
+        }
     }
 }

@@ -26,6 +26,28 @@ flowchart TD
     SaveUserBank --> HTTP200["HTTP 200 OK (Conta bancária vinculada com sucesso)"]
 ```
 
+### 1.1 Fluxo de Decisão — Atualização de Conta Bancária (`PUT /api/public/v1/User/banks`)
+
+Atualiza o apelido (`nick_name`) de uma conta bancária ativa do usuário sem permitir inativação (`active` permanece `true`) e atualizando `updated_at`.
+
+```mermaid
+flowchart TD
+    start_put_bank(["Início: Usuário solicita edição de conta bancária"]) --> input_put_bank[/Recebe PUT /api/public/v1/User/banks com Token JWT, bank_id e nickname/]
+    input_put_bank --> val_put_bank{"Payload válido no PutUserBanksValidatorAsync? (email válido, bank_id > 0, nickname 1..150 chars)"}
+    val_put_bank -->|"Não"| err_400_put_bank(["Fim: HTTP 400 Bad Request - Códigos 205..209"])
+    val_put_bank -->|"Sim"| check_user_pb{"Usuário existe em user_details.user?"}
+
+    check_user_pb -->|"Não"| err_404_user_pb(["Fim: HTTP 404 Not Found - 210 USER_NOT_FOUND"])
+    check_user_pb -->|"Sim"| check_ub{"Conta ativa encontrada para user_id e bank_id em accounts.user_bank?"}
+
+    check_ub -->|"Não"| err_404_ub(["Fim: HTTP 404 Not Found - 211 USER_BANK_NOT_FOUND"])
+    check_ub -->|"Sim"| exec_upd_ub[(Executa UserBankModel.UpdateUserBankAsync preservando active = true e atualizando updated_at)]
+
+    exec_upd_ub --> check_rows_ub{"rowsAffected > 0?"}
+    check_rows_ub -->|"Não"| err_400_upd_ub(["Fim: HTTP 400 Bad Request - 212 NOT_UPDATED"])
+    check_rows_ub -->|"Sim"| end_ok_pb(["Fim: HTTP 200 OK - PutUserBanksResponse code 213"])
+```
+
 ---
 
 ## 💳 2. Cadastro e Vínculo de Cartões (`accounts.user_bank_card`)
@@ -56,6 +78,28 @@ flowchart TD
     check_created -->|Sim| end_ok(["([Fim: HTTP 200 OK - CARD_CREATED])"])
 ```
 
+### 2.1.1 Fluxo de Decisão — Atualização de Cartão (`PUT /api/public/v1/User/bank-card`)
+
+Atualiza o apelido (`name`) e a data de expiração futura (`expired_at`) de um cartão ativo pertencente ao usuário autenticado, sem permitir inativação (`active` permanece `true`).
+
+```mermaid
+flowchart TD
+    start_put_card(["Início: Usuário solicita edição de cartão"]) --> input_put_card[/Recebe PUT /api/public/v1/User/bank-card com Token JWT, id, nickname e expire_at/]
+    input_put_card --> val_put_card{"Payload válido no PutUserCardValidatorAsync? (email, id > 0, nickname 1..150, expire_at > hoje)"}
+    val_put_card -->|"Não"| err_400_put_card(["Fim: HTTP 400 Bad Request - Códigos 214..219"])
+    val_put_card -->|"Sim"| check_user_pc{"Usuário existe em user_details.user?"}
+
+    check_user_pc -->|"Não"| err_404_user_pc(["Fim: HTTP 404 Not Found - 220 USER_NOT_FOUND"])
+    check_user_pc -->|"Sim"| check_card_pc{"Cartão ativo encontrado por id e user_id em accounts.user_bank_card?"}
+
+    check_card_pc -->|"Não"| err_404_card_pc(["Fim: HTTP 404 Not Found - 221 USER_CARD_NOT_FOUND"])
+    check_card_pc -->|"Sim"| exec_upd_card[(Executa UserBankCardModel.UpdateUserBankCardAsync preservando active = true e atualizando updated_at)]
+
+    exec_upd_card --> check_rows_pc{"rowsAffected > 0?"}
+    check_rows_pc -->|"Não"| err_400_upd_pc(["Fim: HTTP 400 Bad Request - 222 NOT_UPDATED"])
+    check_rows_pc -->|"Sim"| end_ok_pc(["Fim: HTTP 200 OK - PutUserCardResponse code 223"])
+```
+
 ### 2.2 Casos de Uso (Use Case Diagram - Gestão de Contas, Cartões e Perfil do Usuário)
 
 ```mermaid
@@ -67,23 +111,30 @@ flowchart LR
         uc_get_user_details(["Consultar Detalhes do Perfil do Usuário"])
         uc_list_banks(["Consultar Catálogo de Bancos"])
         uc_link_bank(["Vincular Conta Bancária"])
+        uc_update_user_bank(["Atualizar Apelido da Conta Bancária"])
         uc_list_user_banks(["Listar Contas do Usuário"])
         uc_list_bank_cards(["Consultar Cartões do Banco"])
         uc_link_user_card(["Vincular Cartão à Carteira do Usuário"])
+        uc_update_user_card(["Atualizar Apelido e Validade do Cartão"])
         uc_validate_unique_card(["Validar Unicidade Cartão + Usuário (idx_unic_user_bank_card)"])
+        uc_preserve_active(["Preservar Estado Ativo Sem Inativação"])
         uc_list_user_cards(["Listar Cartões da Carteira"])
         uc_create_catalog_card(["Cadastrar Cartão no Catálogo Global"])
 
         uc_link_user_card -.->|"<<include>>"| uc_validate_unique_card
         uc_link_user_card -.->|"<<include>>"| uc_list_bank_cards
+        uc_update_user_bank -.->|"<<include>>"| uc_preserve_active
+        uc_update_user_card -.->|"<<include>>"| uc_preserve_active
     end
 
     actor_user --- uc_get_user_details
     actor_user --- uc_list_banks
     actor_user --- uc_link_bank
+    actor_user --- uc_update_user_bank
     actor_user --- uc_list_user_banks
     actor_user --- uc_list_bank_cards
     actor_user --- uc_link_user_card
+    actor_user --- uc_update_user_card
     actor_user --- uc_list_user_cards
     actor_admin --- uc_create_catalog_card
 ```
@@ -116,21 +167,27 @@ classDiagram
         -ICoreUserService _userService
         -JsonWebTokenService _jsonWebTokenService
         +PostUserBanks(authorization: string, request: PostUserBanksRequest) Task~IActionResult~
+        +PutUserBanks(authorization: string, request: PutUserBanksRequest) Task~IActionResult~
         +GetUserBanks(authorization: string, request: GetUserBanksRequest) Task~IActionResult~
         +GetUserCard(authorization: string, request: GetUserCardRequest) Task~IActionResult~
         +PostUserCard(authorization: string, request: PostUserCardRequest) Task~IActionResult~
+        +PutUserCard(authorization: string, request: PutUserCardRequest) Task~IActionResult~
         +GetUserDetails(authorization: string, request: GetUserDetailsRequest) Task~IActionResult~
     }
 
     class ICoreUserService {
         <<interface>>
         +PostUserBanks(request: PostUserBanksRequest) Task~IActionResult~
+        +PutUserBanks(request: PutUserBanksRequest) Task~IActionResult~
         +GetUserBanks(request: GetUserBanksRequest) Task~IActionResult~
         +GetUserCard(request: GetUserCardRequest) Task~IActionResult~
         +PostUserCard(request: PostUserCardRequest) Task~IActionResult~
+        +PutUserCard(request: PutUserCardRequest) Task~IActionResult~
         +PostUserGoal(request: PostUserGoalRequest) Task~IActionResult~
+        +PatchUserGoal(request: PatchUserGoalRequest) Task~IActionResult~
         +GetUserGoal(request: GetUserGoalRequest) Task~IActionResult~
         +PostUserCategory(request: PostUserCategoryRequest) Task~IActionResult~
+        +PatchUserCategory(request: PatchUserCategoryRequest) Task~IActionResult~
         +GetUserCategory(request: GetUserCategoryRequest) Task~IActionResult~
         +GetUserDetails(request: GetUserDetailsRequest) Task~IActionResult~
     }
@@ -142,9 +199,47 @@ classDiagram
         -UserBankCardModel _userBankCardModel
         -BankModel _bankModel
         -BankCardModel _bankCardModel
+        +PutUserBanks(request: PutUserBanksRequest) Task~IActionResult~
         +PostUserCard(request: PostUserCardRequest) Task~IActionResult~
+        +PutUserCard(request: PutUserCardRequest) Task~IActionResult~
         +GetUserCard(request: GetUserCardRequest) Task~IActionResult~
         +GetUserDetails(request: GetUserDetailsRequest) Task~IActionResult~
+    }
+
+    class UserBankModel {
+        <<repository>>
+        -CoreOrigin _CoreMainNodeDatabase
+        -CoreReplica _CoreReplicaNodeDatabase
+        +GetUserBankByUserAndBankAsync(userId: int, bankId: int) Task~UserBankEntity?~
+        +UpdateUserBankAsync(userId: int, bankId: int, nickName: string) Task~bool~
+    }
+
+    class UserBankEntity {
+        <<entity>>
+        +int Id
+        +int BankId
+        +int UserId
+        +string NickName
+        +bool Active
+        +DateTime CreatedAt
+        +DateTime? UpdatedAt
+    }
+
+    class PutUserBanksRequest {
+        <<dto>>
+        +int BankId
+        +string NickName
+    }
+
+    class PutUserBanksValidatorAsync {
+        <<validator>>
+        +ValidateAsync(request: PutUserBanksRequest) Task~ValidationResult~
+    }
+
+    class PutUserBanksResponse {
+        <<dto>>
+        +int Code
+        +string Message
     }
 
     class UserModel {
@@ -185,6 +280,8 @@ classDiagram
         -CoreReplica _CoreReplicaNodeDatabase
         +CreateUserBankCard(bankId: int, cardId: int, userId: int, cardUserName: string, expireAt: DateTime) Task~UserBankCardEntity~
         +GetUserBankCardByCardIdAndUserId(card_id: int, user_id: int) Task~UserBankCardEntity~
+        +GetUserBankCardByIdAndUserIdAsync(id: int, userId: int) Task~UserBankCardEntity?~
+        +UpdateUserBankCardAsync(id: int, userId: int, cardUserName: string, expireAt: DateTime) Task~bool~
         +GetUserBankCard(page: int, pageSize: int, bankId: int?, userId: int, active: bool, flag: string?) Task~Tuple~
     }
 
@@ -213,10 +310,45 @@ classDiagram
         -ValidateExpiredAt(x: DateTime) bool
     }
 
+    class PutUserCardRequest {
+        <<dto>>
+        +int Id
+        +string CardUserName
+        +DateTime ExpireAt
+    }
+
+    class PutUserCardValidatorAsync {
+        <<validator>>
+        +ValidateAsync(request: PutUserCardRequest) Task~ValidationResult~
+        -ValidateExpireAt(expireAt: DateTime) bool
+    }
+
+    class PutUserCardResponse {
+        <<dto>>
+        +int Code
+        +string Message
+    }
+
+    class EnumErrosApi {
+        <<enumeration>>
+        +PUTUSERBANKSASYNC_CORESERVICE_400_EMPTY_EMAIL = 205
+        +PUTUSERBANKSASYNC_CORESERVICE_200_UPDATED = 213
+        +PUTUSERCARDASYNC_CORESERVICE_400_EMPTY_EMAIL = 214
+        +PUTUSERCARDASYNC_CORESERVICE_200_UPDATED = 223
+    }
+
     UserController --> ICoreUserService : delegates
     CoreUserService ..|> ICoreUserService : implements
     CoreUserService --> UserModel : uses
+    CoreUserService --> UserBankModel : uses
     CoreUserService --> UserBankCardModel : uses
+    CoreUserService ..> PutUserBanksRequest : receives
+    CoreUserService ..> PutUserBanksValidatorAsync : validates with
+    CoreUserService ..> PutUserBanksResponse : returns
+    CoreUserService ..> PutUserCardRequest : receives
+    CoreUserService ..> PutUserCardValidatorAsync : validates with
+    CoreUserService ..> PutUserCardResponse : returns
+    CoreUserService ..> EnumErrosApi : maps codes
     CoreUserService ..> GetUserDetailsRequest : receives
     CoreUserService ..> GetUserDetailsValidatorAsync : validates with
     CoreUserService ..> GetUserDetailsResponse : returns
@@ -224,6 +356,7 @@ classDiagram
     GetUserDetailsResponse ..> UserDetailsViews : maps from
     CoreUserService ..> PostUserCardRequest : receives
     CoreUserService ..> PostUserCardValidatorAsync : validates with
+    UserBankEntity <|-- UserBankModel : inherits
     UserBankCardEntity <|-- UserBankCardModel : inherits
 ```
 
