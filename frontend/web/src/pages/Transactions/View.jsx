@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import React from 'react';
 import {
   Typography,
@@ -13,11 +14,17 @@ import {
   MenuItem,
   Grid,
   Alert,
+  IconButton,
+  Tooltip,
+  InputAdornment,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import NorthEastIcon from '@mui/icons-material/NorthEast';
 import SouthWestIcon from '@mui/icons-material/SouthWest';
 import AutorenewIcon from '@mui/icons-material/Autorenew';
+import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import EntityEditModal, { EntityEditFieldRow } from '../../components/EntityEditModal';
+import NotificationPopup from '../../components/NotificationPopup';
 import { useText } from '../../hooks/useText';
 import {
   TransactionsWrapper,
@@ -42,7 +49,8 @@ export const formatTransactionAmount = (amount) => {
 
 /**
  * Transactions View Template
- * Pure presentation component to display a filterable list of transactions and the creation dialog.
+ * Pure presentation component displaying a filterable list of transactions, creation dialog,
+ * and Stitch-aligned EntityEditModal for partial transaction updates.
  *
  * @param {Object} props - Contains transactions data, metadata lists, filters, and modal handlers.
  * @returns {JSX.Element} The rendered visual layer of the Transactions page.
@@ -69,11 +77,30 @@ const TransactionsView = ({
   onCloseModal,
   onFormChange,
   onSubmit,
+  editModalOpen,
+  editFormData,
+  editSubmitting,
+  editFeedback,
+  onOpenEditModal,
+  onCloseEditModal,
+  onEditFormChange,
+  onEditSubmit,
+  notification,
+  onCloseNotification,
 }) => {
   const { t } = useText();
 
+  const hasSelectedEditCategory =
+    !editFormData?.category_name ||
+    categories.some((cat) => cat.name === editFormData.category_name);
+
   return (
     <TransactionsWrapper>
+      <NotificationPopup
+        notification={notification}
+        onClose={onCloseNotification}
+      />
+
       <Box display="flex" justifyContent="space-between" alignItems="flex-end" flexWrap="wrap" gap={2}>
         <Box maxWidth={620}>
           <Typography variant="h2" color="primary">
@@ -281,18 +308,36 @@ const TransactionsView = ({
                   )}
                 </Box>
 
-                <Box textAlign="right" minWidth={180}>
-                  <Typography
-                    variant="h3"
-                    sx={{ fontSize: '1.25rem' }}
-                    color={isIncome ? 'success.main' : 'primary.main'}
-                  >
-                    {isIncome ? '+' : '-'}R$ {formatTransactionAmount(tx.amount)}
-                  </Typography>
-                  <Typography variant="caption" color="secondary" display="block">
-                    {tx.user_bank_nickname || tx.bank_name}
-                    {tx.user_card_name ? ` • ${tx.user_card_name}` : ''} • {formattedDate}
-                  </Typography>
+                <Box display="flex" alignItems="center" gap={1.5} ml="auto">
+                  <Box textAlign="right" minWidth={180}>
+                    <Typography
+                      variant="h3"
+                      sx={{ fontSize: '1.25rem' }}
+                      color={isIncome ? 'success.main' : 'primary.main'}
+                    >
+                      {isIncome ? '+' : '-'}R$ {formatTransactionAmount(tx.amount)}
+                    </Typography>
+                    <Typography variant="caption" color="secondary" display="block">
+                      {tx.user_bank_nickname || tx.bank_name}
+                      {tx.user_card_name ? ` • ${tx.user_card_name}` : ''} • {formattedDate}
+                    </Typography>
+                  </Box>
+                  <Tooltip title={t('Common.edit')}>
+                    <IconButton
+                      size="small"
+                      aria-label={`Edit ${tx.name}`}
+                      onClick={() => onOpenEditModal(tx)}
+                      sx={{
+                        color: 'text.secondary',
+                        '&:hover': {
+                          color: 'primary.main',
+                          bgcolor: 'surface.high',
+                        },
+                      }}
+                    >
+                      <EditOutlinedIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
                 </Box>
               </TransactionRow>
             );
@@ -478,6 +523,179 @@ const TransactionsView = ({
           </DialogActions>
         </form>
       </Dialog>
+
+      <EntityEditModal
+        open={editModalOpen}
+        onClose={onCloseEditModal}
+        onSubmit={onEditSubmit}
+        subtitle={t('Transactions.editSubtitle')}
+        entityLabel="Transaction"
+        submitting={editSubmitting}
+        feedback={editFeedback}
+      >
+        <TextField
+          label="Transaction Title"
+          placeholder="e.g., Supermarket Shopping"
+          value={editFormData.name}
+          onChange={(e) => onEditFormChange('name', e.target.value)}
+          inputProps={{ maxLength: 150 }}
+          fullWidth
+          required
+        />
+
+        <TextField
+          label="Description"
+          placeholder="Detailed note about this payment"
+          value={editFormData.description}
+          onChange={(e) => onEditFormChange('description', e.target.value)}
+          inputProps={{ maxLength: 255 }}
+          fullWidth
+          multiline
+          rows={2}
+        />
+
+        <EntityEditFieldRow>
+          <TextField
+            label="Amount (R$)"
+            type="number"
+            placeholder="0.00"
+            inputProps={{ min: 0.01, step: '0.01' }}
+            InputProps={{
+              startAdornment: <InputAdornment position="start">R$</InputAdornment>,
+            }}
+            value={editFormData.amount}
+            onChange={(e) => onEditFormChange('amount', e.target.value)}
+            fullWidth
+            required
+          />
+
+          <TextField
+            label="Pay Date"
+            type="date"
+            value={editFormData.pay_date}
+            onChange={(e) => onEditFormChange('pay_date', e.target.value)}
+            InputLabelProps={{ shrink: true }}
+            fullWidth
+            required
+          />
+        </EntityEditFieldRow>
+
+        <EntityEditFieldRow>
+          <TextField
+            select
+            label="Situation"
+            value={editFormData.transaction_situation || ''}
+            onChange={(e) => onEditFormChange('transaction_situation', e.target.value)}
+            fullWidth
+            required
+          >
+            {situations.map((sit) => (
+              <MenuItem key={sit.id} value={sit.id}>
+                {sit.name}
+              </MenuItem>
+            ))}
+          </TextField>
+
+          <TextField
+            select
+            label="Transaction Type"
+            value={editFormData.transaction_type || ''}
+            onChange={(e) => onEditFormChange('transaction_type', e.target.value)}
+            fullWidth
+            required
+          >
+            {types.map((tp) => (
+              <MenuItem key={tp.id} value={tp.id}>
+                {tp.name}
+              </MenuItem>
+            ))}
+          </TextField>
+        </EntityEditFieldRow>
+
+        <EntityEditFieldRow>
+          <TextField
+            select
+            label="Status"
+            value={editFormData.transaction_status || ''}
+            onChange={(e) => onEditFormChange('transaction_status', e.target.value)}
+            fullWidth
+            required
+          >
+            {statuses.map((st) => (
+              <MenuItem key={st.id} value={st.id}>
+                {st.name}
+              </MenuItem>
+            ))}
+          </TextField>
+
+          <TextField
+            select
+            label="Category"
+            value={editFormData.category_name || ''}
+            onChange={(e) => onEditFormChange('category_name', e.target.value)}
+            fullWidth
+            required
+          >
+            {!hasSelectedEditCategory && (
+              <MenuItem value={editFormData.category_name}>
+                {editFormData.category_name}
+              </MenuItem>
+            )}
+            {categories.map((cat) => (
+              <MenuItem key={cat.id} value={cat.name}>
+                {cat.name}
+              </MenuItem>
+            ))}
+          </TextField>
+        </EntityEditFieldRow>
+
+        <EntityEditFieldRow>
+          <TextField
+            select
+            label="Bank Account"
+            value={editFormData.bank || ''}
+            onChange={(e) => onEditFormChange('bank', e.target.value)}
+            fullWidth
+            required
+          >
+            {banks.map((b, i) => (
+              <MenuItem key={`${b.resolvedBankId}-${i}`} value={b.resolvedBankId}>
+                {b.nick_name || b.name}
+              </MenuItem>
+            ))}
+          </TextField>
+
+          <TextField
+            select
+            label="Card (Optional)"
+            value={editFormData.card ?? 0}
+            onChange={(e) => onEditFormChange('card', Number(e.target.value))}
+            fullWidth
+          >
+            <MenuItem value={0}>Direct Account (No Card)</MenuItem>
+            {cards.map((c) => (
+              <MenuItem key={c.user_bank_card_id} value={c.user_bank_card_id}>
+                {c.user_bank_card_nickname}
+              </MenuItem>
+            ))}
+          </TextField>
+        </EntityEditFieldRow>
+
+        <TextField
+          select
+          label="Recurrence Schedule"
+          value={editFormData.scheduler ?? 0}
+          onChange={(e) => onEditFormChange('scheduler', Number(e.target.value))}
+          fullWidth
+        >
+          <MenuItem value={0}>No Recurrence (One-Time)</MenuItem>
+          {schedulers.map((sch) => (
+            <MenuItem key={sch.id} value={sch.id}>
+              {sch.name}
+            </MenuItem>
+          ))}
+        </TextField>
+      </EntityEditModal>
     </TransactionsWrapper>
   );
 };

@@ -21,6 +21,16 @@ export const createUserCategory = (data) => {
 };
 
 /**
+ * Partially updates an existing user financial category while honoring XOR linkage rules.
+ *
+ * @param {Object} data - Partial payload ({ id, name?, description?, goal?, parent_category? }).
+ * @returns {Promise<Object>} Axios response containing update confirmation code and message.
+ */
+export const updateUserCategory = (data) => {
+  return coreApi.patch('/api/public/v1/User/category', data);
+};
+
+/**
  * Fetches the user's active goals to populate the category linkage selector.
  *
  * @param {Object} params - Query parameters ({ page, page_size, active }).

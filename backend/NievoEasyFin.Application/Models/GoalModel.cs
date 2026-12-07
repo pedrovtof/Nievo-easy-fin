@@ -29,6 +29,62 @@ namespace NievoEasyFin.Application.Models
             => await _CoreReplicaNodeDatabase.Goal.FirstOrDefaultAsync(x => x.UserId == userId && x.Active == true && x.Name == goalName);
 
         /// <summary>
+        /// Retrieves an active goal by identifier and owning user.
+        /// </summary>
+        /// <param name="goalId">Goal identifier.</param>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <returns>The matching active <see cref="GoalEntity"/>, or null if not found.</returns>
+        public async Task<GoalEntity?> GetGoalValidByIdAndUserIdAsync(int goalId, int userId)
+            => await _CoreReplicaNodeDatabase.Goal.FirstOrDefaultAsync(x => x.Id == goalId && x.UserId == userId && x.Active == true);
+
+        /// <summary>
+        /// Retrieves an active goal by user and name excluding a specific goal identifier.
+        /// </summary>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <param name="goalName">Goal name to check for duplicates.</param>
+        /// <param name="excludeGoalId">Goal identifier to exclude from the check.</param>
+        /// <returns>The conflicting active <see cref="GoalEntity"/>, or null if none exists.</returns>
+        public async Task<GoalEntity?> GetGoalValidByUserAndNameExcludingIdAsync(int userId, string goalName, int excludeGoalId)
+            => await _CoreReplicaNodeDatabase.Goal.FirstOrDefaultAsync(x => x.UserId == userId && x.Active == true && x.Name == goalName && x.Id != excludeGoalId);
+
+        /// <summary>
+        /// Updates the mutable fields of an active user goal without altering its active status.
+        /// </summary>
+        /// <param name="goalId">Goal identifier.</param>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <param name="name">Updated goal name.</param>
+        /// <param name="description">Updated goal description.</param>
+        /// <param name="amount">Updated target amount or percentage value.</param>
+        /// <param name="isPercent">Indicates whether amount represents a percentage.</param>
+        /// <param name="expireAt">Updated goal expiration date.</param>
+        /// <returns>True when at least one active record is updated; otherwise false.</returns>
+        public async Task<bool> UpdateGoalAsync(
+            int goalId,
+            int userId,
+            string name,
+            string? description,
+            int amount,
+            bool isPercent,
+            DateTime expireAt
+        )
+        {
+            DateTime normalizedExpireAt = DateTime.SpecifyKind(expireAt.Date, DateTimeKind.Unspecified);
+
+            int rowsAffected = await _CoreMainNodeDatabase.Goal
+                .Where(x => x.Id == goalId && x.UserId == userId && x.Active == true)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.Name, name)
+                    .SetProperty(x => x.Description, description)
+                    .SetProperty(x => x.Amount, amount)
+                    .SetProperty(x => x.IsPercent, isPercent)
+                    .SetProperty(x => x.ExpireAt, normalizedExpireAt)
+                    .SetProperty(x => x.UpdatedAt, DateTime.Now)
+                );
+
+            return rowsAffected > 0;
+        }
+
+        /// <summary>
         /// Create new goal for a user
         /// </summary>
         /// <param name="name">Name</param>

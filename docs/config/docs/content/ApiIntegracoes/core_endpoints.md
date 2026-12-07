@@ -3,7 +3,7 @@
 O Monólito `NievoEasyFin.Core` (Porta interna `8082`, rota de entrada Kong `/api/core`) gerencia as entidades do domínio financeiro, incluindo instituições bancárias, contas do usuário, cartões de crédito/débito, planejamento de metas, hierarquia de categorias orçamentárias e transações de pagamento (`payment`).
 
 Seguindo os princípios **SOLID** (em especial o Princípio da Responsabilidade Única - *SRP* e o Princípio da Segregação de Interfaces - *ISP*) e as convenções de design de **APIs RESTful**, os serviços e controllers foram desacoplados em contratos granulares:
-- **`UserController`** (`/api/public/v1/User`): Consome `IUserService` para gerenciar recursos vinculados diretamente ao usuário logado (contas bancárias, cartões, metas e categorias).
+- **`UserController`** (`/api/public/v1/User`): Consome `ICoreUserService` para gerenciar recursos vinculados diretamente ao usuário logado (perfil, contas bancárias, cartões, metas e categorias).
 - **`PaymentController`** (`/api/public/v1/Payment`): Consome `IPaymentService` para gerenciar lançamentos financeiros (`payment.transaction`), status (`payment.transaction_status`), tipos (`payment.transaction_type`), agendadores (`payment.scheduler_type`) e situações de fluxo de caixa (`payment.transaction_situation` — `Entrada` / `Saida`).
 - **`BankController` (Público)** (`/api/public/v1/Bank`): Consome `IPublicBankService` para consulta do catálogo de instituições financeiras e produtos bancários.
 - **`CardController`** (`/api/public/v1/Card`): Consome `ICardService` para consulta de tipos e bandeiras de cartões.
@@ -388,22 +388,36 @@ sequenceDiagram
 ```mermaid
 classDiagram
     class UserController {
+        <<controller>>
         -ICoreUserService _userService
         -JsonWebTokenService _jsonWebTokenService
-        +GetUserDetails(string authorization, GetUserDetailsRequest request) Task~IActionResult~
-        +PatchUser(string authorization, PatchUserRequest request) Task~IActionResult~
+        +GetUserDetails(authorization: string, request: GetUserDetailsRequest) Task~IActionResult~
+        +PatchUser(authorization: string, request: PatchUserRequest) Task~IActionResult~
+        +PutUserBanks(authorization: string, request: PutUserBanksRequest) Task~IActionResult~
+        +PutUserCard(authorization: string, request: PutUserCardRequest) Task~IActionResult~
+        +PatchUserGoal(authorization: string, request: PatchUserGoalRequest) Task~IActionResult~
+        +PatchUserCategory(authorization: string, request: PatchUserCategoryRequest) Task~IActionResult~
     }
 
     class ICoreUserService {
         <<interface>>
-        +GetUserDetails(GetUserDetailsRequest request) Task~IActionResult~
-        +PatchUser(PatchUserRequest request) Task~IActionResult~
+        +GetUserDetails(request: GetUserDetailsRequest) Task~IActionResult~
+        +PatchUser(request: PatchUserRequest) Task~IActionResult~
+        +PutUserBanks(request: PutUserBanksRequest) Task~IActionResult~
+        +PutUserCard(request: PutUserCardRequest) Task~IActionResult~
+        +PatchUserGoal(request: PatchUserGoalRequest) Task~IActionResult~
+        +PatchUserCategory(request: PatchUserCategoryRequest) Task~IActionResult~
     }
 
     class CoreUserService {
+        <<service>>
         -UserModel _userModel
-        +GetUserDetails(GetUserDetailsRequest request) Task~IActionResult~
-        +PatchUser(PatchUserRequest request) Task~IActionResult~
+        +GetUserDetails(request: GetUserDetailsRequest) Task~IActionResult~
+        +PatchUser(request: PatchUserRequest) Task~IActionResult~
+        +PutUserBanks(request: PutUserBanksRequest) Task~IActionResult~
+        +PutUserCard(request: PutUserCardRequest) Task~IActionResult~
+        +PatchUserGoal(request: PatchUserGoalRequest) Task~IActionResult~
+        +PatchUserCategory(request: PatchUserCategoryRequest) Task~IActionResult~
     }
 
     class PatchUserRequest {
@@ -441,6 +455,456 @@ classDiagram
     CoreUserService --> PatchUserRequest : consumes
     CoreUserService --> UserModel : queries & updates
     UserModel --|> UserEntity : inherits
+```
+
+---
+
+### 8.3. `PUT /api/public/v1/User/banks`
+Atualiza o apelido (`nick_name`) de uma conta bancária ativa vinculada ao usuário autenticado na tabela `accounts.user_bank`, preservando `active = true` (sem inativação) e atualizando `updated_at`.
+
+- **Headers:** `Authorization: Bearer <token_jwt>` (claim `email` extraída via `JsonWebTokenService`)
+- **Corpo da Requisição (`PutUserBanksRequest`):**
+  ```json
+  {
+    "bank_id": 1,
+    "nickname": "Conta Salário Principal"
+  }
+  ```
+- **Regras de Validação (`PutUserBanksValidatorAsync`):**
+  - `email` (da claim JWT): Obrigatório (`205` — `PUTUSERBANKSASYNC_CORESERVICE_400_EMPTY_EMAIL`) e válido (`206` — `PUTUSERBANKSASYNC_CORESERVICE_400_INVALID_EMAIL`).
+  - `bank_id`: Obrigatório e maior que zero (`207` — `PUTUSERBANKSASYNC_CORESERVICE_400_INVALID_BANK_ID`).
+  - `nickname`: Obrigatório, não composto apenas de espaços (`208` — `PUTUSERBANKSASYNC_CORESERVICE_400_EMPTY_NICKNAME`) e com no máximo 150 caracteres após `Trim()` (`209` — `PUTUSERBANKSASYNC_CORESERVICE_400_INVALID_NICKNAME`).
+- **Exemplo de Resposta (`200 OK` — `ResponseApiSucess` + `PutUserBanksResponse`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "code": 213,
+      "message": "User bank account updated successfully."
+    }
+  }
+  ```
+- **Respostas:**
+  - `200 OK`: Conta bancária atualizada (`213` — `PUTUSERBANKSASYNC_CORESERVICE_200_UPDATED`).
+  - `400 Bad Request`: Erro de validação (`205`–`209`) ou falha ao atualizar registro (`212` — `PUTUSERBANKSASYNC_CORESERVICE_400_NOT_UPDATED`).
+  - `404 Not Found`: Usuário não encontrado (`210` — `PUTUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND`) ou conta ativa não localizada para `user_id` + `bank_id` (`211` — `PUTUSERBANKSASYNC_CORESERVICE_404_USER_BANK_NOT_FOUND`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Cliente (Frontend - Banks)
+    box Application Layer (Core)
+        participant Controller as UserController
+        participant JwtService as JsonWebTokenService
+        participant Service as CoreUserService
+        participant Validator as PutUserBanksValidatorAsync
+    end
+    box Data Access Layer
+        participant UserModel as UserModel
+        participant UserBankModel as UserBankModel
+        participant DB as PostgreSQL (AuthReplica / CoreReplica / CoreOrigin)
+    end
+
+    Client ->>+ Controller: PUT /api/public/v1/User/banks (Bearer Token + PutUserBanksRequest)
+    Controller ->>+ JwtService: GetClaimValue(authorization, "email")
+    JwtService -->>- Controller: email
+    Controller ->> Controller: request.SetEmail(email)
+    Controller ->>+ Service: PutUserBanks(request)
+    Service ->>+ Validator: ValidateAsync(request)
+    Validator -->>- Service: ValidationResult
+
+    alt Payload ou Claim Inválidos (205..209)
+        Service -->> Controller: 400 BadRequest (ResponseApiError)
+        Controller -->> Client: 400 BadRequest
+    else Payload Válido
+        Service ->>+ UserModel: GetUserByEmailAsync(email)
+        UserModel ->>+ DB: SELECT FROM user_details.user WHERE email = @email
+        DB -->>- UserModel: UserEntity / null
+        UserModel -->>- Service: UserEntity / null
+
+        alt Usuário Não Encontrado (210)
+            Service -->> Controller: 404 NotFound (PUTUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND)
+            Controller -->> Client: 404 NotFound
+        else Usuário Encontrado
+            Service ->>+ UserBankModel: GetUserBankByUserAndBankAsync(user.Id, request.BankId)
+            UserBankModel ->>+ DB: SELECT FROM accounts.user_bank WHERE user_id = @userId AND bank_id = @bankId AND active = true
+            DB -->>- UserBankModel: UserBankEntity / null
+            UserBankModel -->>- Service: UserBankEntity / null
+
+            alt Conta Bancária Ativa Não Encontrada (211)
+                Service -->> Controller: 404 NotFound (PUTUSERBANKSASYNC_CORESERVICE_404_USER_BANK_NOT_FOUND)
+                Controller -->> Client: 404 NotFound
+            else Conta Ativa Encontrada
+                Service ->>+ UserBankModel: UpdateUserBankAsync(user.Id, request.BankId, nickName.Trim())
+                UserBankModel ->>+ DB: UPDATE accounts.user_bank SET nick_name, updated_at WHERE user_id AND bank_id AND active = true
+                DB -->>- UserBankModel: rowsAffected
+                UserBankModel -->>- Service: bool (rowsAffected > 0)
+
+                alt Nenhuma Linha Atualizada (212)
+                    Service -->> Controller: 400 BadRequest (PUTUSERBANKSASYNC_CORESERVICE_400_NOT_UPDATED)
+                    Controller -->> Client: 400 BadRequest
+                else Atualização Concluída (213)
+                    Service -->>- Controller: 200 OK (PutUserBanksResponse code=213)
+                    Controller -->>- Client: 200 OK (ResponseApiSucess)
+                end
+            end
+        end
+    end
+```
+
+---
+
+### 8.4. `PUT /api/public/v1/User/bank-card`
+Atualiza o apelido (`name`) e a data de expiração (`expired_at`) de um cartão bancário ativo da carteira do usuário na tabela `accounts.user_bank_card`, preservando `active = true` (sem inativação) e atualizando `updated_at`.
+
+- **Headers:** `Authorization: Bearer <token_jwt>`
+- **Corpo da Requisição (`PutUserCardRequest`):**
+  ```json
+  {
+    "id": 10,
+    "nickname": "Cartão Black Pessoal",
+    "expire_at": "2030-12-31T23:59:59Z"
+  }
+  ```
+- **Regras de Validação (`PutUserCardValidatorAsync`):**
+  - `email` (da claim JWT): Obrigatório (`214`) e válido (`215`).
+  - `id`: Identificador primário do registro em `accounts.user_bank_card`, obrigatório e maior que zero (`216` — `PUTUSERCARDASYNC_CORESERVICE_400_INVALID_ID`).
+  - `nickname` (`CardUserName`): Obrigatório (`217` — `PUTUSERCARDASYNC_CORESERVICE_400_EMPTY_NICKNAME`) e com no máximo 150 caracteres após `Trim()` (`218` — `PUTUSERCARDASYNC_CORESERVICE_400_INVALID_NICKNAME`).
+  - `expire_at`: Data válida estritamente futura (`expireAt.Date > DateTime.Today`) (`219` — `PUTUSERCARDASYNC_CORESERVICE_400_INVALID_EXPIRE_AT`).
+- **Exemplo de Resposta (`200 OK` — `ResponseApiSucess` + `PutUserCardResponse`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "code": 223,
+      "message": "User bank card updated successfully."
+    }
+  }
+  ```
+- **Respostas:**
+  - `200 OK`: Cartão atualizado com sucesso (`223` — `PUTUSERCARDASYNC_CORESERVICE_200_UPDATED`).
+  - `400 Bad Request`: Erro de validação (`214`–`219`) ou falha na atualização (`222` — `PUTUSERCARDASYNC_CORESERVICE_400_NOT_UPDATED`).
+  - `404 Not Found`: Usuário não encontrado (`220` — `PUTUSERCARDASYNC_CORESERVICE_404_USER_NOT_FOUND`) ou cartão ativo não pertencente ao usuário (`221` — `PUTUSERCARDASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Cliente (Frontend - Cards)
+    box Application Layer (Core)
+        participant Controller as UserController
+        participant JwtService as JsonWebTokenService
+        participant Service as CoreUserService
+        participant Validator as PutUserCardValidatorAsync
+    end
+    box Data Access Layer
+        participant UserModel as UserModel
+        participant CardModel as UserBankCardModel
+        participant DB as PostgreSQL (AuthReplica / CoreReplica / CoreOrigin)
+    end
+
+    Client ->>+ Controller: PUT /api/public/v1/User/bank-card (Bearer Token + PutUserCardRequest)
+    Controller ->>+ JwtService: GetClaimValue(authorization, "email")
+    JwtService -->>- Controller: email
+    Controller ->> Controller: request.SetEmail(email)
+    Controller ->>+ Service: PutUserCard(request)
+    Service ->>+ Validator: ValidateAsync(request)
+    Validator -->>- Service: ValidationResult
+
+    alt Payload ou Claim Inválidos (214..219)
+        Service -->> Controller: 400 BadRequest (ResponseApiError)
+        Controller -->> Client: 400 BadRequest
+    else Payload Válido
+        Service ->>+ UserModel: GetUserByEmailAsync(email)
+        UserModel ->>+ DB: SELECT FROM user_details.user WHERE email = @email
+        DB -->>- UserModel: UserEntity / null
+        UserModel -->>- Service: UserEntity / null
+
+        alt Usuário Não Encontrado (220)
+            Service -->> Controller: 404 NotFound (PUTUSERCARDASYNC_CORESERVICE_404_USER_NOT_FOUND)
+            Controller -->> Client: 404 NotFound
+        else Usuário Encontrado
+            Service ->>+ CardModel: GetUserBankCardByIdAndUserIdAsync(request.Id, user.Id)
+            CardModel ->>+ DB: SELECT FROM accounts.user_bank_card WHERE id = @id AND user_id = @userId AND active = true
+            DB -->>- CardModel: UserBankCardEntity / null
+            CardModel -->>- Service: UserBankCardEntity / null
+
+            alt Cartão Ativo Não Encontrado (221)
+                Service -->> Controller: 404 NotFound (PUTUSERCARDASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND)
+                Controller -->> Client: 404 NotFound
+            else Cartão Ativo Encontrado
+                Service ->>+ CardModel: UpdateUserBankCardAsync(existingCard.Id, user.Id, cardUserName.Trim(), expireAt)
+                CardModel ->>+ DB: UPDATE accounts.user_bank_card SET name, expired_at, updated_at WHERE id AND user_id AND active = true
+                DB -->>- CardModel: rowsAffected
+                CardModel -->>- Service: bool (rowsAffected > 0)
+
+                alt Nenhuma Linha Atualizada (222)
+                    Service -->> Controller: 400 BadRequest (PUTUSERCARDASYNC_CORESERVICE_400_NOT_UPDATED)
+                    Controller -->> Client: 400 BadRequest
+                else Atualização Concluída (223)
+                    Service -->>- Controller: 200 OK (PutUserCardResponse code=223)
+                    Controller -->>- Client: 200 OK (ResponseApiSucess)
+                end
+            end
+        end
+    end
+```
+
+---
+
+### 8.5. `PATCH /api/public/v1/User/goal`
+Atualiza parcialmente uma meta financeira ativa do usuário na tabela `goals.goals`, preservando `active = true` (sem inativação), aplicando teto percentual (`1..100`) quando `is_percent = true` e verificando unicidade de nome entre metas ativas do usuário.
+
+- **Headers:** `Authorization: Bearer <token_jwt>`
+- **Corpo da Requisição (`PatchUserGoalRequest` — atualização parcial):**
+  ```json
+  {
+    "id": 4,
+    "name": "Reserva de Emergência Atualizada",
+    "description": "Meta revisada para 12 meses de despesas",
+    "amount": 35000,
+    "is_percent": false,
+    "expire_at": "2028-12-31T23:59:59Z"
+  }
+  ```
+- **Regras de Validação e Domínio (`PatchUserGoalValidatorAsync` + `CoreUserService`):**
+  - `email` (JWT): Obrigatório (`224`) e válido (`225`).
+  - `id`: Obrigatório e maior que zero (`226` — `PATCHUSERGOALASYNC_CORESERVICE_400_INVALID_ID`).
+  - **Atualização Parcial Obrigatória:** Pelo menos um campo mutável (`name`, `description`, `amount`, `expire_at`, `is_percent`) deve ser informado (`227` — `PATCHUSERGOALASYNC_CORESERVICE_400_NO_FIELDS_TO_UPDATE`).
+  - `name` (opcional): Quando informado, não vazio (`228`) e entre 2 e 99 caracteres após `Trim()` (`229`). Se alterado, não pode colidir com outra meta ativa do usuário (`236` — `PATCHUSERGOALASYNC_CORESERVICE_400_GOAL_ALREADY_EXIST`).
+  - `description` (opcional): Máximo de 255 caracteres (`230`).
+  - `amount` (opcional): Maior que zero (`231`).
+  - **Teto Percentual Efetivo:** Combinando valores informados e persistidos (`effectiveIsPercent` e `effectiveAmount`), se `effectiveIsPercent == true` e `effectiveAmount > 100`, retorna `400 Bad Request` (`232` — `PATCHUSERGOALASYNC_CORESERVICE_400_INVALID_PERCENT_AMOUNT`).
+  - `expire_at` (opcional): Data estritamente futura (`expireAt.Date > DateTime.Today`) (`233`).
+- **Exemplo de Resposta (`200 OK` — `ResponseApiSucess` + `PatchUserGoalResponse`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "code": 238,
+      "message": "User goal updated successfully."
+    }
+  }
+  ```
+- **Respostas:**
+  - `200 OK`: Meta atualizada (`238` — `PATCHUSERGOALASYNC_CORESERVICE_200_UPDATED`).
+  - `400 Bad Request`: Validação (`224`–`233`), nome duplicado (`236`) ou erro na persistência (`237`).
+  - `404 Not Found`: Usuário (`234`) ou meta ativa do usuário (`235`) não encontrada.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Cliente (Frontend - Budget)
+    box Application Layer (Core)
+        participant Controller as UserController
+        participant JwtService as JsonWebTokenService
+        participant Service as CoreUserService
+        participant Validator as PatchUserGoalValidatorAsync
+    end
+    box Data Access Layer
+        participant UserModel as UserModel
+        participant GoalModel as GoalModel
+        participant DB as PostgreSQL (AuthReplica / CoreReplica / CoreOrigin)
+    end
+
+    Client ->>+ Controller: PATCH /api/public/v1/User/goal (Bearer Token + PatchUserGoalRequest)
+    Controller ->>+ JwtService: GetClaimValue(authorization, "email")
+    JwtService -->>- Controller: email
+    Controller ->> Controller: request.SetEmail(email)
+    Controller ->>+ Service: PatchUserGoal(request)
+    Service ->>+ Validator: ValidateAsync(request)
+    Validator -->>- Service: ValidationResult
+
+    alt Payload Inválido ou Sem Campos (224..231, 233)
+        Service -->> Controller: 400 BadRequest (ResponseApiError)
+        Controller -->> Client: 400 BadRequest
+    else Payload Válido
+        Service ->>+ UserModel: GetUserByEmailAsync(email)
+        UserModel ->>+ DB: SELECT FROM user_details.user WHERE email = @email
+        DB -->>- UserModel: UserEntity / null
+        UserModel -->>- Service: UserEntity / null
+
+        alt Usuário Não Encontrado (234)
+            Service -->> Controller: 404 NotFound (PATCHUSERGOALASYNC_CORESERVICE_404_USER_NOT_FOUND)
+            Controller -->> Client: 404 NotFound
+        else Usuário Encontrado
+            Service ->>+ GoalModel: GetGoalValidByIdAndUserIdAsync(request.Id, user.Id)
+            GoalModel ->>+ DB: SELECT FROM goals.goals WHERE id = @id AND user_id = @userId AND active = true
+            DB -->>- GoalModel: GoalEntity / null
+            GoalModel -->>- Service: GoalEntity / null
+
+            alt Meta Ativa Não Encontrada (235)
+                Service -->> Controller: 404 NotFound (PATCHUSERGOALASYNC_CORESERVICE_404_GOAL_NOT_FOUND)
+                Controller -->> Client: 404 NotFound
+            else Meta Ativa Encontrada
+                alt effectiveIsPercent e effectiveAmount acima de 100 (232)
+                    Service -->> Controller: 400 BadRequest (PATCHUSERGOALASYNC_CORESERVICE_400_INVALID_PERCENT_AMOUNT)
+                    Controller -->> Client: 400 BadRequest
+                else Percentual ou Valor Válido
+                    opt Nome alterado em relação ao registro atual
+                        Service ->>+ GoalModel: GetGoalValidByUserAndNameExcludingIdAsync(user.Id, effectiveName, existingGoal.Id)
+                        GoalModel ->>+ DB: SELECT FROM goals.goals WHERE user_id = @userId AND active = true AND name = @name AND id != @id
+                        DB -->>- GoalModel: GoalEntity / null
+                        GoalModel -->>- Service: GoalEntity / null
+                    end
+
+                    alt Nome Duplicado em Meta Ativa (236)
+                        Service -->> Controller: 400 BadRequest (PATCHUSERGOALASYNC_CORESERVICE_400_GOAL_ALREADY_EXIST)
+                        Controller -->> Client: 400 BadRequest
+                    else Nome Disponível
+                        Service ->>+ GoalModel: UpdateGoalAsync(id, userId, name, description, amount, isPercent, expireAt)
+                        GoalModel ->>+ DB: UPDATE goals.goals SET name, description, amount, is_percent, expire_at, updated_at WHERE id AND user_id AND active = true
+                        DB -->>- GoalModel: rowsAffected
+                        GoalModel -->>- Service: bool (rowsAffected > 0)
+
+                        alt Nenhuma Linha Atualizada (237)
+                            Service -->> Controller: 400 BadRequest (PATCHUSERGOALASYNC_CORESERVICE_400_NOT_UPDATED)
+                            Controller -->> Client: 400 BadRequest
+                        else Atualização Concluída (238)
+                            Service -->>- Controller: 200 OK (PatchUserGoalResponse code=238)
+                            Controller -->>- Client: 200 OK (ResponseApiSucess)
+                        end
+                    end
+                end
+            end
+        end
+    end
+```
+
+---
+
+### 8.6. `PATCH /api/public/v1/User/category`
+Atualiza parcialmente uma categoria ativa do usuário na tabela `goals.category`, mantendo exclusividade estrita (XOR) entre `goal` e `parent_category`, validação de posse pelo usuário autenticado, bloqueio de autorreferência e detecção de ciclos na árvore hierárquica, preservando `active = true`.
+
+- **Headers:** `Authorization: Bearer <token_jwt>`
+- **Corpo da Requisição (`PatchUserCategoryRequest` — atualização parcial):**
+  ```json
+  {
+    "id": 7,
+    "name": "Supermercado e Feira",
+    "description": "Compras recorrentes de alimentação",
+    "goal": 4
+  }
+  ```
+- **Regras de Validação e Domínio (`PatchUserCategoryValidatorAsync` + `CoreUserService.ResolveCategoryRelationAsync`):**
+  - `email` (JWT): Obrigatório (`239`) e válido (`240`).
+  - `id`: Maior que zero (`241`).
+  - **Atualização Parcial Obrigatória:** Pelo menos um campo entre `name`, `description`, `goal` ou `parent_category` deve ser informado (`242` — `PATCHUSERCATEGORYASYNC_CORESERVICE_400_NO_FIELDS_TO_UPDATE`).
+  - `name` (opcional): Não vazio (`243`), 2–99 caracteres após `Trim()` (`244`) e único entre categorias ativas do usuário (`255` — `PATCHUSERCATEGORYASYNC_CORESERVICE_400_CATEGORY_ALREADY_EXIST`).
+  - `description` (opcional): Máximo de 255 caracteres (`245`).
+  - `goal` e `parent_category` (opcionais): Quando informados, devem ser `>= 0` (`246`, `247`).
+  - **Exclusividade Mútua (XOR):** Não é permitido informar `goal > 0` e `parent_category > 0` simultaneamente, nem limpar ambos via `0` deixando a categoria órfã (`248` — `PATCHUSERCATEGORYASYNC_CORESERVICE_400_CATEGORY_ONLY_CAN_HAVE_ONE_GOAL_OR_PARENT`).
+  - **Troca de Vínculo Automática:** Informar `goal > 0` valida posse da meta (`253` — `404 GOAL_NOT_FOUND`) e zera `parent_category = null`; informar `parent_category > 0` bloqueia autorreferência (`249` — `400 SELF_PARENT_NOT_ALLOWED`), valida posse da categoria pai (`254` — `404 PARENT_CATEGORY_NOT_FOUND`), verifica ciclos ancestrais em consulta única via `GetActiveCategoryParentMapByUserIdAsync` + `HasCircularParent` (`250` — `400 CIRCULAR_PARENT_NOT_ALLOWED`) e zera `goal_id = null`.
+- **Exemplo de Resposta (`200 OK` — `ResponseApiSucess` + `PatchUserCategoryResponse`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "code": 257,
+      "message": "User category updated successfully."
+    }
+  }
+  ```
+- **Respostas:**
+  - `200 OK`: Categoria atualizada (`257` — `PATCHUSERCATEGORYASYNC_CORESERVICE_200_UPDATED`).
+  - `400 Bad Request`: Validação (`239`–`248`), autorreferência (`249`), ciclo hierárquico (`250`), nome duplicado (`255`) ou falha de atualização (`256`).
+  - `404 Not Found`: Usuário (`251`), categoria alvo (`252`), meta informada (`253`) ou categoria pai informada (`254`) não encontrada.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Cliente (Frontend - Categories)
+    box Application Layer (Core)
+        participant Controller as UserController
+        participant JwtService as JsonWebTokenService
+        participant Service as CoreUserService
+        participant Validator as PatchUserCategoryValidatorAsync
+    end
+    box Data Access Layer
+        participant UserModel as UserModel
+        participant CategoryModel as CategoryModel
+        participant GoalModel as GoalModel
+        participant DB as PostgreSQL (AuthReplica / CoreReplica / CoreOrigin)
+    end
+
+    Client ->>+ Controller: PATCH /api/public/v1/User/category (Bearer Token + PatchUserCategoryRequest)
+    Controller ->>+ JwtService: GetClaimValue(authorization, "email")
+    JwtService -->>- Controller: email
+    Controller ->> Controller: request.SetEmail(email)
+    Controller ->>+ Service: PatchUserCategory(request)
+    Service ->>+ Validator: ValidateAsync(request)
+    Validator -->>- Service: ValidationResult
+
+    alt Payload Inválido ou Ambos goal e parent_category positivos (239..248)
+        Service -->> Controller: 400 BadRequest (ResponseApiError)
+        Controller -->> Client: 400 BadRequest
+    else Payload Válido
+        Service ->>+ UserModel: GetUserByEmailAsync(email)
+        UserModel ->>+ DB: SELECT FROM user_details.user WHERE email = @email
+        DB -->>- UserModel: UserEntity / null
+        UserModel -->>- Service: UserEntity / null
+
+        alt Usuário Não Encontrado (251)
+            Service -->> Controller: 404 NotFound (PATCHUSERCATEGORYASYNC_CORESERVICE_404_USER_NOT_FOUND)
+            Controller -->> Client: 404 NotFound
+        else Usuário Encontrado
+            Service ->>+ CategoryModel: GetCategoryValidByIdAndUserIdAsync(request.Id, user.Id)
+            CategoryModel ->>+ DB: SELECT FROM goals.category WHERE id = @id AND user_id = @userId AND active = true
+            DB -->>- CategoryModel: CategoryEntity / null
+            CategoryModel -->>- Service: CategoryEntity / null
+
+            alt Categoria Ativa Não Encontrada (252)
+                Service -->> Controller: 404 NotFound (PATCHUSERCATEGORYASYNC_CORESERVICE_404_CATEGORY_NOT_FOUND)
+                Controller -->> Client: 404 NotFound
+            else Categoria Ativa Encontrada
+                opt Nome alterado em relação ao registro atual
+                    Service ->>+ CategoryModel: GetCategoryValidByNameAndUserIdExcludingIdAsync(effectiveName, user.Id, existingCategory.Id)
+                    CategoryModel ->>+ DB: SELECT FROM goals.category WHERE user_id = @userId AND active = true AND name = @name AND id != @id
+                    DB -->>- CategoryModel: CategoryEntity / null
+                    CategoryModel -->>- Service: CategoryEntity / null
+                end
+
+                alt Nome Duplicado (255)
+                    Service -->> Controller: 400 BadRequest (PATCHUSERCATEGORYASYNC_CORESERVICE_400_CATEGORY_ALREADY_EXIST)
+                    Controller -->> Client: 400 BadRequest
+                else Nome Disponível - ResolveCategoryRelationAsync
+                    alt request.Goal maior que zero
+                        Service ->>+ GoalModel: GetGoalValidByIdAndUserIdAsync(request.Goal, user.Id)
+                        GoalModel ->>+ DB: SELECT FROM goals.goals WHERE id = @goalId AND user_id = @userId AND active = true
+                        DB -->>- GoalModel: GoalEntity / null
+                        GoalModel -->>- Service: GoalEntity / null
+                    else request.ParentCategory maior que zero
+                        Service ->>+ CategoryModel: GetCategoryValidByIdAndUserIdAsync(request.ParentCategory, user.Id)
+                        CategoryModel ->>+ DB: SELECT FROM goals.category WHERE id = @parentId AND user_id = @userId AND active = true
+                        DB -->>- CategoryModel: CategoryEntity / null
+                        CategoryModel -->>- Service: CategoryEntity / null
+                        Service ->>+ CategoryModel: GetActiveCategoryParentMapByUserIdAsync(user.Id)
+                        CategoryModel ->>+ DB: SELECT id, parent_category FROM goals.category WHERE user_id = @userId AND active = true
+                        DB -->>- CategoryModel: Dictionary~int, int?~
+                        CategoryModel -->>- Service: parentMap
+                        Service ->> Service: HasCircularParent(categoryId, parentId, parentMap)
+                    end
+
+                    alt Violação de Vínculo, Posse, Autorreferência ou Ciclo (248..250, 253..254)
+                        Service -->> Controller: 400 BadRequest ou 404 NotFound (ResponseApiError)
+                        Controller -->> Client: 400 ou 404
+                    else Vínculo Válido e Acíclico
+                        Service ->>+ CategoryModel: UpdateCategoryAsync(id, userId, name, description, goalId, parentCategory)
+                        CategoryModel ->>+ DB: UPDATE goals.category SET name, description, goal_id, parent_category, updated_at WHERE id AND user_id AND active = true
+                        DB -->>- CategoryModel: rowsAffected
+                        CategoryModel -->>- Service: bool (rowsAffected > 0)
+
+                        alt Nenhuma Linha Atualizada (256)
+                            Service -->> Controller: 400 BadRequest (PATCHUSERCATEGORYASYNC_CORESERVICE_400_NOT_UPDATED)
+                            Controller -->> Client: 400 BadRequest
+                        else Atualização Concluída (257)
+                            Service -->>- Controller: 200 OK (PatchUserCategoryResponse code=257)
+                            Controller -->>- Client: 200 OK (ResponseApiSucess)
+                        end
+                    end
+                end
+            end
+        end
+    end
 ```
 
 ---
@@ -762,3 +1226,131 @@ Endpoints auxiliares de metadados de transações:
 - **`GET /api/public/v1/Payment/status`**: Lista paginada de status (`payment.transaction_status`).
 - **`GET /api/public/v1/Payment/type`**: Lista paginada de tipos (`payment.transaction_type`).
 - **`GET /api/public/v1/Payment/scheduler`**: Lista paginada de agendadores (`payment.scheduler_type`).
+
+---
+
+### 22. `PATCH /api/public/v1/Payment`
+Atualiza parcialmente uma transação financeira existente do usuário autenticado na tabela `payment.transaction`, validando propriedade de todos os vínculos, suportando limpeza explícita de cartão (`card: 0`) e recorrência (`scheduler: 0`), e recalculando automaticamente o sinal contábil do valor (`amount`) conforme a situação (`Entrada` positiva / `Saida` negativa).
+
+- **Headers:** `Authorization: Bearer <token_jwt>` (claim `email` extraída via `JsonWebTokenService`)
+- **Corpo da Requisição (`PatchPaymentTransactionRequest` — atualização parcial com 11 campos opcionais):**
+  ```json
+  {
+    "id": "b7c9c2e1-4c7d-4e5a-9b8f-2a1d3e4f5a6b",
+    "name": "Supermercado do Mês",
+    "description": "Compra revisada com itens de higiene",
+    "transaction_status": 2,
+    "transaction_situation": 2,
+    "transaction_type": 1,
+    "category_name": "Supermercado",
+    "pay_date": "2026-12-10T12:00:00Z",
+    "amount": 425.75,
+    "bank": 1,
+    "card": 0,
+    "scheduler": 0
+  }
+  ```
+- **Regras de Validação e Domínio (`PatchPaymentTransactionValidatorAsync` + `PaymentService.PatchPaymentTransaction`):**
+  - `email` (JWT): Obrigatório (`258`) e válido (`259`).
+  - `id`: UUID obrigatório diferente de `Guid.Empty` (`260` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_ID`).
+  - **Atualização Parcial Obrigatória:** Pelo menos um dos 11 campos opcionais (`transaction_status`, `transaction_situation`, `category_name`, `pay_date`, `amount`, `bank`, `card`, `transaction_type`, `scheduler`, `name`, `description`) deve ser informado (`261` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NO_FIELDS_TO_UPDATE`).
+  - `transaction_status`, `transaction_situation`, `transaction_type`, `bank` (opcionais): Quando informados, devem ser `> 0` (`262`, `263`, `264`, `265`).
+  - `card` e `scheduler` (opcionais): Quando informados, devem ser `>= 0` (`266`, `267`). O valor **`0`** remove o vínculo gravando `NULL` (`card_id = null` / `scheduler_id = null`). Para `card > 0`, o serviço realiza busca dupla em `UserBankCardModel`: primeiro por `user_bank_card.id` (`GetUserBankCardByIdAndUserIdAsync`) e, em fallback, por `card_id` (`GetUserBankCardByCardIdAndUserId`).
+  - `amount` (opcional): Quando informado, deve ser `>= 0.01` (`268`). Sempre que `amount` **ou** `transaction_situation` for alterado, o serviço usa `Math.Abs(request.Amount ?? existingTransaction.Amount)` e aplica sinal negativo (`* -1`) quando a situação efetiva for `Saida` ou sinal positivo quando for `Entrada`.
+  - `name` (opcional): Não vazio (`269`) e máximo de 150 caracteres (`270`).
+  - `description` (opcional): Máximo de 255 caracteres (`271`).
+  - `category_name` (opcional): Não vazio (`272`) e máximo de 150 caracteres (`273`).
+  - `pay_date` (opcional): Data válida posterior a `1900-01-01` (`274`).
+- **Exemplo de Resposta (`200 OK` — `ResponseApiSucess` + `PatchPaymentTransactionResponse`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "code": 285,
+      "message": "Payment transaction updated successfully."
+    }
+  }
+  ```
+- **Respostas:**
+  - `200 OK`: Transação atualizada com sucesso (`285` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_200_UPDATED`).
+  - `400 Bad Request`: Violação de validação (`258`–`274`) ou erro ao atualizar registro (`284` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NOT_UPDATED`).
+  - `404 Not Found`: Usuário (`275`), Transação do usuário (`276`), Banco do usuário (`277`), Cartão do usuário (`278`), Tipo (`279`), Status (`280`), Agendador (`281`), Categoria (`282`) ou Situação (`283`) não encontrado.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Cliente (Frontend - Transactions)
+    box Application Layer (Core)
+        participant Controller as PaymentController
+        participant JwtService as JsonWebTokenService
+        participant Service as PaymentService
+        participant Validator as PatchPaymentTransactionValidatorAsync
+    end
+    box Data Access Layer
+        participant UserModel as UserModel
+        participant TxModel as TransactionModel
+        participant DomainModels as Models Auxiliares (Bank, Card, Type, Status, Scheduler, Category, Situation)
+        participant DB as PostgreSQL (AuthReplica / CoreReplica / CoreOrigin)
+    end
+
+    Client ->>+ Controller: PATCH /api/public/v1/Payment (Bearer Token + PatchPaymentTransactionRequest)
+    Controller ->>+ JwtService: GetClaimValue(authorization, "email")
+    JwtService -->>- Controller: email
+    Controller ->> Controller: request.SetEmail(email)
+    Controller ->>+ Service: PatchPaymentTransaction(request)
+    Service ->>+ Validator: ValidateAsync(request)
+    Validator -->>- Service: ValidationResult
+
+    alt Payload Inválido ou Sem Campos (258..274)
+        Service -->> Controller: 400 BadRequest (ResponseApiError)
+        Controller -->> Client: 400 BadRequest
+    else Payload Válido
+        Service ->>+ UserModel: GetUserByEmailAsync(email)
+        UserModel ->>+ DB: SELECT FROM user_details.user WHERE email = @email
+        DB -->>- UserModel: UserEntity / null
+        UserModel -->>- Service: UserEntity / null
+
+        alt Usuário Não Encontrado (275)
+            Service -->> Controller: 404 NotFound (PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_NOT_FOUND)
+            Controller -->> Client: 404 NotFound
+        else Usuário Encontrado
+            Service ->>+ TxModel: GetPaymentTransactionByIdAndUserIdAsync(request.Id, user.Id)
+            TxModel ->>+ DB: SELECT FROM payment.transaction WHERE id = @id AND user_id = @userId
+            DB -->>- TxModel: TransactionEntity / null
+            TxModel -->>- Service: TransactionEntity / null
+
+            alt Transação Não Encontrada para o Usuário (276)
+                Service -->> Controller: 404 NotFound (PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_NOT_FOUND)
+                Controller -->> Client: 404 NotFound
+            else Transação Encontrada
+                opt Campos de Domínio Informados (Bank, Card, Type, Status, Scheduler, Category, Situation)
+                    Service ->>+ DomainModels: Valida vínculos informados (card=0 e scheduler=0 limpam FK para null; card positivo usa busca dupla id / card_id)
+                    DomainModels ->>+ DB: SELECT nas tabelas accounts / goals / payment (CoreReplica)
+                    DB -->>- DomainModels: Entidades / null
+                    DomainModels -->>- Service: Entidades resolvidas ou ausência
+                end
+
+                alt Algum Vínculo Informado Não Encontrado (277..283)
+                    Service -->> Controller: 404 NotFound (ResponseApiError)
+                    Controller -->> Client: 404 NotFound
+                else Todos os Vínculos Validados
+                    opt request.Amount ou request.TransactionSituation informados
+                        Service ->> Service: Recalcula magnitude = Math.Abs(...) e aplica sinal negativo para Saida ou positivo para Entrada
+                    end
+                    Service ->>+ TxModel: UpdatePaymentTransactionAsync(id, userId, effectiveFields...)
+                    TxModel ->>+ DB: UPDATE payment.transaction SET campos, updated_at WHERE id = @id AND user_id = @userId
+                    DB -->>- TxModel: rowsAffected
+                    TxModel -->>- Service: bool (rowsAffected > 0)
+
+                    alt Nenhuma Linha Atualizada (284)
+                        Service -->> Controller: 400 BadRequest (PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NOT_UPDATED)
+                        Controller -->> Client: 400 BadRequest
+                    else Atualização Concluída (285)
+                        Service -->>- Controller: 200 OK (PatchPaymentTransactionResponse code=285)
+                        Controller -->>- Client: 200 OK (ResponseApiSucess)
+                    end
+                end
+            end
+        end
+    end
+```

@@ -13,7 +13,7 @@ const getDesignTokens = (mode) => ({
           text: { primary: '#1a1c1e', secondary: '#43474e' },
         }
       : {
-          primary: { main: '#bec6dc', dim: '#a3ad2' },
+          primary: { main: '#bec6dc', dim: '#a3adbe' },
           secondary: { main: '#c2c7ce' },
           tertiary: { main: '#86cbff' },
           error: { main: '#ffb4ab', container: '#93000a' },

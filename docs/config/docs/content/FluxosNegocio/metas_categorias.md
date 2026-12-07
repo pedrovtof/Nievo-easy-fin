@@ -35,6 +35,37 @@ flowchart TD
 - Suporta filtros por metas ativas/inativas (`active=true|false`) e paginação (`page`, `page_size`).
 - Utiliza consulta Dapper otimizada com a *window function* `count(*) over() as Records` para obter o total de registros e os itens paginados em uma única viagem ao banco de réplica (`CoreReplica`).
 
+### 1.1 Fluxo de Decisão — Atualização Parcial de Meta (`PATCH /api/public/v1/User/goal`)
+
+Permite editar seletivamente um ou mais campos de uma meta ativa (`name`, `description`, `amount`, `expire_at`, `is_percent`) sem alterar seu estado `active = true`, aplicando teto percentual (`<= 100`) sobre a combinação efetiva de `is_percent` e `amount` e preservando unicidade de nome por usuário.
+
+```mermaid
+flowchart TD
+    start_pg(["Início: Usuário solicita atualização parcial de meta"]) --> input_pg[/Recebe PATCH /api/public/v1/User/goal com Token JWT, id e campos opcionais/]
+    input_pg --> val_pg{"Payload válido no PatchUserGoalValidatorAsync? (id > 0, ao menos 1 campo, limites de texto/valor/data futura)"}
+    val_pg -->|"Não"| err_400_val_pg(["Fim: HTTP 400 Bad Request - Códigos 224..231, 233"])
+    val_pg -->|"Sim"| check_user_pg{"Usuário existe em user_details.user?"}
+
+    check_user_pg -->|"Não"| err_404_user_pg(["Fim: HTTP 404 Not Found - 234 USER_NOT_FOUND"])
+    check_user_pg -->|"Sim"| check_goal_pg{"Meta ativa encontrada para id e user_id em goals.goals?"}
+
+    check_goal_pg -->|"Não"| err_404_goal_pg(["Fim: HTTP 404 Not Found - 235 GOAL_NOT_FOUND"])
+    check_goal_pg -->|"Sim"| calc_eff_pg["Calcula effectiveIsPercent e effectiveAmount (request ?? existingGoal)"]
+
+    calc_eff_pg --> check_pct_pg{"effectiveIsPercent == true e effectiveAmount > 100?"}
+    check_pct_pg -->|"Sim"| err_400_pct_pg(["Fim: HTTP 400 Bad Request - 232 INVALID_PERCENT_AMOUNT"])
+    check_pct_pg -->|"Não"| check_name_chg{"Campo name foi informado e difere do nome atual?"}
+
+    check_name_chg -->|"Sim"| check_dup_pg{"Existe outra meta ativa do usuário com o mesmo nome?"}
+    check_dup_pg -->|"Sim"| err_400_dup_pg(["Fim: HTTP 400 Bad Request - 236 GOAL_ALREADY_EXIST"])
+    check_dup_pg -->|"Não"| exec_upd_pg[(Executa GoalModel.UpdateGoalAsync preservando active = true e atualizando updated_at)]
+    check_name_chg -->|"Não"| exec_upd_pg
+
+    exec_upd_pg --> check_rows_pg{"rowsAffected > 0?"}
+    check_rows_pg -->|"Não"| err_400_upd_pg(["Fim: HTTP 400 Bad Request - 237 NOT_UPDATED"])
+    check_rows_pg -->|"Sim"| end_ok_pg(["Fim: HTTP 200 OK - PatchUserGoalResponse code 238"])
+```
+
 ---
 
 ## 🏷️ 2. Hierarquia e Associação de Categorias (`goals.category`)
@@ -70,6 +101,52 @@ flowchart TD
     
     CheckCatName -->|Não| SaveCategory["Persiste em goals.category (CategoryModel.CreateCategory)"]
     SaveCategory --> HTTP200Cat["HTTP 200 OK (Categoria criada com sucesso)"]
+```
+
+### 2.1 Fluxo de Decisão — Atualização Parcial de Categoria (`PATCH /api/public/v1/User/category`)
+
+Permite atualizar parcialmente `name`, `description`, `goal` ou `parent_category` de uma categoria ativa do usuário, mantendo `active = true`, exclusividade mútua estrita (XOR), posse de vínculos e proteção contra autorreferência e ciclos hierárquicos.
+
+```mermaid
+flowchart TD
+    start_pc(["Início: Usuário solicita atualização parcial de categoria"]) --> input_pc[/Recebe PATCH /api/public/v1/User/category com Token JWT, id e campos opcionais/]
+    input_pc --> val_pc{"Payload válido no PatchUserCategoryValidatorAsync? (id > 0, >= 1 campo, goal >= 0, parent >= 0, nunca ambos > 0)"}
+    val_pc -->|"Não"| err_400_val_pc(["Fim: HTTP 400 Bad Request - Códigos 239..248"])
+    val_pc -->|"Sim"| check_user_pc{"Usuário existe em user_details.user?"}
+
+    check_user_pc -->|"Não"| err_404_user_pc(["Fim: HTTP 404 Not Found - 251 USER_NOT_FOUND"])
+    check_user_pc -->|"Sim"| check_cat_pc{"Categoria ativa pertence ao usuário em goals.category?"}
+
+    check_cat_pc -->|"Não"| err_404_cat_pc(["Fim: HTTP 404 Not Found - 252 CATEGORY_NOT_FOUND"])
+    check_cat_pc -->|"Sim"| check_cat_dup{"Nome alterado colide com outra categoria ativa do usuário?"}
+
+    check_cat_dup -->|"Sim"| err_400_dup_pc(["Fim: HTTP 400 Bad Request - 255 CATEGORY_ALREADY_EXIST"])
+    check_cat_dup -->|"Não"| branch_rel{"Qual transição de vínculo foi informada em ResolveCategoryRelationAsync?"}
+
+    branch_rel -->|"goal > 0"| check_goal_own{"Meta alvo existe e pertence ao usuário?"}
+    check_goal_own -->|"Não"| err_404_goal_pc(["Fim: HTTP 404 Not Found - 253 GOAL_NOT_FOUND"])
+    check_goal_own -->|"Sim"| set_goal_link["Define goal_id = goal.Id e limpa parent_category = null"]
+    set_goal_link --> exec_upd_pc
+
+    branch_rel -->|"parent_category > 0"| check_self{"parent_category == existingCategory.Id?"}
+    check_self -->|"Sim"| err_400_self(["Fim: HTTP 400 Bad Request - 249 SELF_PARENT_NOT_ALLOWED"])
+    check_self -->|"Não"| check_parent_own{"Categoria pai ativa existe e pertence ao usuário?"}
+    check_parent_own -->|"Não"| err_404_parent_pc(["Fim: HTTP 404 Not Found - 254 PARENT_CATEGORY_NOT_FOUND"])
+    check_parent_own -->|"Sim"| load_map[(Carrega mapa de pais via GetActiveCategoryParentMapByUserIdAsync)]
+    load_map --> check_cycle{"HasCircularParent detectou ciclo ancestral até existingCategory.Id?"}
+    check_cycle -->|"Sim"| err_400_cycle(["Fim: HTTP 400 Bad Request - 250 CIRCULAR_PARENT_NOT_ALLOWED"])
+    check_cycle -->|"Não"| set_parent_link["Define parent_category = parent.Id e limpa goal_id = null"]
+    set_parent_link --> exec_upd_pc
+
+    branch_rel -->|"goal == 0 ou parent_category == 0"| clear_check{"Após limpar 0, exatamente um vínculo permanece ativo (XOR)?"}
+    clear_check -->|"Não (ambos nulos ou ambos ativos)"| err_400_xor(["Fim: HTTP 400 Bad Request - 248 CATEGORY_ONLY_CAN_HAVE_ONE_GOAL_OR_PARENT"])
+    clear_check -->|"Sim"| exec_upd_pc
+
+    branch_rel -->|"Nenhum vínculo alterado"| exec_upd_pc[(Executa CategoryModel.UpdateCategoryAsync preservando active = true e atualizando updated_at)]
+
+    exec_upd_pc --> check_rows_pc{"rowsAffected > 0?"}
+    check_rows_pc -->|"Não"| err_400_upd_pc(["Fim: HTTP 400 Bad Request - 256 NOT_UPDATED"])
+    check_rows_pc -->|"Sim"| end_ok_pc(["Fim: HTTP 200 OK - PatchUserCategoryResponse code 257"])
 ```
 
 ---
@@ -124,3 +201,185 @@ graph TD
   - `goal_id`: Chave estrangeira referenciando `goals.goals(id)`.
   - `parent_category`: Chave auto-relacionada apontando para outra categoria.
   - `active`: Estado ativo/inativo.
+
+---
+
+## 🎯 5. Casos de Uso (Use Case Diagram — Módulo Goals & Categories)
+
+```mermaid
+flowchart LR
+    actor_user["👤 Usuário Autenticado"]
+
+    subgraph CoreGoalsSystem ["Sistema: Nievo EasyFin Core (Módulo Goals & Categories)"]
+        uc_create_goal(["Criar Meta Financeira"])
+        uc_list_goals(["Listar Metas Paginadas"])
+        uc_update_goal(["Atualizar Meta Financeira (PATCH Parcial)"])
+        uc_validate_pct(["Validar Teto Percentual (1..100) e Unicidade de Nome"])
+        uc_create_category(["Criar Categoria Financeira"])
+        uc_list_categories(["Listar Categorias e Subcategorias"])
+        uc_update_category(["Atualizar Categoria Financeira (PATCH Parcial)"])
+        uc_enforce_xor(["Garantir Exclusividade Meta XOR Categoria Pai"])
+        uc_prevent_cycle(["Prevenir Autorreferência e Ciclos Hierárquicos"])
+        uc_preserve_active_g(["Preservar Estado Ativo Sem Inativação"])
+
+        uc_update_goal -.->|"<<include>>"| uc_validate_pct
+        uc_update_goal -.->|"<<include>>"| uc_preserve_active_g
+        uc_create_category -.->|"<<include>>"| uc_enforce_xor
+        uc_update_category -.->|"<<include>>"| uc_enforce_xor
+        uc_update_category -.->|"<<include>>"| uc_prevent_cycle
+        uc_update_category -.->|"<<include>>"| uc_preserve_active_g
+    end
+
+    actor_user --- uc_create_goal
+    actor_user --- uc_list_goals
+    actor_user --- uc_update_goal
+    actor_user --- uc_create_category
+    actor_user --- uc_list_categories
+    actor_user --- uc_update_category
+```
+
+---
+
+## 🏗️ 6. Diagrama de Classes (Atualização de Metas e Categorias)
+
+```mermaid
+classDiagram
+    direction TB
+
+    class UserController {
+        <<controller>>
+        -ICoreUserService _userService
+        -JsonWebTokenService _jsonWebTokenService
+        +PatchUserGoal(authorization: string, request: PatchUserGoalRequest) Task~IActionResult~
+        +PatchUserCategory(authorization: string, request: PatchUserCategoryRequest) Task~IActionResult~
+    }
+
+    class ICoreUserService {
+        <<interface>>
+        +PatchUserGoal(request: PatchUserGoalRequest) Task~IActionResult~
+        +PatchUserCategory(request: PatchUserCategoryRequest) Task~IActionResult~
+    }
+
+    class CoreUserService {
+        <<service>>
+        -UserModel _userModel
+        -GoalModel _goalModel
+        -CategoryModel _categoryModel
+        +PatchUserGoal(request: PatchUserGoalRequest) Task~IActionResult~
+        +PatchUserCategory(request: PatchUserCategoryRequest) Task~IActionResult~
+        -ResolveCategoryRelationAsync(request: PatchUserCategoryRequest, existingCategory: CategoryEntity, userId: int) Task~Tuple~
+        -HasCircularParent(categoryId: int, candidateParentId: int, parentMap: Dictionary~int, int?~) bool
+    }
+
+    class GoalModel {
+        <<repository>>
+        -CoreOrigin _CoreMainNodeDatabase
+        -CoreReplica _CoreReplicaNodeDatabase
+        +GetGoalValidByIdAndUserIdAsync(goalId: int, userId: int) Task~GoalEntity?~
+        +GetGoalValidByUserAndNameExcludingIdAsync(userId: int, goalName: string, excludeGoalId: int) Task~GoalEntity?~
+        +UpdateGoalAsync(goalId: int, userId: int, name: string, description: string?, amount: int, isPercent: bool, expireAt: DateTime) Task~bool~
+    }
+
+    class GoalEntity {
+        <<entity>>
+        +int Id
+        +string Name
+        +string? Description
+        +bool Active
+        +int UserId
+        +int Amount
+        +bool IsPercent
+        +DateTime ExpireAt
+        +DateTime CreatedAt
+        +DateTime? UpdatedAt
+    }
+
+    class CategoryModel {
+        <<repository>>
+        -CoreOrigin _CoreMainNodeDatabase
+        -CoreReplica _CoreReplicaNodeDatabase
+        +GetCategoryValidByIdAndUserIdAsync(categoryId: int, userId: int) Task~CategoryEntity?~
+        +GetCategoryValidByNameAndUserIdExcludingIdAsync(name: string, userId: int, excludeCategoryId: int) Task~CategoryEntity?~
+        +GetActiveCategoryParentMapByUserIdAsync(userId: int) Task~Dictionary~
+        +UpdateCategoryAsync(categoryId: int, userId: int, name: string, description: string?, goalId: int?, parentCategory: int?) Task~bool~
+    }
+
+    class CategoryEntity {
+        <<entity>>
+        +int Id
+        +string Name
+        +string? Description
+        +bool Active
+        +int UserId
+        +int? GoalId
+        +int? ParentCategory
+        +DateTime CreatedAt
+        +DateTime? UpdatedAt
+    }
+
+    class PatchUserGoalRequest {
+        <<dto>>
+        +int Id
+        +string? Name
+        +string? Description
+        +int? Amount
+        +DateTime? ExpireAt
+        +bool? IsPercent
+    }
+
+    class PatchUserGoalValidatorAsync {
+        <<validator>>
+        +ValidateAsync(request: PatchUserGoalRequest) Task~ValidationResult~
+        -HasAtLeastOneUpdatableField(request: PatchUserGoalRequest) bool
+        -ValidateExpireAt(expireAt: DateTime) bool
+    }
+
+    class PatchUserGoalResponse {
+        <<dto>>
+        +int Code
+        +string Message
+    }
+
+    class PatchUserCategoryRequest {
+        <<dto>>
+        +int Id
+        +string? Name
+        +string? Description
+        +int? Goal
+        +int? ParentCategory
+    }
+
+    class PatchUserCategoryValidatorAsync {
+        <<validator>>
+        +ValidateAsync(request: PatchUserCategoryRequest) Task~ValidationResult~
+        -HasAtLeastOneUpdatableField(request: PatchUserCategoryRequest) bool
+    }
+
+    class PatchUserCategoryResponse {
+        <<dto>>
+        +int Code
+        +string Message
+    }
+
+    class EnumErrosApi {
+        <<enumeration>>
+        +PATCHUSERGOALASYNC_CORESERVICE_400_EMPTY_EMAIL = 224
+        +PATCHUSERGOALASYNC_CORESERVICE_200_UPDATED = 238
+        +PATCHUSERCATEGORYASYNC_CORESERVICE_400_EMPTY_EMAIL = 239
+        +PATCHUSERCATEGORYASYNC_CORESERVICE_200_UPDATED = 257
+    }
+
+    UserController --> ICoreUserService : delegates
+    CoreUserService ..|> ICoreUserService : implements
+    CoreUserService --> GoalModel : uses
+    CoreUserService --> CategoryModel : uses
+    GoalEntity <|-- GoalModel : inherits
+    CategoryEntity <|-- CategoryModel : inherits
+    CoreUserService ..> PatchUserGoalRequest : receives
+    CoreUserService ..> PatchUserGoalValidatorAsync : validates with
+    CoreUserService ..> PatchUserGoalResponse : returns
+    CoreUserService ..> PatchUserCategoryRequest : receives
+    CoreUserService ..> PatchUserCategoryValidatorAsync : validates with
+    CoreUserService ..> PatchUserCategoryResponse : returns
+    CoreUserService ..> EnumErrosApi : maps codes
+```

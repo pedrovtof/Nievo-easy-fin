@@ -59,5 +59,29 @@ namespace NievoEasyFin.Application.Interfaces.Services
         /// Update user details
         /// </summary>
         Task<IActionResult> PatchUser([FromBody] PatchUserRequest request);
+
+        /// <summary>
+        /// Updates the nickname of an active user bank account.
+        /// </summary>
+        /// <param name="request">PutUserBanksRequest</param>
+        Task<IActionResult> PutUserBanks([FromBody] PutUserBanksRequest request);
+
+        /// <summary>
+        /// Updates the nickname and expiration date of an active user bank card.
+        /// </summary>
+        /// <param name="request">PutUserCardRequest</param>
+        Task<IActionResult> PutUserCard([FromBody] PutUserCardRequest request);
+
+        /// <summary>
+        /// Partially updates an active user goal.
+        /// </summary>
+        /// <param name="request">PatchUserGoalRequest</param>
+        Task<IActionResult> PatchUserGoal([FromBody] PatchUserGoalRequest request);
+
+        /// <summary>
+        /// Partially updates an active user category.
+        /// </summary>
+        /// <param name="request">PatchUserCategoryRequest</param>
+        Task<IActionResult> PatchUserCategory([FromBody] PatchUserCategoryRequest request);
     }
 }

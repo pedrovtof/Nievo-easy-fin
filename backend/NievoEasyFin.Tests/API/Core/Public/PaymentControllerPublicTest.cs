@@ -1,5 +1,10 @@
+using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
+using System.Text.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
+using NievoEasyFin.Application.Extensions.Enum;
+using NievoEasyFin.Application.Interfaces.Enum;
 using NievoEasyFin.Application.Interfaces.Request;
 using NievoEasyFin.Application.Interfaces.Response;
 using NievoEasyFin.Application.Interfaces.Services;
@@ -132,5 +137,73 @@ public class PaymentControllerPublicTest
         // Assert
         result.Should().BeSameAs(expected);
         await _mockPaymentService.Received(1).GetPaymentTransactionSituation(request);
+    }
+
+    [Fact(DisplayName = "PatchPaymentTransaction extracts JWT email claim, calls IPaymentService, and returns Ok")]
+    public async Task PatchPaymentTransaction_ValidRequest_CallsServiceAndReturnsResult()
+    {
+        // Arrange
+        var payload = new PatchPaymentTransactionResponse(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_200_UPDATED);
+        var expected = new OkObjectResult(new ResponseApiSucess(payload));
+        _mockPaymentService.PatchPaymentTransaction(Arg.Any<PatchPaymentTransactionRequest>())
+            .Returns(Task.FromResult<IActionResult>(expected));
+
+        var request = new PatchPaymentTransactionRequestBuilder().WithEmail("");
+        var token = new JwtSecurityToken(claims: new[] { new Claim("email", "payuser@nievo.com") });
+        var bearer = $"Bearer {new JwtSecurityTokenHandler().WriteToken(token)}";
+
+        // Act
+        var result = await _controller.PatchPaymentTransaction(bearer, request);
+
+        // Assert
+        result.Should().BeSameAs(expected);
+        request.GetEmail().Should().Be("payuser@nievo.com");
+        await _mockPaymentService.Received(1).PatchPaymentTransaction(request);
+
+        _output.WriteLine($"[PASS] {nameof(PatchPaymentTransaction_ValidRequest_CallsServiceAndReturnsResult)} | Status={expected.StatusCode} | Content={JsonSerializer.Serialize(expected.Value)}");
+    }
+
+    [Fact(DisplayName = "PatchPaymentTransaction forwards BadRequest from IPaymentService")]
+    public async Task PatchPaymentTransaction_ValidationError_ForwardsBadRequest()
+    {
+        // Arrange
+        var expected = new BadRequestObjectResult(new ResponseApiError(
+            new List<string> { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NO_FIELDS_TO_UPDATE.GetDescription() }
+        ));
+        _mockPaymentService.PatchPaymentTransaction(Arg.Any<PatchPaymentTransactionRequest>())
+            .Returns(Task.FromResult<IActionResult>(expected));
+
+        var request = new PatchPaymentTransactionRequestBuilder().WithNoFields();
+
+        // Act
+        var result = await _controller.PatchPaymentTransaction("fake-token", request);
+
+        // Assert
+        result.Should().BeSameAs(expected);
+        await _mockPaymentService.Received(1).PatchPaymentTransaction(request);
+
+        _output.WriteLine($"[PASS] {nameof(PatchPaymentTransaction_ValidationError_ForwardsBadRequest)} | Status={expected.StatusCode} | Content={JsonSerializer.Serialize(expected.Value)}");
+    }
+
+    [Fact(DisplayName = "PatchPaymentTransaction forwards NotFound from IPaymentService")]
+    public async Task PatchPaymentTransaction_NotFound_ForwardsNotFound()
+    {
+        // Arrange
+        var expected = new NotFoundObjectResult(new ResponseApiError(
+            new List<string> { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_NOT_FOUND.GetDescription() }
+        ));
+        _mockPaymentService.PatchPaymentTransaction(Arg.Any<PatchPaymentTransactionRequest>())
+            .Returns(Task.FromResult<IActionResult>(expected));
+
+        var request = new PatchPaymentTransactionRequestBuilder();
+
+        // Act
+        var result = await _controller.PatchPaymentTransaction("fake-token", request);
+
+        // Assert
+        result.Should().BeSameAs(expected);
+        await _mockPaymentService.Received(1).PatchPaymentTransaction(request);
+
+        _output.WriteLine($"[PASS] {nameof(PatchPaymentTransaction_NotFound_ForwardsNotFound)} | Status={expected.StatusCode} | Content={JsonSerializer.Serialize(expected.Value)}");
     }
 }

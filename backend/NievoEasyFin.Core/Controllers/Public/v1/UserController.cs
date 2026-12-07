@@ -185,4 +185,80 @@ public class UserController : Controller
        );
         return await _userService.GetUserDetails(request);
     }
+
+    /// <summary>
+    /// Updates the nickname of an active user bank account.
+    /// </summary>
+    /// <param name="authorization">Token JWT</param>
+    /// <param name="request">PutUserBanksRequest</param>
+    /// <returns>IActionResult</returns>
+    [HttpPut("banks")]
+    [Authorize]
+    [ProducesResponseType(typeof(ResponseApiSucess), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ResponseApiError), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ResponseApiError), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> PutUserBanks([FromHeader] string authorization, [FromBody] PutUserBanksRequest request)
+    {
+        request.SetEmail(
+            await _jsonWebTokenService.GetClaimValue(authorization, "email")
+        );
+        return await _userService.PutUserBanks(request);
+    }
+
+    /// <summary>
+    /// Updates the nickname and expiration date of an active user bank card.
+    /// </summary>
+    /// <param name="authorization">Token JWT</param>
+    /// <param name="request">PutUserCardRequest</param>
+    /// <returns>IActionResult</returns>
+    [HttpPut("bank-card")]
+    [Authorize]
+    [ProducesResponseType(typeof(ResponseApiSucess), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ResponseApiError), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ResponseApiError), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> PutUserCard([FromHeader] string authorization, [FromBody] PutUserCardRequest request)
+    {
+        request.SetEmail(
+            await _jsonWebTokenService.GetClaimValue(authorization, "email")
+        );
+        return await _userService.PutUserCard(request);
+    }
+
+    /// <summary>
+    /// Partially updates an active financial goal for the authenticated user.
+    /// </summary>
+    /// <param name="authorization">Token JWT</param>
+    /// <param name="request">PatchUserGoalRequest</param>
+    /// <returns>IActionResult</returns>
+    [HttpPatch("goal")]
+    [Authorize]
+    [ProducesResponseType(typeof(ResponseApiSucess), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ResponseApiError), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ResponseApiError), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> PatchUserGoal([FromHeader] string authorization, [FromBody] PatchUserGoalRequest request)
+    {
+        request.SetEmail(
+            await _jsonWebTokenService.GetClaimValue(authorization, "email")
+        );
+        return await _userService.PatchUserGoal(request);
+    }
+
+    /// <summary>
+    /// Partially updates an active category for the authenticated user.
+    /// </summary>
+    /// <param name="authorization">Token JWT</param>
+    /// <param name="request">PatchUserCategoryRequest</param>
+    /// <returns>IActionResult</returns>
+    [HttpPatch("category")]
+    [Authorize]
+    [ProducesResponseType(typeof(ResponseApiSucess), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ResponseApiError), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ResponseApiError), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> PatchUserCategory([FromHeader] string authorization, [FromBody] PatchUserCategoryRequest request)
+    {
+        request.SetEmail(
+            await _jsonWebTokenService.GetClaimValue(authorization, "email")
+        );
+        return await _userService.PatchUserCategory(request);
+    }
 }

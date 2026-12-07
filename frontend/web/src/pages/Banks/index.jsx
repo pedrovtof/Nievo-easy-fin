@@ -1,6 +1,14 @@
+/* eslint-disable react-refresh/only-export-components */
 import React, { useState, useEffect, useCallback } from 'react';
 import BanksView from './View';
-import { getCatalogBanks, getUserBanks, createUserBank } from './api';
+import { getCatalogBanks, getUserBanks, createUserBank, updateUserBank } from './api';
+import {
+  resolveUserBankId,
+  validateBankNickname,
+  buildPutUserBankPayload,
+} from './helpers';
+
+export { resolveUserBankId, validateBankNickname, buildPutUserBankPayload };
 
 /**
  * Extract array items safely from standard or paginated Core API responses.
@@ -16,8 +24,26 @@ const extractList = (response) => {
 };
 
 /**
+ * Extracts a human-readable success message from Core API update responses.
+ *
+ * @param {Object} response - Axios response returned by the API.
+ * @param {string} fallback - Default message when the payload has no text.
+ * @returns {string} Confirmation message to display in NotificationPopup.
+ */
+const extractSuccessMessage = (response, fallback) => {
+  const payload = response?.data?.data;
+  if (payload && typeof payload.message === 'string' && payload.message.trim()) {
+    return payload.message.trim();
+  }
+  if (typeof payload === 'string' && payload.trim()) {
+    return payload.trim();
+  }
+  return fallback;
+};
+
+/**
  * Banks Page Controller
- * Manages the user's linked bank accounts and the public institution catalog.
+ * Manages the user's linked bank accounts, institution catalog, and bank nickname updates.
  *
  * @returns {JSX.Element} The rendered Banks page controller.
  */
@@ -33,6 +59,17 @@ const Banks = () => {
   const [formData, setFormData] = useState({
     selectedBankId: '',
     nickname: '',
+  });
+
+  const [editModalOpen, setEditModalOpen] = useState(false);
+  const [editingBank, setEditingBank] = useState(null);
+  const [editFormData, setEditFormData] = useState({ nickname: '' });
+  const [editSubmitting, setEditSubmitting] = useState(false);
+  const [editFeedback, setEditFeedback] = useState(null);
+  const [notification, setNotification] = useState({
+    open: false,
+    severity: 'success',
+    message: '',
   });
 
   const fetchAll = useCallback(async () => {
@@ -110,6 +147,69 @@ const Banks = () => {
     }
   };
 
+  const handleOpenEditModal = (bank) => {
+    setEditingBank(bank);
+    setEditFormData({ nickname: bank.nick_name || bank.name || '' });
+    setEditFeedback(null);
+    setEditModalOpen(true);
+  };
+
+  const handleCloseEditModal = () => {
+    setEditModalOpen(false);
+    setEditingBank(null);
+    setEditFeedback(null);
+  };
+
+  const handleEditFormChange = (field, value) => {
+    setEditFormData((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const handleCloseNotification = () => {
+    setNotification((prev) => ({ ...prev, open: false }));
+  };
+
+  const handleEditSubmit = async () => {
+    const nicknameError = validateBankNickname(editFormData.nickname);
+    if (nicknameError) {
+      setEditFeedback({ type: 'error', message: nicknameError });
+      return;
+    }
+
+    const payload = buildPutUserBankPayload(editingBank, editFormData, catalogBanks);
+    if (!payload.bank_id) {
+      setEditFeedback({
+        type: 'error',
+        message: 'Unable to resolve the institution identifier for this bank account.',
+      });
+      return;
+    }
+
+    try {
+      setEditSubmitting(true);
+      setEditFeedback(null);
+      const response = await updateUserBank(payload);
+      if (response?.status >= 400 || response?.data?.error || response?.data?.success === false) {
+        const apiMsg = response?.data?.messages?.[0] || 'Failed to update bank account.';
+        setEditFeedback({ type: 'error', message: apiMsg });
+        return;
+      }
+      const successMsg = extractSuccessMessage(response, 'Bank account updated successfully.');
+      setEditModalOpen(false);
+      setEditingBank(null);
+      setNotification({
+        open: true,
+        severity: 'success',
+        message: successMsg,
+      });
+      await fetchAll();
+    } catch (err) {
+      const apiMsg = err.response?.data?.messages?.[0] || 'Failed to update bank account.';
+      setEditFeedback({ type: 'error', message: apiMsg });
+    } finally {
+      setEditSubmitting(false);
+    }
+  };
+
   return (
     <BanksView
       userBanks={userBanks}
@@ -124,6 +224,17 @@ const Banks = () => {
       onCloseModal={handleCloseModal}
       onFormChange={handleFormChange}
       onSubmit={handleSubmit}
+      editModalOpen={editModalOpen}
+      editingBank={editingBank}
+      editFormData={editFormData}
+      editSubmitting={editSubmitting}
+      editFeedback={editFeedback}
+      onOpenEditModal={handleOpenEditModal}
+      onCloseEditModal={handleCloseEditModal}
+      onEditFormChange={handleEditFormChange}
+      onEditSubmit={handleEditSubmit}
+      notification={notification}
+      onCloseNotification={handleCloseNotification}
     />
   );
 };

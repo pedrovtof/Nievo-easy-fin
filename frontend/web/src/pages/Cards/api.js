@@ -21,6 +21,16 @@ export const createUserCard = (data) => {
 };
 
 /**
+ * Updates an existing user bank card's nickname and expiration date.
+ *
+ * @param {Object} data - Payload ({ id, nickname, expire_at }).
+ * @returns {Promise<Object>} Axios response containing update confirmation code and message.
+ */
+export const updateUserCard = (data) => {
+  return coreApi.put('/api/public/v1/User/bank-card', data);
+};
+
+/**
  * Fetches the public catalog of available bank card products.
  *
  * @param {Object} params - Query parameters ({ page, page_size, bank, card_type, flag }).

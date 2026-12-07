@@ -19,3 +19,13 @@ export const getUserGoals = (params = { page: 1, page_size: 20, active: true }) 
 export const createUserGoal = (data) => {
   return coreApi.post('/api/public/v1/User/goal', data);
 };
+
+/**
+ * Partially updates an existing user financial goal.
+ *
+ * @param {Object} data - Partial payload ({ id, name?, description?, amount?, is_percent?, expire_at? }).
+ * @returns {Promise<Object>} Axios response containing update confirmation code and message.
+ */
+export const updateUserGoal = (data) => {
+  return coreApi.patch('/api/public/v1/User/goal', data);
+};

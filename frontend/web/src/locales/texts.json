@@ -37,6 +37,9 @@
     "title": "Goals & Budget",
     "subtitle": "Curate your financial targets and spending ceilings with intentional clarity.",
     "addBudget": "New Goal",
+    "editGoal": "Edit Goal",
+    "editSubtitle": "Update Goal",
+    "editSuccess": "Goal updated successfully.",
     "totalBudget": "Total Target Volume",
     "activeGoals": "Active Goals",
     "spent": "Target",
@@ -46,6 +49,9 @@
     "title": "Categories",
     "subtitle": "Organize your financial story by linking categories to your goals or parent groups.",
     "addCategory": "New Category",
+    "editCategory": "Edit Category",
+    "editSubtitle": "Update Category",
+    "editSuccess": "Category updated successfully.",
     "totalCategories": "Active Categories",
     "linkedToGoal": "Linked to Goal",
     "subcategories": "Subcategories"
@@ -54,6 +60,9 @@
     "title": "Bank Accounts",
     "subtitle": "Manage your linked financial institutions and browse the supported bank catalog.",
     "addBank": "Link Bank Account",
+    "editBank": "Edit Bank Account",
+    "editSubtitle": "Update Bank",
+    "editSuccess": "Bank account updated successfully.",
     "myAccounts": "My Linked Accounts",
     "catalog": "Supported Institutions Catalog"
   },
@@ -61,6 +70,9 @@
     "title": "Cards & Wallet",
     "subtitle": "Manage your credit, debit, and multiple cards linked to your financial institutions.",
     "addCard": "Add Card to Wallet",
+    "editCard": "Edit Card",
+    "editSubtitle": "Update Card",
+    "editSuccess": "Card updated successfully.",
     "myCards": "My Active Cards",
     "catalog": "Available Bank Cards"
   },
@@ -68,6 +80,9 @@
     "title": "Transactions",
     "subtitle": "Track and record your payment flow across accounts, cards, and categories.",
     "addTransaction": "New Transaction",
+    "editTransaction": "Edit Transaction",
+    "editSubtitle": "Update Transaction",
+    "editSuccess": "Transaction updated successfully.",
     "date": "Pay Date",
     "description": "Transaction",
     "amount": "Amount",
@@ -91,11 +106,24 @@
     "categories": "Categories",
     "settings": "Settings"
   },
+  "EntityEditModal": {
+    "title": "Edit Entity",
+    "closeAriaLabel": "Close modal",
+    "entityTypeAriaLabel": "Entity Type",
+    "cancel": "Cancel",
+    "saveChanges": "Save Changes",
+    "saving": "Saving...",
+    "delete": "Delete"
+  },
   "Common": {
     "save": "Save",
+    "saveChanges": "Save Changes",
     "cancel": "Cancel",
+    "close": "Close",
     "delete": "Delete",
     "edit": "Edit",
-    "loading": "Loading..."
+    "loading": "Loading...",
+    "updateSuccess": "Changes saved successfully.",
+    "noChanges": "No changes detected. Update at least one field before saving."
   }
 }

@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-07 - [NEW] - Add update endpoints and frontend edit flows for Core entities (#77)
+
+Detalhes:
+
+- Implement PUT /api/public/v1/User/banks, PUT /api/public/v1/User/bank-card, PATCH /api/public/v1/User/goal, PATCH /api/public/v1/User/category, and PATCH /api/public/v1/Payment in NievoEasyFin.Core/Application using JWT email claim without entity inactivation, with dedicated request/response contracts, FluentValidation validators, EnumErrosApi codes (205-285), EF Core ExecuteUpdateAsync model methods, and xUnit tests; create reusable EntityEditModal MVC component and integrate edit workflows across Banks, Cards, Budget, Categories, and Transactions pages, mockData, locales, theme, and frontend unit tests; update README, MkDocs documentation, Mermaid diagrams, and Postman LOCAL collection - pedrovotf - 2026-12-07 - #77 - PENDING
+
 2026-12-05 - [REFACTOR] - Simplify boolean return in UserModel.UpdateUserConfigAsync (#72)
 
 Detalhes:

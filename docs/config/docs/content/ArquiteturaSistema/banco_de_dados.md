@@ -552,6 +552,15 @@ ORDER BY t.created_at DESC
 LIMIT @limit OFFSET @offset;
 ```
 
+### H. Operações de Atualização de Entidades Core (EF Core `ExecuteUpdateAsync` — Sem Migrações)
+As operações de atualização das 5 entidades do Core utilizam a estrutura existente no Alembic head `ee02405d95e2` (nenhuma migração ou alteração de schema/colunas/índices/grants foi necessária, pois todas as tabelas já possuem coluna `updated_at` e permissão `UPDATE` para `app_core_service_efn`). Todas as consultas de verificação rodam em `CoreReplica` e as atualizações executam no nó primário `CoreOrigin` preservando `active = true` (sem inativação):
+
+- **`UserBankModel.UpdateUserBankAsync` (`accounts.user_bank`):** Atualiza `nick_name` e `updated_at = DateTime.Now` filtrando por `user_id = @userId AND bank_id = @bankId AND active = true`.
+- **`UserBankCardModel.GetUserBankCardByIdAndUserIdAsync` / `UpdateUserBankCardAsync` (`accounts.user_bank_card`):** Atualiza `name`, `expired_at` e `updated_at = DateTime.Now` filtrando por `id = @id AND user_id = @userId AND active = true`.
+- **`GoalModel.GetGoalValidByIdAndUserIdAsync` / `GetGoalValidByUserAndNameExcludingIdAsync` / `UpdateGoalAsync` (`goals.goals`):** Atualiza `name`, `description`, `amount`, `is_percent`, `expire_at` e `updated_at = DateTime.Now` filtrando por `id = @goalId AND user_id = @userId AND active = true`.
+- **`CategoryModel.GetCategoryValidByIdAndUserIdAsync` / `GetCategoryValidByNameAndUserIdExcludingIdAsync` / `GetActiveCategoryParentMapByUserIdAsync` / `UpdateCategoryAsync` (`goals.category`):** Carrega o mapa `(id -> parent_category)` em consulta única (`AsNoTracking`) para detecção de ciclos hierárquicos e atualiza `name`, `description`, `goal_id`, `parent_category` e `updated_at = DateTime.Now` filtrando por `id = @categoryId AND user_id = @userId AND active = true`.
+- **`TransactionModel.GetPaymentTransactionByIdAndUserIdAsync` / `UpdatePaymentTransactionAsync` (`payment.transaction`):** Atualiza `name`, `description`, `transaction_status_id`, `transaction_type_id`, `categorie_id`, `pay_date`, `amount`, `card_id`, `bank_id`, `scheduler_id`, `transaction_situation_id` e `updated_at = DateTime.Now` filtrando por `id = @id AND user_id = @userId` (permitindo `card_id = NULL` e `scheduler_id = NULL` quando enviados como `0`).
+
 ---
 
 ## ⚡ 3. Redis (Cache e Dados Voláteis)

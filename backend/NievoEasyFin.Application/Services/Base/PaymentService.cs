@@ -343,4 +343,173 @@ public class PaymentService : Controller, IPaymentService
 
         return Ok(new ResponseApiSucess(response));
     }
+
+    /// <summary>
+    /// Partially updates an existing user payment transaction, applying ownership validation and sign normalization based on transaction situation.
+    /// </summary>
+    /// <param name="request">PatchPaymentTransactionRequest</param>
+    /// <returns>IActionResult</returns>
+    public async Task<IActionResult> PatchPaymentTransaction(PatchPaymentTransactionRequest request)
+    {
+        var validatorResult = await new PatchPaymentTransactionValidatorAsync().ValidateAsync(request);
+        if (!validatorResult.IsValid)
+            return BadRequest(
+                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
+            );
+
+        var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
+        if (user == null)
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
+            ));
+
+        var existingTransaction = await _transactionModel.GetPaymentTransactionByIdAndUserIdAsync(request.Id, user.Id);
+        if (existingTransaction == null)
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_NOT_FOUND.GetDescription() }
+            ));
+
+        int? effectiveBankId = existingTransaction.BankId;
+        if (request.Bank.HasValue)
+        {
+            var bank = await _userBankModel.GetUserBankByUserAndBankAsync(user.Id, request.Bank.Value);
+            if (bank == null)
+                return NotFound(new ResponseApiError(
+                    new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_BANK_NOT_FOUND.GetDescription() }
+                ));
+
+            effectiveBankId = bank.Id;
+        }
+
+        int? effectiveCardId = existingTransaction.CardId;
+        if (request.Card.HasValue)
+        {
+            if (request.Card.Value == 0)
+            {
+                effectiveCardId = null;
+            }
+            else
+            {
+                var card = await _userBankCardModel.GetUserBankCardByIdAndUserIdAsync(request.Card.Value, user.Id)
+                    ?? await _userBankCardModel.GetUserBankCardByCardIdAndUserId(request.Card.Value, user.Id);
+                if (card == null)
+                    return NotFound(new ResponseApiError(
+                        new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND.GetDescription() }
+                    ));
+
+                effectiveCardId = card.Id;
+            }
+        }
+
+        int effectiveTransactionTypeId = existingTransaction.TransactionTypeId;
+        if (request.TransactionType.HasValue)
+        {
+            var transactionType = await _transactionTypeModel.GetTransactionTypeByIdAsync(request.TransactionType.Value);
+            if (transactionType == null)
+                return NotFound(new ResponseApiError(
+                    new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_TYPE_NOT_FOUND.GetDescription() }
+                ));
+
+            effectiveTransactionTypeId = transactionType.Id;
+        }
+
+        int effectiveTransactionStatusId = existingTransaction.TransactionStatusId;
+        if (request.TransactionStatus.HasValue)
+        {
+            var transactionStatus = await _transactionStatusModel.GetTransactionStatusByIdAsync(request.TransactionStatus.Value);
+            if (transactionStatus == null)
+                return NotFound(new ResponseApiError(
+                    new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_STATUS_NOT_FOUND.GetDescription() }
+                ));
+
+            effectiveTransactionStatusId = transactionStatus.Id;
+        }
+
+        int? effectiveSchedulerId = existingTransaction.SchedulerId;
+        if (request.Scheduler.HasValue)
+        {
+            if (request.Scheduler.Value == 0)
+            {
+                effectiveSchedulerId = null;
+            }
+            else
+            {
+                var scheduler = await _schedulerTypeModel.GetSchedulerTypeAsync(request.Scheduler.Value);
+                if (scheduler == null)
+                    return NotFound(new ResponseApiError(
+                        new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SCHEDULER_NOT_FOUND.GetDescription() }
+                    ));
+
+                effectiveSchedulerId = scheduler.Id;
+            }
+        }
+
+        int? effectiveCategoryId = existingTransaction.CategorieId;
+        if (request.CategoryName != null)
+        {
+            var category = await _categoryModel.GetCategoryValidByNameAndUserId(request.CategoryName.Trim(), user.Id);
+            if (category == null)
+                return NotFound(new ResponseApiError(
+                    new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_CATEGORY_NOT_FOUND.GetDescription() }
+                ));
+
+            effectiveCategoryId = category.Id;
+        }
+
+        int effectiveSituationId = existingTransaction.TransactionSituationId;
+        TransactionSituationEntity? effectiveSituation = null;
+        if (request.TransactionSituation.HasValue)
+        {
+            effectiveSituation = await _transactionSituationModel.GetTransactionSituationByIdAsync(request.TransactionSituation.Value);
+            if (effectiveSituation == null)
+                return NotFound(new ResponseApiError(
+                    new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SITUATION_NOT_FOUND.GetDescription() }
+                ));
+
+            effectiveSituationId = effectiveSituation.Id;
+        }
+
+        decimal effectiveAmount = existingTransaction.Amount;
+        if (request.Amount.HasValue || request.TransactionSituation.HasValue)
+        {
+            effectiveSituation ??= await _transactionSituationModel.GetTransactionSituationByIdAsync(effectiveSituationId);
+            if (effectiveSituation == null)
+                return NotFound(new ResponseApiError(
+                    new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SITUATION_NOT_FOUND.GetDescription() }
+                ));
+
+            decimal magnitude = Math.Abs(request.Amount ?? existingTransaction.Amount);
+            effectiveAmount = effectiveSituation.Name == EnumTransactionSituation.SAIDA.GetDescription()
+                ? magnitude * -1
+                : magnitude;
+        }
+
+        string effectiveName = request.Name != null ? request.Name.Trim() : existingTransaction.Name;
+        string? effectiveDescription = request.Description != null ? request.Description : existingTransaction.Description;
+        DateTime effectivePayDate = request.PayDate ?? existingTransaction.PayDate;
+
+        bool updated = await _transactionModel.UpdatePaymentTransactionAsync(
+            existingTransaction.Id,
+            user.Id,
+            effectiveName,
+            effectiveDescription,
+            effectiveTransactionStatusId,
+            effectiveTransactionTypeId,
+            effectiveCategoryId,
+            effectivePayDate,
+            effectiveAmount,
+            effectiveCardId,
+            effectiveBankId,
+            effectiveSchedulerId,
+            effectiveSituationId
+        );
+        if (!updated)
+            return BadRequest(new ResponseApiError(
+                new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NOT_UPDATED.GetDescription() }
+            ));
+
+        return Ok(new ResponseApiSucess(
+            new PatchPaymentTransactionResponse(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_200_UPDATED)
+        ));
+    }
 }

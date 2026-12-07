@@ -59,6 +59,38 @@ namespace NievoEasyFin.Application.Models
             => await _CoreReplicaNodeDatabase.UserBankCard.FirstOrDefaultAsync(x => x.CardId == card_id && x.UserId == user_id && x.Active == true);
 
         /// <summary>
+        /// Retrieves an active user bank card by its primary identifier and owning user identifier.
+        /// </summary>
+        /// <param name="id">User bank card primary identifier.</param>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <returns>The matching active <see cref="UserBankCardEntity"/>, or null if not found.</returns>
+        public async Task<UserBankCardEntity?> GetUserBankCardByIdAndUserIdAsync(int id, int userId)
+            => await _CoreReplicaNodeDatabase.UserBankCard.FirstOrDefaultAsync(x => x.Id == id && x.UserId == userId && x.Active == true);
+
+        /// <summary>
+        /// Updates the nickname and expiration date of an active user bank card.
+        /// </summary>
+        /// <param name="id">User bank card primary identifier.</param>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <param name="cardUserName">New card nickname.</param>
+        /// <param name="expireAt">New card expiration date.</param>
+        /// <returns>True when at least one active record is updated; otherwise false.</returns>
+        public async Task<bool> UpdateUserBankCardAsync(int id, int userId, string cardUserName, DateTime expireAt)
+        {
+            DateTime normalizedExpireAt = DateTime.SpecifyKind(expireAt, DateTimeKind.Unspecified);
+
+            int rowsAffected = await _CoreMainNodeDatabase.UserBankCard
+                .Where(x => x.Id == id && x.UserId == userId && x.Active == true)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.Name, cardUserName)
+                    .SetProperty(x => x.ExpiredAt, normalizedExpireAt)
+                    .SetProperty(x => x.UpdatedAt, DateTime.Now)
+                );
+
+            return rowsAffected > 0;
+        }
+
+        /// <summary>
         /// Search for a list of user bank card
         /// </summary>
         /// <param name="page">int</param>

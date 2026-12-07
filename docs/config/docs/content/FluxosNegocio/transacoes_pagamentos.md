@@ -62,6 +62,62 @@ flowchart TD
     insert_tx --> end_201_tx(["([Fim: HTTP 201 Created - POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_201_SUCESS])"])
 ```
 
+### 2.2 Fluxo de Decisão — Atualização Parcial de Transação (`PATCH /api/public/v1/Payment`)
+
+Permite editar seletivamente qualquer subconjunto dos 11 campos opcionais de uma transação pertencente ao usuário autenticado, oferecendo limpeza explícita de cartão (`card: 0`) e recorrência (`scheduler: 0`), busca dupla de cartão (`user_bank_card.id` e fallback `card_id`), e recalibração automática do sinal contábil (`Saida` negativo / `Entrada` positivo).
+
+```mermaid
+flowchart TD
+    start_pt(["Início: Usuário solicita atualização parcial de transação"]) --> input_pt[/Recebe PATCH /api/public/v1/Payment com Token JWT, id UUID e até 11 campos opcionais/]
+    input_pt --> val_pt{"Payload válido no PatchPaymentTransactionValidatorAsync? (UUID válido, >= 1 campo, amount >= 0.01, pay_date > 1900-01-01)"}
+    val_pt -->|"Não"| err_400_val_pt(["Fim: HTTP 400 Bad Request - Códigos 258..274"])
+    val_pt -->|"Sim"| check_user_pt{"Usuário existe em user_details.user?"}
+
+    check_user_pt -->|"Não"| err_404_user_pt(["Fim: HTTP 404 Not Found - 275 USER_NOT_FOUND"])
+    check_user_pt -->|"Sim"| check_tx_own{"Transação encontrada para id e user_id em payment.transaction?"}
+
+    check_tx_own -->|"Não"| err_404_tx_pt(["Fim: HTTP 404 Not Found - 276 TRANSACTION_NOT_FOUND"])
+    check_tx_own -->|"Sim"| check_card_opt{"Campo card foi informado?"}
+
+    check_card_opt -->|"card == 0"| clear_card["Define effectiveCardId = null (desvincula cartão)"]
+    check_card_opt -->|"card > 0"| lookup_card{"Busca dupla em UserBankCardModel (id depois card_id) encontrou cartão do usuário?"}
+    lookup_card -->|"Não"| err_404_card_pt(["Fim: HTTP 404 Not Found - 278 USER_CARD_NOT_FOUND"])
+    lookup_card -->|"Sim"| set_card["Define effectiveCardId = card.Id"]
+    check_card_opt -->|"Não informado"| keep_card["Mantém existingTransaction.CardId"]
+
+    clear_card --> check_sched_opt
+    set_card --> check_sched_opt
+    keep_card --> check_sched_opt
+
+    check_sched_opt{"Campo scheduler foi informado?"}
+    check_sched_opt -->|"scheduler == 0"| clear_sched["Define effectiveSchedulerId = null (remove recorrência)"]
+    check_sched_opt -->|"scheduler > 0"| lookup_sched{"Scheduler existe e está ativo em payment.scheduler_type?"}
+    lookup_sched -->|"Não"| err_404_sched_pt(["Fim: HTTP 404 Not Found - 281 SCHEDULER_NOT_FOUND"])
+    lookup_sched -->|"Sim"| set_sched["Define effectiveSchedulerId = scheduler.Id"]
+    check_sched_opt -->|"Não informado"| keep_sched["Mantém existingTransaction.SchedulerId"]
+
+    clear_sched --> check_other_fk
+    set_sched --> check_other_fk
+    keep_sched --> check_other_fk
+
+    check_other_fk{"Demais vínculos informados (bank, type, status, category_name, situation) existem e são válidos?"}
+    check_other_fk -->|"Não"| err_404_fk_pt(["Fim: HTTP 404 Not Found - Códigos 277, 279, 280, 282, 283"])
+    check_other_fk -->|"Sim"| check_recalc{"amount ou transaction_situation foram alterados?"}
+
+    check_recalc -->|"Sim"| eval_sit{"Situação efetiva é Saida (EnumTransactionSituation.SAIDA)?"}
+    eval_sit -->|"Sim"| apply_neg["effectiveAmount = Math.Abs(request.Amount ?? existing.Amount) * -1"]
+    eval_sit -->|"Não (Entrada)"| apply_pos["effectiveAmount = Math.Abs(request.Amount ?? existing.Amount)"]
+    check_recalc -->|"Não"| keep_amt["Mantém existingTransaction.Amount"]
+
+    apply_neg --> exec_upd_pt
+    apply_pos --> exec_upd_pt
+    keep_amt --> exec_upd_pt[(Executa TransactionModel.UpdatePaymentTransactionAsync atualizando campos e updated_at)]
+
+    exec_upd_pt --> check_rows_pt{"rowsAffected > 0?"}
+    check_rows_pt -->|"Não"| err_400_upd_pt(["Fim: HTTP 400 Bad Request - 284 NOT_UPDATED"])
+    check_rows_pt -->|"Sim"| end_ok_pt(["Fim: HTTP 200 OK - PatchPaymentTransactionResponse code 285"])
+```
+
 ---
 
 ## 🎯 3. Casos de Uso (Use Case Diagram — Módulo Payment)
@@ -76,20 +132,26 @@ flowchart LR
         uc_list_transactions(["Listar Transações Paginadas"])
         uc_filter_situation(["Filtrar Transações por Situação (transaction_situation_id)"])
         uc_create_transaction(["Registrar Nova Transação Financeira"])
+        uc_update_transaction(["Atualizar Transação Financeira (PATCH Parcial)"])
+        uc_clear_card_scheduler(["Remover Vínculo de Cartão ou Recorrência (Valor 0)"])
         uc_validate_situation(["Validar Situação da Transação (payment.transaction_situation)"])
         uc_apply_sign(["Aplicar Sinal Contábil por Situação (+ Entrada / - Saída)"])
 
-        uc_list_transactions -.->|"<<extend>>"| uc_filter_situation
+        uc_filter_situation -.->|"<<extend>>"| uc_list_transactions
+        uc_clear_card_scheduler -.->|"<<extend>>"| uc_update_transaction
         uc_create_transaction -.->|"<<include>>"| uc_validate_situation
         uc_create_transaction -.->|"<<include>>"| uc_apply_sign
         uc_create_transaction -.->|"<<include>>"| uc_list_situations
         uc_create_transaction -.->|"<<include>>"| uc_list_metadata
+        uc_update_transaction -.->|"<<include>>"| uc_validate_situation
+        uc_update_transaction -.->|"<<include>>"| uc_apply_sign
     end
 
     actor_user --- uc_list_situations
     actor_user --- uc_list_metadata
     actor_user --- uc_list_transactions
     actor_user --- uc_create_transaction
+    actor_user --- uc_update_transaction
 ```
 
 ---
@@ -105,6 +167,7 @@ classDiagram
         -IPaymentService _paymentService
         -JsonWebTokenService _jsonWebTokenService
         +PostPaymentTransaction(authorization: string, request: PostPaymentTransactionRequest) Task~IActionResult~
+        +PatchPaymentTransaction(authorization: string, request: PatchPaymentTransactionRequest) Task~IActionResult~
         +GetPaymentTransaction(authorization: string, request: GetPaymentTransactionRequest) Task~IActionResult~
         +GetPaymentTransactionStatus(authorization: string, request: GetPaymentTransactionStatusRequest) Task~IActionResult~
         +GetPaymentTransactionType(authorization: string, request: GetPaymentTransactionTypeRequest) Task~IActionResult~
@@ -115,6 +178,7 @@ classDiagram
     class IPaymentService {
         <<interface>>
         +PostPaymentTransaction(request: PostPaymentTransactionRequest) Task~IActionResult~
+        +PatchPaymentTransaction(request: PatchPaymentTransactionRequest) Task~IActionResult~
         +GetPaymentTransaction(request: GetPaymentTransactionRequest) Task~IActionResult~
         +GetPaymentTransactionStatus(request: GetPaymentTransactionStatusRequest) Task~IActionResult~
         +GetPaymentTransactionType(request: GetPaymentTransactionTypeRequest) Task~IActionResult~
@@ -134,6 +198,7 @@ classDiagram
         -TransactionModel _transactionModel
         -TransactionSituationModel _transactionSituationModel
         +PostPaymentTransaction(request: PostPaymentTransactionRequest) Task~IActionResult~
+        +PatchPaymentTransaction(request: PatchPaymentTransactionRequest) Task~IActionResult~
         +GetPaymentTransaction(request: GetPaymentTransactionRequest) Task~IActionResult~
         +GetPaymentTransactionSituation(request: GetPaymentTransactionSituationRequest) Task~IActionResult~
     }
@@ -143,6 +208,8 @@ classDiagram
         -CoreOrigin _coreOrigin
         -CoreReplica _coreReplica
         +CreatePaymentTransaction(name: string, description: string, userId: int, transactionStatusId: int, transactionTypeId: int, transactionSituationId: int, categorieId: int, payDate: DateTime, amount: decimal, cardId: int?, bankId: int?, schedulerId: int?) Task~TransactionEntity?~
+        +GetPaymentTransactionByIdAndUserIdAsync(id: Guid, userId: int) Task~TransactionEntity?~
+        +UpdatePaymentTransactionAsync(id: Guid, userId: int, name: string, description: string?, transactionStatusId: int, transactionTypeId: int, categoryId: int?, payDate: DateTime, amount: decimal, cardId: int?, bankId: int?, schedulerId: int?, transactionSituationId: int) Task~bool~
         +GetPaymentTransactionAsync(userId: int, page: int, pageSize: int, transactionStatusId: int?, transactionTypeId: int?, transactionSituationId: int?, categorieId: int?, payDate: DateTime?, cardId: int?, bankId: int?, schedulerId: int?, createdAt: DateTime?) Task~Tuple~
     }
 
@@ -250,17 +317,56 @@ classDiagram
         +SAIDA = 2
     }
 
+    class PatchPaymentTransactionRequest {
+        <<dto>>
+        +Guid Id
+        +int? TransactionStatus
+        +int? TransactionSituation
+        +string? CategoryName
+        +DateTime? PayDate
+        +decimal? Amount
+        +int? Bank
+        +int? Card
+        +int? TransactionType
+        +int? Scheduler
+        +string? Name
+        +string? Description
+    }
+
+    class PatchPaymentTransactionValidatorAsync {
+        <<validator>>
+        +ValidateAsync(request: PatchPaymentTransactionRequest) Task~ValidationResult~
+        -HasAtLeastOneUpdatableField(request: PatchPaymentTransactionRequest) bool
+        -ValidatePayDate(payDate: DateTime) bool
+    }
+
+    class PatchPaymentTransactionResponse {
+        <<dto>>
+        +int Code
+        +string Message
+    }
+
+    class EnumErrosApi {
+        <<enumeration>>
+        +PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_EMPTY_EMAIL = 258
+        +PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_200_UPDATED = 285
+    }
+
     PaymentController --> IPaymentService : delegates
     PaymentService ..|> IPaymentService : implements
     PaymentService --> TransactionModel : uses
     PaymentService --> TransactionSituationModel : uses
     PaymentService ..> EnumTransactionSituation : evaluates
+    PaymentService ..> EnumErrosApi : maps codes
     TransactionEntity <|-- TransactionModel : inherits
     TransactionSituationEntity <|-- TransactionSituationModel : inherits
     TransactionModel ..> TransactionView : queries
     TransactionSituationModel ..> TransactionSituationView : queries
     PaymentService ..> PostPaymentTransactionRequest : receives
     PaymentService ..> PostPaymentTransactionValidatorAsync : validates with
+    PaymentService ..> PatchPaymentTransactionRequest : receives
+    PaymentService ..> PatchPaymentTransactionValidatorAsync : validates with
+    PaymentService ..> PatchPaymentTransactionResponse : returns
     PaymentService ..> GetPaymentTransactionSituationRequest : receives
     PaymentService ..> GetPaymentTransactionSituationValidatorAsync : validates with
     PaymentService ..> GetPaymentTransactionSituationAsyncResponse : returns
