@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using NievoEasyFin.Application.Interfaces.Enum;
 
 namespace NievoEasyFin.Application.Interfaces.Request
 {
@@ -23,7 +24,7 @@ namespace NievoEasyFin.Application.Interfaces.Request
         /// Card Type
         /// </summary>
         [JsonPropertyName("card_type")]
-        public int CardType { get; set; }
+        public EnumBankCardType CardType { get; set; }
 
         /// <summary>
         /// Flag

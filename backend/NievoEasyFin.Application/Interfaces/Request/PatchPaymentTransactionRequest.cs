@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using NievoEasyFin.Application.Interfaces.Enum;
 
 namespace NievoEasyFin.Application.Interfaces.Request
 {
@@ -17,13 +18,13 @@ namespace NievoEasyFin.Application.Interfaces.Request
         /// Optional updated transaction status identifier.
         /// </summary>
         [JsonPropertyName("transaction_status")]
-        public int? TransactionStatus { get; set; }
+        public EnumTransactionStatus? TransactionStatus { get; set; }
 
         /// <summary>
         /// Optional updated transaction situation identifier (Entrada or Saida).
         /// </summary>
         [JsonPropertyName("transaction_situation")]
-        public int? TransactionSituation { get; set; }
+        public EnumTransactionSituation? TransactionSituation { get; set; }
 
         /// <summary>
         /// Optional updated category name owned by the authenticated user.
@@ -59,13 +60,13 @@ namespace NievoEasyFin.Application.Interfaces.Request
         /// Optional updated transaction type identifier.
         /// </summary>
         [JsonPropertyName("transaction_type")]
-        public int? TransactionType { get; set; }
+        public EnumTransactionType? TransactionType { get; set; }
 
         /// <summary>
         /// Optional updated scheduler type identifier (0 clears the scheduler association).
         /// </summary>
         [JsonPropertyName("scheduler")]
-        public int? Scheduler { get; set; }
+        public EnumSchedulerType? Scheduler { get; set; }
 
         /// <summary>
         /// Optional updated transaction name.

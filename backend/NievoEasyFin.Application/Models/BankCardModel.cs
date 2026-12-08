@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Dapper;
 using System.Text;
 using NievoEasyFin.Application.Data.Views;
+using NievoEasyFin.Application.Interfaces.Enum;
 
 namespace NievoEasyFin.Application.Models
 {
@@ -77,7 +78,7 @@ namespace NievoEasyFin.Application.Models
         /// <param name="cardTypeId"></param>
         /// <param name="flag"></param>
         /// <returns></returns>
-        public async Task<(List<BankCardView>, int)> GetBankCardsAsync(int page, int pageSize, int? bankId, int? cardTypeId, string? flag)
+        public async Task<(List<BankCardView>, int)> GetBankCardsAsync(int page, int pageSize, int? bankId, EnumBankCardType? cardTypeId, string? flag)
         {
             List<BankCardView> items = new();
 

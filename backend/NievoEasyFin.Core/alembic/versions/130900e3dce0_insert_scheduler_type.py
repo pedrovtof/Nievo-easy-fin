@@ -21,16 +21,16 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     """Upgrade schema."""
     op.execute("""
-        INSERT INTO payment.scheduler_type (name, description, cron_tab, active, created_at, updated_at)
+        INSERT INTO payment.scheduler_type (id,name, description, cron_tab, active, created_at, updated_at)
         VALUES 
-            ('Diário', 'Repete todos os dias', '0 0 * * *', true, NOW(), NOW()),
-            ('Semanal', 'Repete uma vez por semana (todo domingo)', '0 0 * * 0', true, NOW(), NOW()),
-            ('Quinzenal', 'Repete a cada 15 dias (dias 1 e 15)', '0 0 1,15 * *', true, NOW(), NOW()),
-            ('Mensal', 'Repete uma vez por mês', '0 0 1 * *', true, NOW(), NOW()),
-            ('Bimestral', 'Repete a cada dois meses', '0 0 1 */2 *', true, NOW(), NOW()),
-            ('Trimestral', 'Repete a cada três meses', '0 0 1 */3 *', true, NOW(), NOW()),
-            ('Semestral', 'Repete a cada seis meses', '0 0 1 */6 *', true, NOW(), NOW()),
-            ('Anual', 'Repete uma vez por ano', '0 0 1 1 *', true, NOW(), NOW());
+            (1,'Diário', 'Repete todos os dias', '0 0 * * *', true, NOW(), NOW()),
+            (2,'Semanal', 'Repete uma vez por semana (todo domingo)', '0 0 * * 0', true, NOW(), NOW()),
+            (3,'Quinzenal', 'Repete a cada 15 dias (dias 1 e 15)', '0 0 1,15 * *', true, NOW(), NOW()),
+            (4,'Mensal', 'Repete uma vez por mês', '0 0 1 * *', true, NOW(), NOW()),
+            (5,'Bimestral', 'Repete a cada dois meses', '0 0 1 */2 *', true, NOW(), NOW()),
+            (6,'Trimestral', 'Repete a cada três meses', '0 0 1 */3 *', true, NOW(), NOW()),
+            (7,'Semestral', 'Repete a cada seis meses', '0 0 1 */6 *', true, NOW(), NOW()),
+            (8,'Anual', 'Repete uma vez por ano', '0 0 1 1 *', true, NOW(), NOW());
     """)
     pass
 

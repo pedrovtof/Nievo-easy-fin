@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-08 - [NEW] - Create entity type enums and align requests, validators, models, services, and seed migrations (#58)
+
+Detalhes:
+
+- Add EnumBankCardFlag, EnumBankCardType, EnumBankType, EnumSchedulerType, EnumSsoProvider, EnumTransactionStatus, and EnumTransactionType in NievoEasyFin.Application/Interfaces/Enum; refactor Request DTOs, FluentValidation validators, BankCardModel, TransactionModel, BankService, CoreUserService, and PaymentService to use strongly typed entity enums instead of raw integer IDs; align Auth and Core Alembic seed migrations with explicit deterministic IDs matching enum values and add bank_card cleanup in constraints downgrade; remove obsolete frontend/desing/stict/DESIGN.md - pedrovotf - 2026-12-08 - #58 - PENDING
+
 2026-12-07 - [NEW] - Add update endpoints and frontend edit flows for Core entities (#77)
 
 Detalhes:

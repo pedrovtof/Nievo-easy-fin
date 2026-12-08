@@ -21,13 +21,13 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     """Upgrade schema."""
     op.execute("""
-        INSERT INTO accounts.bank_card_type ("name", description, active, created_at, updated_at)
+        INSERT INTO accounts.bank_card_type (id,"name", description, active, created_at, updated_at)
         VALUES
-        ('Crédito', 'Compras a prazo com fechamento de fatura mensal', true, now(), now()),
-        ('Débito', 'Compras com desconto imediato no saldo da conta', true, now(), now()),
-        ('Múltiplo', 'Cartão único com as funções de crédito e débito', true, now(), now()),
-        ('Pré-pago', 'Necessita de recarga prévia de saldo para uso (ex: mesada, cartões de viagem)', true, now(), now()),
-        ('Benefícios', 'Cartões de vale-alimentação, refeição ou flexíveis (ex: VR, Caju, Ticket)', true, now(), now());
+        (1,'Crédito', 'Compras a prazo com fechamento de fatura mensal', true, now(), now()),
+        (2,'Débito', 'Compras com desconto imediato no saldo da conta', true, now(), now()),
+        (3,'Múltiplo', 'Cartão único com as funções de crédito e débito', true, now(), now()),
+        (4,'Pré-pago', 'Necessita de recarga prévia de saldo para uso (ex: mesada, cartões de viagem)', true, now(), now()),
+        (5,'Benefícios', 'Cartões de vale-alimentação, refeição ou flexíveis (ex: VR, Caju, Ticket)', true, now(), now());
     """)
     pass
 

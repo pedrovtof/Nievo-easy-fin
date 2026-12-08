@@ -33,7 +33,7 @@ public class GetBankCardValidatorAsync : AbstractValidator<GetBankCardRequest>
                 .WithErrorCode(EnumErrosApi.GETBANKCARDASYNC_CORESERVICE_400_INVALID_BANK_ID.ToString());
 
         RuleFor(x => x.CardType)
-            .Must(x => Valid(x))
+            .Must(x => Valid((int)x))
                 .WithErrorCode(EnumErrosApi.GETBANKCARDASYNC_CORESERVICE_400_INVALID_CARD_TYPE.ToString());
 
         RuleFor(x => x.Flag)
@@ -55,6 +55,7 @@ public class GetBankCardValidatorAsync : AbstractValidator<GetBankCardRequest>
         else
             return true;
     }
+
 
     /// <summary>
     /// Validate the optional param

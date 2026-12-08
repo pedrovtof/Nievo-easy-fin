@@ -21,14 +21,14 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     """Upgrade schema."""
     op.execute("""
-        INSERT INTO accounts.bank_type ("name", description, active, created_at, updated_at)
+        INSERT INTO accounts.bank_type (id,"name", description, active, created_at, updated_at)
         VALUES
-        ('Tradicional', 'Bancos com agências físicas e varejo', true, now(), now()),
-        ('Digital', 'Bancos digitais e fintechs', true, now(), now()),
-        ('Corretora', 'Instituições focadas em investimentos', true, now(), now()),
-        ('Carteira Digital', 'Aplicativos de pagamento rápido e wallets', true, now(), now()),
-        ('Conta Global', 'Contas em moeda estrangeira e câmbio', true, now(), now()),
-        ('Benefícios', 'Vales e benefícios corporativos', true, now(), now())
+        (1,'Tradicional', 'Bancos com agências físicas e varejo', true, now(), now()),
+        (2,'Digital', 'Bancos digitais e fintechs', true, now(), now()),
+        (3,'Corretora', 'Instituições focadas em investimentos', true, now(), now()),
+        (4,'Carteira Digital', 'Aplicativos de pagamento rápido e wallets', true, now(), now()),
+        (5,'Conta Global', 'Contas em moeda estrangeira e câmbio', true, now(), now()),
+        (6,'Benefícios', 'Vales e benefícios corporativos', true, now(), now())
         ;
     """)
     pass

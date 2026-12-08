@@ -37,7 +37,7 @@ namespace NievoEasyFin.Application.Interfaces.Validator
 
             When(x => x.TransactionStatus.HasValue, () =>
             {
-                RuleFor(x => x.TransactionStatus!.Value)
+                RuleFor(x => (int)x.TransactionStatus!.Value)
                     .GreaterThan(0)
                         .WithErrorCode(((int)EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_TRANSACTION_STATUS).ToString())
                         .WithMessage(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_TRANSACTION_STATUS.GetDescription());
@@ -45,7 +45,7 @@ namespace NievoEasyFin.Application.Interfaces.Validator
 
             When(x => x.TransactionSituation.HasValue, () =>
             {
-                RuleFor(x => x.TransactionSituation!.Value)
+                RuleFor(x => (int)x.TransactionSituation!.Value)
                     .GreaterThan(0)
                         .WithErrorCode(((int)EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_SITUATION).ToString())
                         .WithMessage(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_SITUATION.GetDescription());
@@ -53,7 +53,7 @@ namespace NievoEasyFin.Application.Interfaces.Validator
 
             When(x => x.TransactionType.HasValue, () =>
             {
-                RuleFor(x => x.TransactionType!.Value)
+                RuleFor(x => (int)x.TransactionType!.Value)
                     .GreaterThan(0)
                         .WithErrorCode(((int)EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_TRANSACTION_TYPE).ToString())
                         .WithMessage(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_TRANSACTION_TYPE.GetDescription());
@@ -77,7 +77,7 @@ namespace NievoEasyFin.Application.Interfaces.Validator
 
             When(x => x.Scheduler.HasValue, () =>
             {
-                RuleFor(x => x.Scheduler!.Value)
+                RuleFor(x => (int)x.Scheduler!.Value)
                     .GreaterThanOrEqualTo(0)
                         .WithErrorCode(((int)EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_SCHEDULER).ToString())
                         .WithMessage(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_SCHEDULER.GetDescription());

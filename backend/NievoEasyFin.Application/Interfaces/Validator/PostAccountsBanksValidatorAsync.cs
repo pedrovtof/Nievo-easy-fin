@@ -18,7 +18,7 @@ namespace NievoEasyFin.Application.Interfaces.Validator
                 .NotEmpty()
                     .WithErrorCode(EnumErrosApi.POSTACCOUNTSBANKS_CORESERVICE_400_EMPTY_NAME.ToString());
 
-            RuleFor(x => x.BankType)
+            RuleFor(x => (int)x.BankType)
                 .NotEmpty()
                     .WithErrorCode(EnumErrosApi.POSTACCOUNTSBANKS_CORESERVICE_400_EMPTY_BANKTYPE.ToString())
                 .GreaterThanOrEqualTo(1)
