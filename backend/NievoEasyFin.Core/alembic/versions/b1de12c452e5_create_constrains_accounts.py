@@ -67,6 +67,9 @@ def upgrade() -> None:
 def downgrade() -> None:
     """Downgrade schema."""
     op.execute("""
+
+        DELETE FROM accounts.bank_card where id is not null;
+
         DO $$
             BEGIN
             IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fk_user_bank_bank') THEN

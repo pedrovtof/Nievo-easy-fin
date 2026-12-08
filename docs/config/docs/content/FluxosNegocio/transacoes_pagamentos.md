@@ -4,11 +4,16 @@ O gerenciamento de lançamentos financeiros e fluxo de caixa no **Nievo EasyFin*
 
 ---
 
-## 💸 1. Situação da Transação (`payment.transaction_situation`)
+## 💸 1. Enumeradores de Domínio e Situação da Transação (`payment`)
 
-Toda transação financeira registrada na plataforma é classificada de acordo com sua situação de fluxo de caixa na tabela de domínio `payment.transaction_situation` e mapeada no backend pelo enumerador `EnumTransactionSituation`:
-- **`Entrada` (`EnumTransactionSituation.ENTRADA = 1`)**: Receitas, créditos, salários, reembolsos ou aportes recebidos pelo usuário (mantém `amount` positivo).
-- **`Saida` (`EnumTransactionSituation.SAIDA = 2`)**: Despesas, débitos, pagamentos de faturas ou transferências enviadas pelo usuário (converte automaticamente `request.Amount = request.Amount * -1` no `PaymentService` antes da gravação).
+As tabelas de domínio do esquema `payment` são semeadas com IDs determinísticos explícitos e mapeadas no backend (`NievoEasyFin.Application/Interfaces/Enum/`) por enumeradores fortemente tipados consumidos nos contratos de requisição (`PostPaymentTransactionRequest`, `GetPaymentTransactionRequest` e `PatchPaymentTransactionRequest`):
+
+- **Situação da Transação (`payment.transaction_situation` — `EnumTransactionSituation`):**
+  - **`Entrada` (`EnumTransactionSituation.ENTRADA = 1`)**: Receitas, créditos, salários, reembolsos ou aportes recebidos pelo usuário (mantém `amount` positivo).
+  - **`Saida` (`EnumTransactionSituation.SAIDA = 2`)**: Despesas, débitos, pagamentos de faturas ou transferências enviadas pelo usuário (no `POST`, `PaymentService` compara `situation.Id == (int)EnumTransactionSituation.SAIDA` e converte `request.Amount = request.Amount * -1`; no `PATCH`, recalcula o sinal com `Math.Abs(...)` sempre que `amount` ou `transaction_situation` for alterado).
+- **Status da Transação (`payment.transaction_status` — `EnumTransactionStatus`):** `1=EFETIVADO`, `2=PENDENTE`, `3=AGENDADO`, `4=ATRASADO`, `5=CANCELADO`, `6=ESTORNADO`.
+- **Tipo de Transação (`payment.transaction_type` — `EnumTransactionType`):** `1=PIX`, `2=CARTAO_DE_CREDITO`, `3=CARTAO_DE_DEBITO`, `4=BOLETO`, `5=TRANSFERENCIA_BANCARIA`, `6=DINHEIRO`, `7=CARTEIRA_DIGITAL`, `8=VALE_BENEFICIO`, `9=REEMBOLSO`, `10=CONTESTACAO`, `11=ASSINATURA`.
+- **Recorrência / Agendador (`payment.scheduler_type` — `EnumSchedulerType`):** `0=DEFAULT` (**valor sentinela** com `[Description("Default")]` usado para omitir no `POST` ou limpar no `PATCH` o vínculo de agendamento, gravando `scheduler_id = NULL` sem consulta ao banco), `1=DIARIO`, `2=SEMANAL`, `3=QUINZENAL`, `4=MENSAL`, `5=BIMESTRAL`, `6=TRIMESTRAL`, `7=SEMESTRAL`, `8=ANUAL`.
 
 ### 1.1 Fluxo de Decisão — Consulta de Situações (`GET /api/public/v1/Payment/situation`)
 
@@ -32,49 +37,55 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    start_tx(["([Início: Usuário registra nova transação])"]) --> input_tx[/Recebe POST /api/public/v1/Payment com Token JWT + PostPaymentTransactionRequest/]
-    input_tx --> val_dto{"Payload válido no PostPaymentTransactionValidatorAsync?<br/>Name/Desc/Category não vazios, Amount > 0.00m (Decimal),<br/>Status > 0, Type > 0, Situation >= 1, Bank >= 0, Card >= 0, Scheduler >= 0"}
-    val_dto -->|Não| err_400_tx(["([Fim: HTTP 400 Bad Request - Erro de Validação])"])
-    val_dto -->|Sim| check_user{Usuário existe em user_details.user?}
+    start_tx(["Início: Usuário registra nova transação"]) --> input_tx[/"Recebe POST /api/public/v1/Payment com Token JWT + PostPaymentTransactionRequest"/]
+    input_tx --> val_dto{"Payload válido no PostPaymentTransactionValidatorAsync? (Name/Desc/Category não vazios, Amount > 0.00m, Status/Type > 0, Situation >= 1, Bank/Card >= 0, Scheduler null ou >= 0)"}
+    val_dto -->|"Não"| err_400_tx(["Fim: HTTP 400 Bad Request - Erro de Validação (inclui 165 INVALID_SCHEDULER)"])
+    val_dto -->|"Sim"| check_user{"Usuário existe em user_details.user?"}
 
-    check_user -->|Não| err_404_user(["([Fim: HTTP 404 Not Found - USER_NOT_FOUND])"])
-    check_user -->|Sim| check_cat{Categoria pertence ao usuário em goals.category?}
+    check_user -->|"Não"| err_404_user(["Fim: HTTP 404 Not Found - 176 USER_NOT_FOUND"])
+    check_user -->|"Sim"| check_bank{"Banco pertence ao usuário em accounts.user_bank?"}
 
-    check_cat -->|Não| err_404_cat(["([Fim: HTTP 404 Not Found - CATEGORY_NOT_FOUND])"])
-    check_cat -->|Sim| check_status{Status existe e está ativo em payment.transaction_status?}
+    check_bank -->|"Não"| err_404_bank(["Fim: HTTP 404 Not Found - 177 BANK_NOT_FOUND"])
+    check_bank -->|"Sim"| check_card_opt{"Card > 0 e existe em accounts.user_bank_card?"}
 
-    check_status -->|Não| err_404_status(["([Fim: HTTP 404 Not Found - TRANSACTION_STATUS_NOT_FOUND])"])
-    check_status -->|Sim| check_type{Tipo existe e está ativo em payment.transaction_type?}
+    check_card_opt -->|"Card > 0 e Não encontrado"| err_404_card(["Fim: HTTP 404 Not Found - 178 USER_CARD_NOT_FOUND"])
+    check_card_opt -->|"Card == 0 ou Encontrado"| check_type_status{"Tipo e Status existem em payment.transaction_type e payment.transaction_status?"}
 
-    check_type -->|Não| err_404_type(["([Fim: HTTP 404 Not Found - TRANSACTION_TYPE_NOT_FOUND])"])
-    check_type -->|Sim| check_situation{Situação existe e está ativa em payment.transaction_situation?}
+    check_type_status -->|"Não"| err_404_ts(["Fim: HTTP 404 Not Found - 179 TYPE ou 180 STATUS_NOT_FOUND"])
+    check_type_status -->|"Sim"| check_sched{"Scheduler informado e diferente de EnumSchedulerType.DEFAULT (0)?"}
 
-    check_situation -->|Não| err_404_sit(["([Fim: HTTP 404 Not Found - SITUATION_NOT_FOUND])"])
-    check_situation -->|Sim| check_payment_source{Banco e Cartão/Scheduler opcionais existem quando > 0?}
+    check_sched -->|"Não (null ou 0)"| keep_null_sched["Mantém scheduler = null (grava scheduler_id = NULL)"]
+    check_sched -->|"Sim (> 0)"| lookup_sched{"Scheduler existe em payment.scheduler_type?"}
+    lookup_sched -->|"Não"| err_404_sched(["Fim: HTTP 404 Not Found - 181 SCHEDULER_NOT_FOUND"])
+    lookup_sched -->|"Sim"| set_sched["Associa scheduler.Id"]
 
-    check_payment_source -->|Não| err_404_source(["([Fim: HTTP 404 Not Found - BANK / CARD / SCHEDULER_NOT_FOUND])"])
-    check_payment_source -->|Sim| check_is_saida{"situation.Name == EnumTransactionSituation.SAIDA ('Saida')?"}
+    keep_null_sched --> check_cat_sit
+    set_sched --> check_cat_sit
 
-    check_is_saida -->|Sim| negate_amount["Inverte sinal contábil: request.Amount = request.Amount * -1"]
-    check_is_saida -->|"Não (Entrada)"| insert_tx[(Persiste em payment.transaction via TransactionModel.CreatePaymentTransaction)]
+    check_cat_sit{"Categoria do usuário e Situação existem em goals.category e payment.transaction_situation?"}
+    check_cat_sit -->|"Não"| err_404_cs(["Fim: HTTP 404 Not Found - 182 CATEGORY ou 183 SITUATION_NOT_FOUND"])
+    check_cat_sit -->|"Sim"| check_is_saida{"situation.Id == (int)EnumTransactionSituation.SAIDA (2)?"}
+
+    check_is_saida -->|"Sim"| negate_amount["Inverte sinal contábil: request.Amount = request.Amount * -1"]
+    check_is_saida -->|"Não (Entrada)"| insert_tx[("Persiste em payment.transaction via TransactionModel.CreatePaymentTransaction")]
     negate_amount --> insert_tx
 
-    insert_tx --> end_201_tx(["([Fim: HTTP 201 Created - POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_201_SUCESS])"])
+    insert_tx --> end_201_tx(["Fim: HTTP 201 Created - 184 POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_201_SUCESS"])
 ```
 
 ### 2.2 Fluxo de Decisão — Atualização Parcial de Transação (`PATCH /api/public/v1/Payment`)
 
-Permite editar seletivamente qualquer subconjunto dos 11 campos opcionais de uma transação pertencente ao usuário autenticado, oferecendo limpeza explícita de cartão (`card: 0`) e recorrência (`scheduler: 0`), busca dupla de cartão (`user_bank_card.id` e fallback `card_id`), e recalibração automática do sinal contábil (`Saida` negativo / `Entrada` positivo).
+Permite editar seletivamente qualquer subconjunto dos 11 campos opcionais de uma transação pertencente ao usuário autenticado (sem exigir `NO_FIELDS_TO_UPDATE` no validator; o símbolo `261` permanece em `EnumErrosApi` apenas para preservar a estabilidade numérica até `285`), oferecendo validação antecipada de strings (`name` opcional não vazio/espaços até 150 chars, `category_name` rejeitando vazio/espaços antes de I/O com `272`, `description` bloqueando `> 255` chars inclusive espaços em branco com `271`), leitura desconectada na `CoreReplica` via `.AsNoTracking()`, limpeza explícita de cartão (`card: 0`) e recorrência (`scheduler: 0` / `EnumSchedulerType.DEFAULT`), busca dupla de cartão (`user_bank_card.id` e fallback `card_id`), e recalibração automática do sinal contábil (`Saida` negativo / `Entrada` positivo).
 
 ```mermaid
 flowchart TD
-    start_pt(["Início: Usuário solicita atualização parcial de transação"]) --> input_pt[/Recebe PATCH /api/public/v1/Payment com Token JWT, id UUID e até 11 campos opcionais/]
-    input_pt --> val_pt{"Payload válido no PatchPaymentTransactionValidatorAsync? (UUID válido, >= 1 campo, amount >= 0.01, pay_date > 1900-01-01)"}
-    val_pt -->|"Não"| err_400_val_pt(["Fim: HTTP 400 Bad Request - Códigos 258..274"])
+    start_pt(["Início: Usuário solicita atualização parcial de transação"]) --> input_pt[/"Recebe PATCH /api/public/v1/Payment com Token JWT, id UUID e campos opcionais tipados"/]
+    input_pt --> val_pt{"Payload válido no PatchPaymentTransactionValidatorAsync? (UUID válido; enums/campos quando enviados: scheduler >= 0, amount >= 0.01, name/category_name não vazios <= 150, description <= 255, pay_date > 1900-01-01)"}
+    val_pt -->|"Não"| err_400_val_pt(["Fim: HTTP 400 Bad Request - Códigos 258..260 e 262..274"])
     val_pt -->|"Sim"| check_user_pt{"Usuário existe em user_details.user?"}
 
     check_user_pt -->|"Não"| err_404_user_pt(["Fim: HTTP 404 Not Found - 275 USER_NOT_FOUND"])
-    check_user_pt -->|"Sim"| check_tx_own{"Transação encontrada para id e user_id em payment.transaction?"}
+    check_user_pt -->|"Sim"| check_tx_own{"Transação encontrada via AsNoTracking() em payment.transaction (CoreReplica)?"}
 
     check_tx_own -->|"Não"| err_404_tx_pt(["Fim: HTTP 404 Not Found - 276 TRANSACTION_NOT_FOUND"])
     check_tx_own -->|"Sim"| check_card_opt{"Campo card foi informado?"}
@@ -89,8 +100,8 @@ flowchart TD
     set_card --> check_sched_opt
     keep_card --> check_sched_opt
 
-    check_sched_opt{"Campo scheduler foi informado?"}
-    check_sched_opt -->|"scheduler == 0"| clear_sched["Define effectiveSchedulerId = null (remove recorrência)"]
+    check_sched_opt{"Campo scheduler (EnumSchedulerType?) foi informado?"}
+    check_sched_opt -->|"scheduler == DEFAULT (0)"| clear_sched["Define effectiveSchedulerId = null (remove recorrência)"]
     check_sched_opt -->|"scheduler > 0"| lookup_sched{"Scheduler existe e está ativo em payment.scheduler_type?"}
     lookup_sched -->|"Não"| err_404_sched_pt(["Fim: HTTP 404 Not Found - 281 SCHEDULER_NOT_FOUND"])
     lookup_sched -->|"Sim"| set_sched["Define effectiveSchedulerId = scheduler.Id"]
@@ -111,7 +122,7 @@ flowchart TD
 
     apply_neg --> exec_upd_pt
     apply_pos --> exec_upd_pt
-    keep_amt --> exec_upd_pt[(Executa TransactionModel.UpdatePaymentTransactionAsync atualizando campos e updated_at)]
+    keep_amt --> exec_upd_pt[("Executa TransactionModel.UpdatePaymentTransactionAsync em CoreOrigin")]
 
     exec_upd_pt --> check_rows_pt{"rowsAffected > 0?"}
     check_rows_pt -->|"Não"| err_400_upd_pt(["Fim: HTTP 400 Bad Request - 284 NOT_UPDATED"])
@@ -133,11 +144,12 @@ flowchart LR
         uc_filter_situation(["Filtrar Transações por Situação (transaction_situation_id)"])
         uc_create_transaction(["Registrar Nova Transação Financeira"])
         uc_update_transaction(["Atualizar Transação Financeira (PATCH Parcial)"])
-        uc_clear_card_scheduler(["Remover Vínculo de Cartão ou Recorrência (Valor 0)"])
+        uc_clear_card_scheduler(["Omitir ou Remover Vínculo de Cartão ou Recorrência (EnumSchedulerType.DEFAULT = 0)"])
         uc_validate_situation(["Validar Situação da Transação (payment.transaction_situation)"])
         uc_apply_sign(["Aplicar Sinal Contábil por Situação (+ Entrada / - Saída)"])
 
         uc_filter_situation -.->|"<<extend>>"| uc_list_transactions
+        uc_clear_card_scheduler -.->|"<<extend>>"| uc_create_transaction
         uc_clear_card_scheduler -.->|"<<extend>>"| uc_update_transaction
         uc_create_transaction -.->|"<<include>>"| uc_validate_situation
         uc_create_transaction -.->|"<<include>>"| uc_apply_sign
@@ -207,10 +219,10 @@ classDiagram
         <<repository>>
         -CoreOrigin _coreOrigin
         -CoreReplica _coreReplica
-        +CreatePaymentTransaction(name: string, description: string, userId: int, transactionStatusId: int, transactionTypeId: int, transactionSituationId: int, categorieId: int, payDate: DateTime, amount: decimal, cardId: int?, bankId: int?, schedulerId: int?) Task~TransactionEntity?~
+        +CreatePaymentTransaction(name: string, description: string, user_id: int, transaction_status: int, transaction_type: int, category: int, pay_date: DateTime, amount: decimal, card: int?, bank: int, scheduler: int?, transaction_situation: int) Task~TransactionEntity~
         +GetPaymentTransactionByIdAndUserIdAsync(id: Guid, userId: int) Task~TransactionEntity?~
         +UpdatePaymentTransactionAsync(id: Guid, userId: int, name: string, description: string?, transactionStatusId: int, transactionTypeId: int, categoryId: int?, payDate: DateTime, amount: decimal, cardId: int?, bankId: int?, schedulerId: int?, transactionSituationId: int) Task~bool~
-        +GetPaymentTransactionAsync(userId: int, page: int, pageSize: int, transactionStatusId: int?, transactionTypeId: int?, transactionSituationId: int?, categorieId: int?, payDate: DateTime?, cardId: int?, bankId: int?, schedulerId: int?, createdAt: DateTime?) Task~Tuple~
+        +GetPaymentTransactionAsync(page: int, pageSize: int, userId: int, userBankCard: int?, scheduler: bool?, transactionStatus: EnumTransactionStatus?, transactionType: EnumTransactionType?, category: int?, payDateStart: DateTime?, payDateEnd: DateTime?, situationId: EnumTransactionSituation?) Task~Tuple~
     }
 
     class TransactionEntity {
@@ -277,21 +289,40 @@ classDiagram
     }
 
     class PostPaymentTransactionRequest {
+        <<dto>>
         +string Name
         +string Description
-        +int TransactionStatus
-        +int TransactionType
-        +int TransactionSituation
-        +int Categorie
+        +EnumTransactionStatus TransactionStatus
+        +EnumTransactionType TransactionType
+        +EnumTransactionSituation TransactionSituation
+        +string CategoryName
         +DateTime PayDate
         +decimal Amount
-        +int? Card
-        +int? Bank
-        +int? Scheduler
+        +int Card
+        +int Bank
+        +EnumSchedulerType? Scheduler
     }
 
     class PostPaymentTransactionValidatorAsync {
+        <<validator>>
         +ValidateAsync(request: PostPaymentTransactionRequest) Task~ValidationResult~
+    }
+
+    class GetPaymentTransactionRequest {
+        <<dto>>
+        +int? UserBankCard
+        +bool? SchedulerExists
+        +EnumTransactionStatus? TransactionStatusId
+        +EnumTransactionType? TransactionTypeId
+        +int? Category
+        +EnumTransactionSituation? TransactionSituationId
+        +DateTime? PayDateStart
+        +DateTime? PayDateEnd
+    }
+
+    class GetPaymentTransactionValidatorAsync {
+        <<validator>>
+        +ValidateAsync(request: GetPaymentTransactionRequest) Task~ValidationResult~
     }
 
     class GetPaymentTransactionSituationRequest {
@@ -317,18 +348,56 @@ classDiagram
         +SAIDA = 2
     }
 
+    class EnumTransactionStatus {
+        <<enumeration>>
+        +EFETIVADO = 1
+        +PENDENTE = 2
+        +AGENDADO = 3
+        +ATRASADO = 4
+        +CANCELADO = 5
+        +ESTORNADO = 6
+    }
+
+    class EnumTransactionType {
+        <<enumeration>>
+        +PIX = 1
+        +CARTAO_DE_CREDITO = 2
+        +CARTAO_DE_DEBITO = 3
+        +BOLETO = 4
+        +TRANSFERENCIA_BANCARIA = 5
+        +DINHEIRO = 6
+        +CARTEIRA_DIGITAL = 7
+        +VALE_BENEFICIO = 8
+        +REEMBOLSO = 9
+        +CONTESTACAO = 10
+        +ASSINATURA = 11
+    }
+
+    class EnumSchedulerType {
+        <<enumeration>>
+        +DEFAULT = 0
+        +DIARIO = 1
+        +SEMANAL = 2
+        +QUINZENAL = 3
+        +MENSAL = 4
+        +BIMESTRAL = 5
+        +TRIMESTRAL = 6
+        +SEMESTRAL = 7
+        +ANUAL = 8
+    }
+
     class PatchPaymentTransactionRequest {
         <<dto>>
         +Guid Id
-        +int? TransactionStatus
-        +int? TransactionSituation
+        +EnumTransactionStatus? TransactionStatus
+        +EnumTransactionSituation? TransactionSituation
         +string? CategoryName
         +DateTime? PayDate
         +decimal? Amount
         +int? Bank
         +int? Card
-        +int? TransactionType
-        +int? Scheduler
+        +EnumTransactionType? TransactionType
+        +EnumSchedulerType? Scheduler
         +string? Name
         +string? Description
     }
@@ -336,8 +405,7 @@ classDiagram
     class PatchPaymentTransactionValidatorAsync {
         <<validator>>
         +ValidateAsync(request: PatchPaymentTransactionRequest) Task~ValidationResult~
-        -HasAtLeastOneUpdatableField(request: PatchPaymentTransactionRequest) bool
-        -ValidatePayDate(payDate: DateTime) bool
+        -ValidatePayDate(payDate: DateTime?) bool
     }
 
     class PatchPaymentTransactionResponse {
@@ -348,7 +416,10 @@ classDiagram
 
     class EnumErrosApi {
         <<enumeration>>
+        +POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_SCHEDULER = 165
         +PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_EMPTY_EMAIL = 258
+        +PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_SCHEDULER = 267
+        +PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_EMPTY_CATEGORY = 272
         +PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_200_UPDATED = 285
     }
 
@@ -357,6 +428,9 @@ classDiagram
     PaymentService --> TransactionModel : uses
     PaymentService --> TransactionSituationModel : uses
     PaymentService ..> EnumTransactionSituation : evaluates
+    PaymentService ..> EnumTransactionStatus : maps
+    PaymentService ..> EnumTransactionType : maps
+    PaymentService ..> EnumSchedulerType : evaluates DEFAULT
     PaymentService ..> EnumErrosApi : maps codes
     TransactionEntity <|-- TransactionModel : inherits
     TransactionSituationEntity <|-- TransactionSituationModel : inherits
@@ -364,10 +438,23 @@ classDiagram
     TransactionSituationModel ..> TransactionSituationView : queries
     PaymentService ..> PostPaymentTransactionRequest : receives
     PaymentService ..> PostPaymentTransactionValidatorAsync : validates with
+    PaymentService ..> GetPaymentTransactionRequest : receives
+    PaymentService ..> GetPaymentTransactionValidatorAsync : validates with
     PaymentService ..> PatchPaymentTransactionRequest : receives
     PaymentService ..> PatchPaymentTransactionValidatorAsync : validates with
     PaymentService ..> PatchPaymentTransactionResponse : returns
     PaymentService ..> GetPaymentTransactionSituationRequest : receives
     PaymentService ..> GetPaymentTransactionSituationValidatorAsync : validates with
     PaymentService ..> GetPaymentTransactionSituationAsyncResponse : returns
+    PostPaymentTransactionRequest --> EnumTransactionStatus : uses
+    PostPaymentTransactionRequest --> EnumTransactionType : uses
+    PostPaymentTransactionRequest --> EnumTransactionSituation : uses
+    PostPaymentTransactionRequest --> EnumSchedulerType : uses
+    GetPaymentTransactionRequest --> EnumTransactionStatus : filters by
+    GetPaymentTransactionRequest --> EnumTransactionType : filters by
+    GetPaymentTransactionRequest --> EnumTransactionSituation : filters by
+    PatchPaymentTransactionRequest --> EnumTransactionStatus : uses
+    PatchPaymentTransactionRequest --> EnumTransactionType : uses
+    PatchPaymentTransactionRequest --> EnumTransactionSituation : uses
+    PatchPaymentTransactionRequest --> EnumSchedulerType : uses
 ```

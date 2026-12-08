@@ -21,10 +21,10 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     """Upgrade schema."""
     op.execute("""
-        INSERT INTO payment.transaction_situation ( "name", description, created_at, updated_at)
+        INSERT INTO payment.transaction_situation (id, "name", description, created_at, updated_at)
         VALUES
-            ( 'Entrada', 'Entrada de valor', now(), now()),
-            ( 'Saida', 'Saida de valor', now(), now());
+            ( 1,'Entrada', 'Entrada de valor', now(), now()),
+            ( 2,'Saida', 'Saida de valor', now(), now());
         """)
     pass
 

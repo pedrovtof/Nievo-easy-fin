@@ -1,4 +1,5 @@
 using Bogus;
+using NievoEasyFin.Application.Interfaces.Enum;
 using NievoEasyFin.Application.Interfaces.Request;
 
 namespace NievoEasyFin.Tests.Build.Request;
@@ -14,7 +15,7 @@ public class PostBankCardRequestBuilder : PostBankCardRequest
     {
         Name = _faker.Commerce.ProductName();
         BankId = _faker.Random.Int(1, 100);
-        CardType = _faker.Random.Int(1, 10);
+        CardType = _faker.PickRandom<EnumBankCardType>();
         Flag = "Mastercard";
     }
 }

@@ -21,21 +21,21 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     """Upgrade schema."""
     op.execute("""
-        INSERT INTO accounts.bank_card_flag (name, description, active, created_at, updated_at)
+        INSERT INTO accounts.bank_card_flag (id,name, description, active, created_at, updated_at)
         VALUES 
-            ('Visa', 'Bandeira internacional Visa', true, now(), null),
-            ('Mastercard', 'Bandeira internacional Mastercard', true, now(), null),
-            ('American Express', 'Bandeira internacional American Express (Amex)', true, now(), null),
-            ('Elo', 'Bandeira nacional Elo', true, now(), null),
-            ('Hipercard', 'Bandeira nacional Hipercard', true, now(), null),
-            ('Diners Club', 'Bandeira internacional Diners Club', true, now(), null),
-            ('Discover', 'Bandeira internacional Discover', true, now(), null),
-            ('JCB', 'Bandeira internacional JCB (Japan Credit Bureau)', true, now(), null),
-            ('Aura', 'Bandeira nacional Aura', true, now(), null),
-            ('Cabal', 'Bandeira regional Cabal', true, now(), null),
-            ('UnionPay', 'Bandeira internacional UnionPay', true, now(), null),
-            ('Sorocred', 'Bandeira nacional Sorocred', true, now(), null),
-            ('Banricompras', 'Bandeira regional Banricompras', true, now(), null);
+            (1,'Visa', 'Bandeira internacional Visa', true, now(), null),
+            (2,'Mastercard', 'Bandeira internacional Mastercard', true, now(), null),
+            (3,'American Express', 'Bandeira internacional American Express (Amex)', true, now(), null),
+            (4,'Elo', 'Bandeira nacional Elo', true, now(), null),
+            (5,'Hipercard', 'Bandeira nacional Hipercard', true, now(), null),
+            (6,'Diners Club', 'Bandeira internacional Diners Club', true, now(), null),
+            (7,'Discover', 'Bandeira internacional Discover', true, now(), null),
+            (8,'JCB', 'Bandeira internacional JCB (Japan Credit Bureau)', true, now(), null),
+            (9,'Aura', 'Bandeira nacional Aura', true, now(), null),
+            (10,'Cabal', 'Bandeira regional Cabal', true, now(), null),
+            (11,'UnionPay', 'Bandeira internacional UnionPay', true, now(), null),
+            (12,'Sorocred', 'Bandeira nacional Sorocred', true, now(), null),
+            (13,'Banricompras', 'Bandeira regional Banricompras', true, now(), null);
     """)
     pass
 

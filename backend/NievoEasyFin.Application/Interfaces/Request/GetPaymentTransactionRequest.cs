@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using NievoEasyFin.Application.Interfaces.Enum;
 
 namespace NievoEasyFin.Application.Interfaces.Request
 {
@@ -20,13 +21,13 @@ namespace NievoEasyFin.Application.Interfaces.Request
         /// TransactionStatusId
         /// </summary>
         [FromQuery(Name = "transaction_status_id")]
-        public int? TransactionStatusId { get; set; }
+        public EnumTransactionStatus? TransactionStatusId { get; set; }
 
         /// <summary>
         /// TransactionTypeId
         /// </summary>
         [FromQuery(Name = "transaction_type_id")]
-        public int? TransactionTypeId { get; set; }
+        public EnumTransactionType? TransactionTypeId { get; set; }
 
         /// <summary>
         /// Category
@@ -38,7 +39,7 @@ namespace NievoEasyFin.Application.Interfaces.Request
         /// TransactionSituationId
         /// </summary>
         [FromQuery(Name = "transaction_situation_id")]
-        public int? TransactionSituationId { get; set; }
+        public EnumTransactionSituation? TransactionSituationId { get; set; }
 
         /// <summary>
         /// PayDateStart

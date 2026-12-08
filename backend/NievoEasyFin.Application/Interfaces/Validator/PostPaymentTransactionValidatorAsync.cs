@@ -1,4 +1,5 @@
 using FluentValidation;
+using NievoEasyFin.Application.Extensions.Enum;
 using NievoEasyFin.Application.Interfaces.Enum;
 using NievoEasyFin.Application.Interfaces.Request;
 
@@ -28,7 +29,7 @@ namespace NievoEasyFin.Application.Interfaces.Validator
                 .GreaterThanOrEqualTo(0)
                     .WithErrorCode(EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_BANK.ToString());
 
-            RuleFor(x => x.TransactionStatus)
+            RuleFor(x => (int)x.TransactionStatus)
                 .GreaterThan(0)
                     .WithErrorCode(EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_TRANSACTION_STATUS.ToString());
 
@@ -36,15 +37,16 @@ namespace NievoEasyFin.Application.Interfaces.Validator
                 .GreaterThan(0.00m)
                     .WithErrorCode(EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_AMOUNT.ToString());
 
-            RuleFor(x => x.TransactionType)
+            RuleFor(x => (int)x.TransactionType)
                 .GreaterThan(0)
                     .WithErrorCode(EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_TRANSACTION_TYPE.ToString());
 
             RuleFor(x => x.Scheduler)
-                .GreaterThanOrEqualTo(0)
-                    .WithErrorCode(EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_SCHEDULER.ToString());
+                .Must(x => x == null || (int)x.Value >= (int)EnumSchedulerType.DEFAULT)
+                    .WithErrorCode(((int)EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_SCHEDULER).ToString())
+                    .WithMessage(EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_SCHEDULER.GetDescription());
 
-            RuleFor(x => x.TransactionSituation)
+            RuleFor(x => (int)x.TransactionSituation)
                 .GreaterThanOrEqualTo(1)
                     .WithErrorCode(EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_SITUATION.ToString());
 

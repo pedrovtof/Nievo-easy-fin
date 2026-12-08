@@ -40,7 +40,7 @@ Cria uma nova conta de usuário tradicional por e-mail e senha.
 ---
 
 ### 2. `POST /api/public/v1/Users/singup-sso`
-Cria ou vincula uma conta de usuário utilizando login social (Google OAuth).
+Cria ou vincula uma conta de usuário utilizando login social (Google OAuth, mapeado pelo enumerador `EnumSsoProvider.GOOGLE = 1` com ID determinístico semeado na migração `cfc9672516f6_insert_basicos.py` em `journey.sso_provider`, assim como `EnumUserStatus` `1..3` em `user_details.user_status`).
 
 - **Headers Obrigatórios:** `User-Agent`, `Host`.
 - **Corpo da Requisição:**

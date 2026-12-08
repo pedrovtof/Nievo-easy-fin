@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using NievoEasyFin.Application.Data.Context.Database;
 using NievoEasyFin.Application.Data.Entities;
 using NievoEasyFin.Application.Data.Views;
+using NievoEasyFin.Application.Interfaces.Enum;
 
 namespace NievoEasyFin.Application.Models
 {
@@ -40,12 +41,12 @@ namespace NievoEasyFin.Application.Models
             int userId,
             int? userBankCard,
             bool? scheduler,
-            int? transactionStatus,
-            int? transactionType,
+            EnumTransactionStatus? transactionStatus,
+            EnumTransactionType? transactionType,
             int? category,
             DateTime? payDateStart,
             DateTime? payDateEnd,
-            int? situationId
+            EnumTransactionSituation? situationId
         )
         {
             List<TransactionView> transactions = new();
@@ -242,7 +243,7 @@ namespace NievoEasyFin.Application.Models
         /// <param name="userId">Authenticated user identifier.</param>
         /// <returns>The matching <see cref="TransactionEntity"/>, or null if not found.</returns>
         public async Task<TransactionEntity?> GetPaymentTransactionByIdAndUserIdAsync(Guid id, int userId)
-            => await _CoreReplicaNodeDatabase.Transaction.FirstOrDefaultAsync(x => x.Id == id && x.UserId == userId);
+            => await _CoreReplicaNodeDatabase.Transaction.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.UserId == userId);
 
         /// <summary>
         /// Updates the mutable fields of a user's payment transaction.

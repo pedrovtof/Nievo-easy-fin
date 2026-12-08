@@ -14,7 +14,7 @@ namespace NievoEasyFin.Application.Interfaces.Validator
         /// </summary>
         public PostUserBanksValidatorAsync()
         {
-            RuleFor(x => x.BankType)
+            RuleFor(x => (int)x.BankType)
                 .GreaterThanOrEqualTo(1)
                     .WithErrorCode(EnumErrosApi.POSTUSERBANKSASYNC_CORESERVICE_400_INVALID_BANKTYPE.ToString());
 

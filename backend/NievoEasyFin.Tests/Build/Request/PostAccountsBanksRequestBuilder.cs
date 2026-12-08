@@ -1,4 +1,5 @@
 using Bogus;
+using NievoEasyFin.Application.Interfaces.Enum;
 using NievoEasyFin.Application.Interfaces.Request;
 
 namespace NievoEasyFin.Tests.Build.Request;
@@ -13,6 +14,6 @@ public class PostAccountsBanksRequestBuilder : PostAccountsBanksRequest
     public PostAccountsBanksRequestBuilder()
     {
         Name = _faker.Company.CompanyName();
-        BankType = _faker.Random.Int(1, 10);
+        BankType = _faker.PickRandom<EnumBankType>();
     }
 }

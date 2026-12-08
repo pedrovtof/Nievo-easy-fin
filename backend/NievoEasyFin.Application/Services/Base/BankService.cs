@@ -92,19 +92,19 @@ public class BankService : Controller, IBankService
                 new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
             );
 
-        var bank = await GetBankByNameAndTypeAsync(request.Name, request.BankType);
+        var bank = await GetBankByNameAndTypeAsync(request.Name, (int)request.BankType);
         if (bank != null)
             return BadRequest(new ResponseApiError(
                 new List<string>() { EnumErrosApi.POSTACCOUNTSBANKS_CORESERVICE_400_BANK_ALREADY_EXISTS.GetDescription() }
             ));
 
-        var bankType = await GetBankTypeByIdAsync(request.BankType);
+        var bankType = await GetBankTypeByIdAsync((int)request.BankType);
         if (bankType == null)
             return BadRequest(new ResponseApiError(
                 new List<string>() { EnumErrosApi.POSTACCOUNTSBANKS_CORESERVICE_400_BANKTYPE_INVALID.GetDescription() }
             ));
 
-        BankEntity bankEntity = await _bankModel.CreateBankAsync(request.Name, request.BankType);
+        BankEntity bankEntity = await _bankModel.CreateBankAsync(request.Name, (int)request.BankType);
 
         return Ok(
             new ResponseApiSucess(EnumErrosApi.POSTACCOUNTSBANKS_CORESERVICE_200_CREATED.GetDescription())
@@ -168,13 +168,13 @@ public class BankService : Controller, IBankService
                 new List<string>() { EnumErrosApi.POSTBANKCARDASYNC_CORESERVICE_404_BANK_NOT_FOUND.GetDescription() }
             ));
 
-        var cardType = await _bankCardTypeModel.GetBankCardTypeByIdOrNameAsync(request.CardType, request.Name);
+        var cardType = await _bankCardTypeModel.GetBankCardTypeByIdOrNameAsync((int)request.CardType, request.Name);
         if (cardType == null)
             return NotFound(new ResponseApiError(
                 new List<string>() { EnumErrosApi.POSTBANKCARDASYNC_CORESERVICE_404_CARD_TYPE_NOT_FOUND.GetDescription() }
             ));
 
-        var card = await _bankCardModel.GetBankCardByBankIdAndCardTypeAndNameAsync(request.BankId, request.CardType, request.Name);
+        var card = await _bankCardModel.GetBankCardByBankIdAndCardTypeAndNameAsync(request.BankId, (int)request.CardType, request.Name);
         if (card != null)
             return BadRequest(new ResponseApiError(
                 new List<string>() { EnumErrosApi.POSTBANKCARDASYNC_CORESERVICE_400_CARD_ALREADY_EXISTS.GetDescription() }
@@ -186,7 +186,7 @@ public class BankService : Controller, IBankService
                     new List<string>() { EnumErrosApi.POSTBANKCARDASYNC_CORESERVICE_404_FLAG_NOT_FOUND.GetDescription() }
                 ));
 
-        var newCard = await _bankCardModel.CreateBankCardAsync(request.BankId, request.CardType, request.Name, flag.Id);
+        var newCard = await _bankCardModel.CreateBankCardAsync(request.BankId, (int)request.CardType, request.Name, flag.Id);
 
         return Ok(new ResponseApiSucess(
             EnumErrosApi.POSTBANKCARDASYNC_CORESERVICE_200_CARD_CREATED.GetDescription()

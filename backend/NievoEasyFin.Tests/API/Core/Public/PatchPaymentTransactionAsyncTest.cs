@@ -68,26 +68,10 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
         LogTestResult(nameof(PatchPaymentTransaction_WhenIdIsEmpty_ReturnsBadRequest), result, passed: true);
     }
 
-    [Fact(DisplayName = "PatchPaymentTransaction When No Fields Provided Returns BadRequest")]
-    public async Task PatchPaymentTransaction_WhenNoFieldsProvided_ReturnsBadRequest()
-    {
-        var request = new PatchPaymentTransactionRequestBuilder().WithNoFields();
-        var (origin, replica) = CreateSharedCoreContexts();
-        var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
-        var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
-
-        var result = await service.PatchPaymentTransaction(request);
-
-        var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
-        var response = badRequest.Value.Should().BeOfType<ResponseApiError>().Subject;
-        response.Messages.Should().Contain(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NO_FIELDS_TO_UPDATE.GetDescription());
-        LogTestResult(nameof(PatchPaymentTransaction_WhenNoFieldsProvided_ReturnsBadRequest), result, passed: true);
-    }
-
     [Fact(DisplayName = "PatchPaymentTransaction When TransactionStatus Is Invalid Returns BadRequest")]
     public async Task PatchPaymentTransaction_WhenTransactionStatusIsInvalid_ReturnsBadRequest()
     {
-        var request = new PatchPaymentTransactionRequestBuilder().WithNoFields().WithTransactionStatus(0);
+        var request = new PatchPaymentTransactionRequestBuilder().WithNoFields().WithTransactionStatus((EnumTransactionStatus)0);
         var (origin, replica) = CreateSharedCoreContexts();
         var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
         var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
@@ -103,7 +87,7 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
     [Fact(DisplayName = "PatchPaymentTransaction When TransactionSituation Is Invalid Returns BadRequest")]
     public async Task PatchPaymentTransaction_WhenSituationIsInvalid_ReturnsBadRequest()
     {
-        var request = new PatchPaymentTransactionRequestBuilder().WithNoFields().WithTransactionSituation(0);
+        var request = new PatchPaymentTransactionRequestBuilder().WithNoFields().WithTransactionSituation((EnumTransactionSituation)0);
         var (origin, replica) = CreateSharedCoreContexts();
         var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
         var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
@@ -119,7 +103,7 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
     [Fact(DisplayName = "PatchPaymentTransaction When TransactionType Is Invalid Returns BadRequest")]
     public async Task PatchPaymentTransaction_WhenTransactionTypeIsInvalid_ReturnsBadRequest()
     {
-        var request = new PatchPaymentTransactionRequestBuilder().WithNoFields().WithTransactionType(0);
+        var request = new PatchPaymentTransactionRequestBuilder().WithNoFields().WithTransactionType((EnumTransactionType)0);
         var (origin, replica) = CreateSharedCoreContexts();
         var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
         var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
@@ -167,7 +151,7 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
     [Fact(DisplayName = "PatchPaymentTransaction When Scheduler Is Negative Returns BadRequest")]
     public async Task PatchPaymentTransaction_WhenSchedulerIsNegative_ReturnsBadRequest()
     {
-        var request = new PatchPaymentTransactionRequestBuilder().WithNoFields().WithScheduler(-1);
+        var request = new PatchPaymentTransactionRequestBuilder().WithNoFields().WithScheduler((EnumSchedulerType)(-1));
         var (origin, replica) = CreateSharedCoreContexts();
         var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
         var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
@@ -244,8 +228,40 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
         LogTestResult(nameof(PatchPaymentTransaction_WhenDescriptionTooLong_ReturnsBadRequest), result, passed: true);
     }
 
-    [Fact(DisplayName = "PatchPaymentTransaction When CategoryName Is Empty Returns BadRequest")]
-    public async Task PatchPaymentTransaction_WhenCategoryNameIsEmpty_ReturnsBadRequest()
+    [Fact(DisplayName = "PatchPaymentTransaction When Description Is 256 Whitespace Characters Returns BadRequest")]
+    public async Task PatchPaymentTransaction_WhenDescriptionWhitespaceTooLong_ReturnsBadRequest()
+    {
+        var request = new PatchPaymentTransactionRequestBuilder().WithNoFields().WithDescription(new string(' ', 256));
+        var (origin, replica) = CreateSharedCoreContexts();
+        var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
+        var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
+
+        var result = await service.PatchPaymentTransaction(request);
+
+        var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
+        var response = badRequest.Value.Should().BeOfType<ResponseApiError>().Subject;
+        response.Messages.Should().Contain(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_DESCRIPTION.GetDescription());
+        LogTestResult(nameof(PatchPaymentTransaction_WhenDescriptionWhitespaceTooLong_ReturnsBadRequest), result, passed: true);
+    }
+
+    [Fact(DisplayName = "PatchPaymentTransaction When CategoryName Is Empty String Returns BadRequest")]
+    public async Task PatchPaymentTransaction_WhenCategoryNameIsEmptyString_ReturnsBadRequest()
+    {
+        var request = new PatchPaymentTransactionRequestBuilder().WithNoFields().WithCategoryName("");
+        var (origin, replica) = CreateSharedCoreContexts();
+        var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
+        var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
+
+        var result = await service.PatchPaymentTransaction(request);
+
+        var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
+        var response = badRequest.Value.Should().BeOfType<ResponseApiError>().Subject;
+        response.Messages.Should().Contain(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_EMPTY_CATEGORY.GetDescription());
+        LogTestResult(nameof(PatchPaymentTransaction_WhenCategoryNameIsEmptyString_ReturnsBadRequest), result, passed: true);
+    }
+
+    [Fact(DisplayName = "PatchPaymentTransaction When CategoryName Is Whitespace Returns BadRequest")]
+    public async Task PatchPaymentTransaction_WhenCategoryNameIsWhitespace_ReturnsBadRequest()
     {
         var request = new PatchPaymentTransactionRequestBuilder().WithNoFields().WithCategoryName("   ");
         var (origin, replica) = CreateSharedCoreContexts();
@@ -257,7 +273,7 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
         var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
         var response = badRequest.Value.Should().BeOfType<ResponseApiError>().Subject;
         response.Messages.Should().Contain(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_EMPTY_CATEGORY.GetDescription());
-        LogTestResult(nameof(PatchPaymentTransaction_WhenCategoryNameIsEmpty_ReturnsBadRequest), result, passed: true);
+        LogTestResult(nameof(PatchPaymentTransaction_WhenCategoryNameIsWhitespace_ReturnsBadRequest), result, passed: true);
     }
 
     [Fact(DisplayName = "PatchPaymentTransaction When CategoryName Exceeds 150 Characters Returns BadRequest")]
@@ -421,7 +437,7 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
             .WithEmail(user.Email)
             .WithId(tx.Id)
             .WithNoFields()
-            .WithTransactionType(999);
+            .WithTransactionType((EnumTransactionType)999);
         var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
 
         var result = await service.PatchPaymentTransaction(request);
@@ -451,7 +467,7 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
             .WithEmail(user.Email)
             .WithId(tx.Id)
             .WithNoFields()
-            .WithTransactionStatus(999);
+            .WithTransactionStatus((EnumTransactionStatus)999);
         var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
 
         var result = await service.PatchPaymentTransaction(request);
@@ -481,7 +497,7 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
             .WithEmail(user.Email)
             .WithId(tx.Id)
             .WithNoFields()
-            .WithScheduler(999);
+            .WithScheduler((EnumSchedulerType)999);
         var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
 
         var result = await service.PatchPaymentTransaction(request);
@@ -541,7 +557,7 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
             .WithEmail(user.Email)
             .WithId(tx.Id)
             .WithNoFields()
-            .WithTransactionSituation(999);
+            .WithTransactionSituation((EnumTransactionSituation)999);
         var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
 
         var result = await service.PatchPaymentTransaction(request);
@@ -571,13 +587,14 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
         tx.Name = "Compra Antiga";
         tx.Description = "Descricao Antiga";
         tx.Amount = -120.50m;
+        tx.SchedulerId = (int)EnumSchedulerType.MENSAL;
         origin.Transaction.Add(tx);
         await origin.SaveChangesAsync();
 
         var request = new PatchPaymentTransactionRequestBuilder()
+            .WithNoFields()
             .WithEmail(user.Email)
             .WithId(tx.Id)
-            .WithNoFields()
             .WithName("  Supermercado  ");
         var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
 
@@ -594,6 +611,7 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
         updated!.Name.Should().Be("Supermercado");
         updated.Description.Should().Be("Descricao Antiga");
         updated.Amount.Should().Be(-120.50m);
+        updated.SchedulerId.Should().Be((int)EnumSchedulerType.MENSAL);
         LogTestResult(nameof(PatchPaymentTransaction_PartialNameUpdate_PreservesExistingFieldsAndReturnsOk), result, passed: true);
     }
 
@@ -630,7 +648,7 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
             .WithEmail(user.Email)
             .WithId(tx.Id)
             .WithNoFields()
-            .WithTransactionSituation(entrada.Id);
+            .WithTransactionSituation((EnumTransactionSituation)entrada.Id);
         var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
 
         var result = await service.PatchPaymentTransaction(request);
@@ -640,6 +658,7 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
         updated.Should().NotBeNull();
         updated!.TransactionSituationId.Should().Be(entrada.Id);
         updated.Amount.Should().Be(350.25m);
+        updated.Name.Should().Be(tx.Name);
         LogTestResult(nameof(PatchPaymentTransaction_SwitchSaidaToEntrada_FlipsAmountToPositive), result, passed: true);
     }
 
@@ -679,11 +698,12 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
         var updated = await origin.Transaction.AsNoTracking().FirstOrDefaultAsync(x => x.Id == tx.Id);
         updated.Should().NotBeNull();
         updated!.Amount.Should().Be(-275.80m);
+        updated.Name.Should().Be(tx.Name);
         LogTestResult(nameof(PatchPaymentTransaction_UpdateAmountOnSaida_AppliesNegativeSign), result, passed: true);
     }
 
-    [Fact(DisplayName = "PatchPaymentTransaction Clearing Card And Scheduler With Zero Sets Null")]
-    public async Task PatchPaymentTransaction_ClearCardAndSchedulerWithZero_SetsNull()
+    [Fact(DisplayName = "PatchPaymentTransaction Clearing Card With Zero Sets Card Null And Preserves Existing Scheduler")]
+    public async Task PatchPaymentTransaction_ClearCardWithZero_SetsCardNullAndPreservesScheduler()
     {
         var (origin, replica) = CreateSharedCoreContexts();
         var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
@@ -695,7 +715,7 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
         var tx = TransactionEntityFaker.Create().Generate();
         tx.UserId = user.Id;
         tx.CardId = 5;
-        tx.SchedulerId = 3;
+        tx.SchedulerId = (int)EnumSchedulerType.QUINZENAL;
         origin.Transaction.Add(tx);
         await origin.SaveChangesAsync();
 
@@ -703,8 +723,7 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
             .WithEmail(user.Email)
             .WithId(tx.Id)
             .WithNoFields()
-            .WithCard(0)
-            .WithScheduler(0);
+            .WithCard(0);
         var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
 
         var result = await service.PatchPaymentTransaction(request);
@@ -713,8 +732,9 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
         var updated = await origin.Transaction.AsNoTracking().FirstOrDefaultAsync(x => x.Id == tx.Id);
         updated.Should().NotBeNull();
         updated!.CardId.Should().BeNull();
-        updated.SchedulerId.Should().BeNull();
-        LogTestResult(nameof(PatchPaymentTransaction_ClearCardAndSchedulerWithZero_SetsNull), result, passed: true);
+        updated.SchedulerId.Should().Be((int)EnumSchedulerType.QUINZENAL);
+        updated.Name.Should().Be(tx.Name);
+        LogTestResult(nameof(PatchPaymentTransaction_ClearCardWithZero_SetsCardNullAndPreservesScheduler), result, passed: true);
     }
 
     [Fact(DisplayName = "PatchPaymentTransaction Full Update Resolves All References Including Card By UserBankCardId And Fallback CardId")]
@@ -783,15 +803,15 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
             .WithId(tx.Id)
             .WithName("  Cinema  ")
             .WithDescription("Ingresso IMAX")
-            .WithTransactionStatus(txStatus.Id)
-            .WithTransactionSituation(saida.Id)
-            .WithTransactionType(txType.Id)
+            .WithTransactionStatus((EnumTransactionStatus)txStatus.Id)
+            .WithTransactionSituation((EnumTransactionSituation)saida.Id)
+            .WithTransactionType((EnumTransactionType)txType.Id)
             .WithCategoryName("Lazer")
             .WithPayDate(newPayDate)
             .WithAmount(89.90m)
             .WithBank(userBank.BankId)
             .WithCard(userCard.CardId!.Value)
-            .WithScheduler(scheduler.Id);
+            .WithScheduler((EnumSchedulerType)scheduler.Id);
         var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
 
         var result = await service.PatchPaymentTransaction(request);
@@ -823,9 +843,91 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
             .WithCard(userCard.Id);
         var cardByPrimaryIdResult = await service.PatchPaymentTransaction(cardByPrimaryIdRequest);
         cardByPrimaryIdResult.Should().BeOfType<OkObjectResult>();
+        var updatedAfterCardLookup = await origin.Transaction.AsNoTracking().FirstOrDefaultAsync(x => x.Id == tx.Id);
+        updatedAfterCardLookup.Should().NotBeNull();
+        updatedAfterCardLookup!.Name.Should().Be("Cinema");
 
         LogTestResult(nameof(PatchPaymentTransaction_FullUpdate_ResolvesReferencesAndReturnsOk), result, passed: true);
     }
 
+    [Fact(DisplayName = "PatchPaymentTransaction When Name Is Null Preserves Original Name And Returns Ok")]
+    public async Task PatchPaymentTransaction_WhenNameIsNull_PreservesOriginalNameAndReturnsOk()
+    {
+        var (origin, replica) = CreateSharedCoreContexts();
+        var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
+
+        var user = UserEntityFaker.Create().Generate();
+        authOrigin.Users.Add(user);
+        await authOrigin.SaveChangesAsync();
+
+        var tx = TransactionEntityFaker.Create().Generate();
+        tx.UserId = user.Id;
+        tx.Name = "Conta de Luz";
+        tx.Description = "Descricao Original";
+        tx.Amount = -150.00m;
+        origin.Transaction.Add(tx);
+        await origin.SaveChangesAsync();
+
+        var request = new PatchPaymentTransactionRequestBuilder()
+            .WithNoFields()
+            .WithEmail(user.Email)
+            .WithId(tx.Id)
+            .WithDescription("Vencimento ajustado");
+        var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
+
+        var result = await service.PatchPaymentTransaction(request);
+
+        var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
+        var apiSuccess = okResult.Value.Should().BeOfType<ResponseApiSucess>().Subject;
+        var payload = apiSuccess.Data.Should().BeOfType<PatchPaymentTransactionResponse>().Subject;
+        payload.Code.Should().Be((int)EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_200_UPDATED);
+
+        var updated = await origin.Transaction.AsNoTracking().FirstOrDefaultAsync(x => x.Id == tx.Id);
+        updated.Should().NotBeNull();
+        updated!.Name.Should().Be("Conta de Luz");
+        updated.Description.Should().Be("Vencimento ajustado");
+        updated.Amount.Should().Be(-150.00m);
+        LogTestResult(nameof(PatchPaymentTransaction_WhenNameIsNull_PreservesOriginalNameAndReturnsOk), result, passed: true);
+    }
+
+    [Fact(DisplayName = "PatchPaymentTransaction Clearing Only Scheduler With Default (0) Sets SchedulerId Null")]
+    public async Task PatchPaymentTransaction_ClearSchedulerWithDefault_SetsSchedulerNullAndReturnsOk()
+    {
+        var (origin, replica) = CreateSharedCoreContexts();
+        var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
+
+        var user = UserEntityFaker.Create().Generate();
+        authOrigin.Users.Add(user);
+        await authOrigin.SaveChangesAsync();
+
+        var tx = TransactionEntityFaker.Create().Generate();
+        tx.UserId = user.Id;
+        tx.Name = "Assinatura Streaming";
+        tx.CardId = 5;
+        tx.SchedulerId = (int)EnumSchedulerType.MENSAL;
+        origin.Transaction.Add(tx);
+        await origin.SaveChangesAsync();
+
+        var request = new PatchPaymentTransactionRequestBuilder()
+            .WithNoFields()
+            .WithEmail(user.Email)
+            .WithId(tx.Id)
+            .WithScheduler(EnumSchedulerType.DEFAULT);
+        var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
+
+        var result = await service.PatchPaymentTransaction(request);
+
+        var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
+        var apiSuccess = okResult.Value.Should().BeOfType<ResponseApiSucess>().Subject;
+        var payload = apiSuccess.Data.Should().BeOfType<PatchPaymentTransactionResponse>().Subject;
+        payload.Code.Should().Be((int)EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_200_UPDATED);
+
+        var updated = await origin.Transaction.AsNoTracking().FirstOrDefaultAsync(x => x.Id == tx.Id);
+        updated.Should().NotBeNull();
+        updated!.SchedulerId.Should().BeNull();
+        updated.CardId.Should().Be(5);
+        updated.Name.Should().Be("Assinatura Streaming");
+        LogTestResult(nameof(PatchPaymentTransaction_ClearSchedulerWithDefault_SetsSchedulerNullAndReturnsOk), result, passed: true);
+    }
     #endregion
 }

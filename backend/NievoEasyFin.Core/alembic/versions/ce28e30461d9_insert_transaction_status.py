@@ -21,14 +21,14 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     """Upgrade schema."""
     op.execute("""
-        INSERT INTO payment.transaction_status (name, description, active, created_at, updated_at)
+        INSERT INTO payment.transaction_status (id,name, description, active, created_at, updated_at)
         VALUES 
-            ('Efetivado', 'Transação concluída e debitada/creditada com sucesso', true, NOW(), NOW()),
-            ('Pendente', 'Transação aguardando processamento ou confirmação', true, NOW(), NOW()),
-            ('Agendado', 'Transação programada para acontecer em uma data futura', true, NOW(), NOW()),
-            ('Atrasado', 'Transação que passou da data de vencimento e não foi liquidada', true, NOW(), NOW()),
-            ('Cancelado', 'Transação cancelada pelo usuário ou sistema antes da conclusão', true, NOW(), NOW()),
-            ('Estornado', 'Transação revertida ou dinheiro devolvido após ter sido efetivada', true, NOW(), NOW());
+            (1,'Efetivado', 'Transação concluída e debitada/creditada com sucesso', true, NOW(), NOW()),
+            (2,'Pendente', 'Transação aguardando processamento ou confirmação', true, NOW(), NOW()),
+            (3,'Agendado', 'Transação programada para acontecer em uma data futura', true, NOW(), NOW()),
+            (4,'Atrasado', 'Transação que passou da data de vencimento e não foi liquidada', true, NOW(), NOW()),
+            (5,'Cancelado', 'Transação cancelada pelo usuário ou sistema antes da conclusão', true, NOW(), NOW()),
+            (6,'Estornado', 'Transação revertida ou dinheiro devolvido após ter sido efetivada', true, NOW(), NOW());
     """)
     pass
 

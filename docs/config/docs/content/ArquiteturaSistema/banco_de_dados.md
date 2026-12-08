@@ -43,6 +43,12 @@ erDiagram
 ```
 
 ```dbml
+Enum user_status_enum {
+  inactive [note: 'id = 1 (EnumUserStatus.INACTIVE) - Usuário inativo']
+  active [note: 'id = 2 (EnumUserStatus.ACTIVE) - Usuário ativo']
+  invalid [note: 'id = 3 (EnumUserStatus.INVALID) - Aguardando validação do token']
+}
+
 Table user_details.user {
   id serial [pk, increment]
   name varchar(150) [not null]
@@ -58,7 +64,7 @@ Table user_details.user {
 }
 
 Table user_details.user_status {
-  id serial [pk, increment]
+  id serial [pk, increment, note: 'IDs explícitos (1..3) alinhados ao EnumUserStatus']
   name varchar(150) [not null, unique]
   description varchar(255)
   active boolean [not null, default: false]
@@ -67,6 +73,11 @@ Table user_details.user_status {
 }
 
 Ref fk_user_status: user_details.user.status_id > user_details.user_status.id
+
+TableGroup identity_user_details {
+  user_details.user
+  user_details.user_status
+}
 ```
 
 ---
@@ -121,6 +132,40 @@ erDiagram
         datetime created_at "TIMESTAMP"
         datetime updated_at "TIMESTAMP"
     }
+```
+
+```dbml
+Enum sso_provider_enum {
+  google [note: 'id = 1 (EnumSsoProvider.GOOGLE) - Google login SSO']
+}
+
+Table journey.sso_provider {
+  id serial [pk, increment, note: 'IDs explícitos alinhados ao EnumSsoProvider (1=google)']
+  name varchar(100) [not null]
+  description varchar(250)
+  active boolean [not null, default: true]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+
+  Note: 'SSO identity providers seeded with deterministic IDs in Auth migration cfc9672516f6.'
+}
+
+Table journey.user_provider_sso {
+  id serial [pk, increment]
+  sso_provider_id integer [not null]
+  user_id integer [not null]
+  sub varchar(250) [not null]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+}
+
+Ref fk_user_provider_sso_provider: journey.user_provider_sso.sso_provider_id > journey.sso_provider.id
+Ref fk_user_provider_sso_user: journey.user_provider_sso.user_id > user_details.user.id
+
+TableGroup identity_journey {
+  journey.sso_provider
+  journey.user_provider_sso
+}
 ```
 
 ---
@@ -209,11 +254,94 @@ erDiagram
     }
 ```
 
-#### 📌 Índices de Integridade do Schema `accounts`:
+#### 📌 Índices de Integridade e Migrações do Schema `accounts`:
 - **`accounts.user_bank_card`:**
   - `idx_unic_user_bank_card`: Índice único composto sobre `(card_id, user_id)` para garantir que um usuário não vincule o mesmo cartão bancário em duplicidade. Validado na aplicação via `UserBankCardModel.GetUserBankCardByCardIdAndUserId` antes da persistência em `CoreUserService.PostUserCard`.
+- **Seeds Determinísticos (IDs Explícitos) e Downgrade Seguro:**
+  - As migrações `261ef0065a37_create_bank_type_accounts.py` (`accounts.bank_type`, IDs `1..6`), `9284eee391c3_create_cards_type_accounts.py` (`accounts.bank_card_type`, IDs `1..5`) e `ec155a6d740b_insert_flag_card_registers.py` (`accounts.bank_card_flag`, IDs `1..13`) inserem IDs explícitos alinhados respectivamente aos enumeradores `EnumBankType`, `EnumBankCardType` e `EnumBankCardFlag`.
+  - A migração `b1de12c452e5_create_constrains_accounts.py` executa limpeza prévia (`DELETE FROM accounts.bank_card WHERE id IS NOT NULL`) em seu `downgrade()` antes de remover as chaves estrangeiras do schema `accounts`.
 
 ```dbml
+Enum bank_type_enum {
+  tradicional [note: 'id = 1 (EnumBankType.TRADICIONAL)']
+  digital [note: 'id = 2 (EnumBankType.DIGITAL)']
+  corretora [note: 'id = 3 (EnumBankType.CORRETORA)']
+  carteira_digital [note: 'id = 4 (EnumBankType.CARTEIRA_DIGITAL)']
+  conta_global [note: 'id = 5 (EnumBankType.CONTA_GLOBAL)']
+  beneficios [note: 'id = 6 (EnumBankType.BENEFICIOS)']
+}
+
+Enum bank_card_type_enum {
+  credito [note: 'id = 1 (EnumBankCardType.CREDITO)']
+  debito [note: 'id = 2 (EnumBankCardType.DEBITO)']
+  multiplo [note: 'id = 3 (EnumBankCardType.MULTIPLO)']
+  pre_pago [note: 'id = 4 (EnumBankCardType.PRE_PAGO)']
+  beneficios [note: 'id = 5 (EnumBankCardType.BENEFICIOS)']
+}
+
+Enum bank_card_flag_enum {
+  visa [note: 'id = 1 (EnumBankCardFlag.VISA)']
+  mastercard [note: 'id = 2 (EnumBankCardFlag.MASTERCARD)']
+  american_express [note: 'id = 3 (EnumBankCardFlag.AMERICAN_EXPRESS)']
+  elo [note: 'id = 4 (EnumBankCardFlag.ELO)']
+  hipercard [note: 'id = 5 (EnumBankCardFlag.HIPERCARD)']
+  diners_club [note: 'id = 6 (EnumBankCardFlag.DINERS_CLUB)']
+  discover [note: 'id = 7 (EnumBankCardFlag.DISCOVER)']
+  jcb [note: 'id = 8 (EnumBankCardFlag.JCB)']
+  aura [note: 'id = 9 (EnumBankCardFlag.AURA)']
+  cabal [note: 'id = 10 (EnumBankCardFlag.CABAL)']
+  unionpay [note: 'id = 11 (EnumBankCardFlag.UNIONPAY)']
+  sorocred [note: 'id = 12 (EnumBankCardFlag.SOROCRED)']
+  banricompras [note: 'id = 13 (EnumBankCardFlag.BANRICOMPRAS)']
+}
+
+Table accounts.bank_type {
+  id serial [pk, increment, note: 'IDs explícitos (1..6) alinhados ao EnumBankType']
+  name varchar(150) [not null]
+  description varchar(255)
+  active boolean [not null, default: true]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+}
+
+Table accounts.bank {
+  id serial [pk, increment]
+  name varchar(150) [not null]
+  bank_type integer [not null]
+  active boolean [not null, default: true]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+}
+
+Table accounts.bank_card_type {
+  id serial [pk, increment, note: 'IDs explícitos (1..5) alinhados ao EnumBankCardType']
+  name varchar(150) [not null]
+  description varchar(255)
+  active boolean [not null, default: true]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+}
+
+Table accounts.bank_card_flag {
+  id serial [pk, increment, note: 'IDs explícitos (1..13) alinhados ao EnumBankCardFlag']
+  name varchar(150) [not null, unique]
+  description varchar(255)
+  active boolean [not null, default: true]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp
+}
+
+Table accounts.bank_card {
+  id serial [pk, increment]
+  bank_id integer [not null]
+  name varchar(150) [not null]
+  card_type integer [not null]
+  flag_id integer [not null]
+  active boolean [not null, default: true]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+}
+
 Table accounts.user_bank_card {
   id serial [pk, increment]
   bank_id integer [not null]
@@ -232,8 +360,21 @@ Table accounts.user_bank_card {
   Note: 'User linked bank cards with composite uniqueness on (card_id, user_id).'
 }
 
+Ref fk_bank_bank_type: accounts.bank.bank_type > accounts.bank_type.id
+Ref fk_bank_card_bank: accounts.bank_card.bank_id > accounts.bank.id
+Ref fk_bank_card_type: accounts.bank_card.card_type > accounts.bank_card_type.id
+Ref fk_bank_card_flag: accounts.bank_card.flag_id > accounts.bank_card_flag.id
 Ref fk_user_bank_card_bank: accounts.user_bank_card.bank_id > accounts.bank.id
 Ref fk_user_bank_card_card: accounts.user_bank_card.card_id > accounts.bank_card.id
+
+TableGroup core_accounts {
+  accounts.bank_type
+  accounts.bank
+  accounts.bank_card_type
+  accounts.bank_card_flag
+  accounts.bank_card
+  accounts.user_bank_card
+}
 ```
 
 ---
@@ -358,8 +499,47 @@ erDiagram
 ```
 
 ```dbml
+Enum transaction_situation_enum {
+  entrada [note: 'id = 1 (EnumTransactionSituation.ENTRADA)']
+  saida [note: 'id = 2 (EnumTransactionSituation.SAIDA)']
+}
+
+Enum transaction_status_enum {
+  efetivado [note: 'id = 1 (EnumTransactionStatus.EFETIVADO)']
+  pendente [note: 'id = 2 (EnumTransactionStatus.PENDENTE)']
+  agendado [note: 'id = 3 (EnumTransactionStatus.AGENDADO)']
+  atrasado [note: 'id = 4 (EnumTransactionStatus.ATRASADO)']
+  cancelado [note: 'id = 5 (EnumTransactionStatus.CANCELADO)']
+  estornado [note: 'id = 6 (EnumTransactionStatus.ESTORNADO)']
+}
+
+Enum transaction_type_enum {
+  pix [note: 'id = 1 (EnumTransactionType.PIX)']
+  cartao_de_credito [note: 'id = 2 (EnumTransactionType.CARTAO_DE_CREDITO)']
+  cartao_de_debito [note: 'id = 3 (EnumTransactionType.CARTAO_DE_DEBITO)']
+  boleto [note: 'id = 4 (EnumTransactionType.BOLETO)']
+  transferencia_bancaria [note: 'id = 5 (EnumTransactionType.TRANSFERENCIA_BANCARIA)']
+  dinheiro [note: 'id = 6 (EnumTransactionType.DINHEIRO)']
+  carteira_digital [note: 'id = 7 (EnumTransactionType.CARTEIRA_DIGITAL)']
+  vale_beneficio [note: 'id = 8 (EnumTransactionType.VALE_BENEFICIO)']
+  reembolso [note: 'id = 9 (EnumTransactionType.REEMBOLSO)']
+  contestacao [note: 'id = 10 (EnumTransactionType.CONTESTACAO)']
+  assinatura [note: 'id = 11 (EnumTransactionType.ASSINATURA)']
+}
+
+Enum scheduler_type_enum {
+  diario [note: 'id = 1 (EnumSchedulerType.DIARIO) - 0 0 * * *']
+  semanal [note: 'id = 2 (EnumSchedulerType.SEMANAL) - 0 0 * * 0']
+  quinzenal [note: 'id = 3 (EnumSchedulerType.QUINZENAL) - 0 0 1,15 * *']
+  mensal [note: 'id = 4 (EnumSchedulerType.MENSAL) - 0 0 1 * *']
+  bimestral [note: 'id = 5 (EnumSchedulerType.BIMESTRAL) - 0 0 1 */2 *']
+  trimestral [note: 'id = 6 (EnumSchedulerType.TRIMESTRAL) - 0 0 1 */3 *']
+  semestral [note: 'id = 7 (EnumSchedulerType.SEMESTRAL) - 0 0 1 */6 *']
+  anual [note: 'id = 8 (EnumSchedulerType.ANUAL) - 0 0 1 1 * (EnumSchedulerType.DEFAULT = 0 é sentinela de aplicação e grava scheduler_id = NULL)']
+}
+
 Table payment.transaction_situation {
-  id serial [pk, increment]
+  id serial [pk, increment, note: 'IDs explícitos (1..2) alinhados ao EnumTransactionSituation']
   name varchar(150) [not null, note: 'Entrada ou Saida']
   description varchar(255)
   active boolean [not null, default: true]
@@ -367,6 +547,34 @@ Table payment.transaction_situation {
   updated_at timestamp
 
   Note: 'Transaction situation domain table (Entrada / Saida).'
+}
+
+Table payment.transaction_status {
+  id serial [pk, increment, note: 'IDs explícitos (1..6) alinhados ao EnumTransactionStatus']
+  name varchar(150) [not null]
+  description varchar(255)
+  active boolean [not null, default: true]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp
+}
+
+Table payment.transaction_type {
+  id serial [pk, increment, note: 'IDs explícitos (1..11) alinhados ao EnumTransactionType']
+  name varchar(150) [not null]
+  description varchar(255)
+  active boolean [not null, default: true]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp
+}
+
+Table payment.scheduler_type {
+  id serial [pk, increment, note: 'IDs explícitos (1..8) alinhados ao EnumSchedulerType; 0 (DEFAULT) grava scheduler_id = NULL']
+  name varchar(150) [not null]
+  description varchar(255)
+  cron_tab varchar(100) [not null]
+  active boolean [not null, default: true]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp
 }
 
 Table payment.transaction {
@@ -382,13 +590,31 @@ Table payment.transaction {
   amount decimal [not null]
   card_id integer
   bank_id integer
-  scheduler_id integer
+  scheduler_id integer [note: 'NULL quando omitido ou enviado como EnumSchedulerType.DEFAULT (0)']
   created_at timestamp [not null, default: `now()`]
   updated_at timestamp
 }
 
+Ref fk_payment_transaction_status: payment.transaction.transaction_status_id > payment.transaction_status.id
+Ref fk_payment_transaction_type: payment.transaction.transaction_type_id > payment.transaction_type.id
 Ref fk_payment_transaction_situation: payment.transaction.transaction_situation_id > payment.transaction_situation.id
+Ref fk_payment_transaction_scheduler: payment.transaction.scheduler_id > payment.scheduler_type.id
+
+TableGroup core_payment {
+  payment.transaction_situation
+  payment.transaction_status
+  payment.transaction_type
+  payment.scheduler_type
+  payment.transaction
+}
 ```
+
+#### 📌 Seeds Determinísticos (IDs Explícitos) do Schema `payment` e `Auth`:
+- **`payment.transaction_situation`** (`ee02405d95e2_insert_situation_values.py`): IDs explícitos `1..2` (`EnumTransactionSituation`).
+- **`payment.transaction_status`** (`ce28e30461d9_insert_transaction_status.py`): IDs explícitos `1..6` (`EnumTransactionStatus`).
+- **`payment.transaction_type`** (`a98361d60409_insert_transaction_type.py`): IDs explícitos `1..11` (`EnumTransactionType`).
+- **`payment.scheduler_type`** (`130900e3dce0_insert_scheduler_type.py`): IDs explícitos `1..8` (`EnumSchedulerType`). O valor sentinela `EnumSchedulerType.DEFAULT = 0` existe exclusivamente na camada de aplicação para omitir ou limpar o vínculo (`scheduler_id = NULL`), sem linha correspondente no banco.
+- **`journey.sso_provider` e `user_details.user_status`** (`cfc9672516f6_insert_basicos.py` no Auth): IDs explícitos `1` (`EnumSsoProvider.GOOGLE`) e `1..3` (`EnumUserStatus`).
 
 ---
 
@@ -559,7 +785,7 @@ As operações de atualização das 5 entidades do Core utilizam a estrutura exi
 - **`UserBankCardModel.GetUserBankCardByIdAndUserIdAsync` / `UpdateUserBankCardAsync` (`accounts.user_bank_card`):** Atualiza `name`, `expired_at` e `updated_at = DateTime.Now` filtrando por `id = @id AND user_id = @userId AND active = true`.
 - **`GoalModel.GetGoalValidByIdAndUserIdAsync` / `GetGoalValidByUserAndNameExcludingIdAsync` / `UpdateGoalAsync` (`goals.goals`):** Atualiza `name`, `description`, `amount`, `is_percent`, `expire_at` e `updated_at = DateTime.Now` filtrando por `id = @goalId AND user_id = @userId AND active = true`.
 - **`CategoryModel.GetCategoryValidByIdAndUserIdAsync` / `GetCategoryValidByNameAndUserIdExcludingIdAsync` / `GetActiveCategoryParentMapByUserIdAsync` / `UpdateCategoryAsync` (`goals.category`):** Carrega o mapa `(id -> parent_category)` em consulta única (`AsNoTracking`) para detecção de ciclos hierárquicos e atualiza `name`, `description`, `goal_id`, `parent_category` e `updated_at = DateTime.Now` filtrando por `id = @categoryId AND user_id = @userId AND active = true`.
-- **`TransactionModel.GetPaymentTransactionByIdAndUserIdAsync` / `UpdatePaymentTransactionAsync` (`payment.transaction`):** Atualiza `name`, `description`, `transaction_status_id`, `transaction_type_id`, `categorie_id`, `pay_date`, `amount`, `card_id`, `bank_id`, `scheduler_id`, `transaction_situation_id` e `updated_at = DateTime.Now` filtrando por `id = @id AND user_id = @userId` (permitindo `card_id = NULL` e `scheduler_id = NULL` quando enviados como `0`).
+- **`TransactionModel.GetPaymentTransactionByIdAndUserIdAsync` / `UpdatePaymentTransactionAsync` (`payment.transaction`):** Realiza leitura desconectada via `.AsNoTracking()` em `CoreReplica` (`GetPaymentTransactionByIdAndUserIdAsync`) e atualiza em `CoreOrigin` os campos `name`, `description`, `transaction_status_id`, `transaction_type_id`, `categorie_id`, `pay_date`, `amount`, `card_id`, `bank_id`, `scheduler_id`, `transaction_situation_id` e `updated_at = DateTime.Now` filtrando por `id = @id AND user_id = @userId` (gravando `card_id = NULL` quando `card = 0` e `scheduler_id = NULL` quando `scheduler = EnumSchedulerType.DEFAULT (0)`).
 
 ---
 

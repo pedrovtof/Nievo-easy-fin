@@ -21,13 +21,13 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     """Upgrade schema."""
     op.execute("""
-        INSERT INTO journey.sso_provider (\"name\",description,created_at,updated_at,active) VALUES
-        ('google','Google login sso',current_timestamp,current_timestamp,true);
+        INSERT INTO journey.sso_provider (id,\"name\",description,created_at,updated_at,active) VALUES
+        (1,'google','Google login sso',current_timestamp,current_timestamp,true);
 
-        INSERT INTO user_details.user_status (\"name\",description,created_at,updated_at,active) VALUES
-        ('Inactive','User inactive',current_timestamp,current_timestamp,1),
-        ('Active','User active',current_timestamp,current_timestamp,1),
-        ('Invalid','User does not validate the token',current_timestamp,current_timestamp,1);
+        INSERT INTO user_details.user_status (id,\"name\",description,created_at,updated_at,active) VALUES
+        (1,'Inactive','User inactive',current_timestamp,current_timestamp,1),
+        (2,'Active','User active',current_timestamp,current_timestamp,1),
+        (3,'Invalid','User does not validate the token',current_timestamp,current_timestamp,1);
     """)
     pass
 

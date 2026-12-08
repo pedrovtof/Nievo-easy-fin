@@ -32,7 +32,7 @@ namespace NievoEasyFin.Application.Interfaces.Validator
                 .GreaterThanOrEqualTo(1)
                     .WithErrorCode(EnumErrosApi.POSTBANKCARDASYNC_CORESERVICE_400_INVALID_BANK_ID.ToString());
 
-            RuleFor(x => x.CardType)
+            RuleFor(x => (int)x.CardType)
                 .NotEmpty()
                     .WithErrorCode(EnumErrosApi.POSTBANKCARDASYNC_CORESERVICE_400_EMPTY_CARD_TYPE.ToString())
                 .GreaterThanOrEqualTo(1)

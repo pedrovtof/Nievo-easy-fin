@@ -25,7 +25,7 @@ public class PostAccountsBanksAsyncTest : AccountsServiceTestBase
         // Arrange
         var request = new PostAccountsBanksRequestBuilder();
         request.Name = "";
-        request.BankType = 0;
+        request.BankType = (EnumBankType)0;
         var (origin, replica) = CreateSharedCoreContexts();
         var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
         var service = CreateBankService(origin, replica, authOrigin, authReplica);
@@ -54,7 +54,7 @@ public class PostAccountsBanksAsyncTest : AccountsServiceTestBase
         // Seed bank
         var existingBank = BankEntityFaker.Create().Generate();
         existingBank.Name = request.Name;
-        existingBank.BankType = request.BankType;
+        existingBank.BankType = (int)request.BankType;
         origin.Bank.Add(existingBank);
         await origin.SaveChangesAsync();
 
@@ -77,7 +77,7 @@ public class PostAccountsBanksAsyncTest : AccountsServiceTestBase
     {
         // Arrange
         var request = new PostAccountsBanksRequestBuilder();
-        request.BankType = 99;
+        request.BankType = (EnumBankType)99;
         var (origin, replica) = CreateSharedCoreContexts();
         var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
         var service = CreateBankService(origin, replica, authOrigin, authReplica);
@@ -108,7 +108,7 @@ public class PostAccountsBanksAsyncTest : AccountsServiceTestBase
 
         // Seed bank type
         var existingBankType = BankTypeEntityFaker.Create().Generate();
-        existingBankType.Id = request.BankType;
+        existingBankType.Id = (int)request.BankType;
         existingBankType.Name = "Conta Corrente";
         existingBankType.Description = "Conta Corrente";
         existingBankType.Active = true;
@@ -130,7 +130,7 @@ public class PostAccountsBanksAsyncTest : AccountsServiceTestBase
         response.Data.Should().Be(EnumErrosApi.POSTACCOUNTSBANKS_CORESERVICE_200_CREATED.GetDescription());
 
         // Verify bank was created in database
-        var bankInDb = await replica.Bank.FirstOrDefaultAsync(b => b.Name == request.Name && b.BankType == request.BankType);
+        var bankInDb = await replica.Bank.FirstOrDefaultAsync(b => b.Name == request.Name && b.BankType == (int)request.BankType);
         bankInDb.Should().NotBeNull();
         bankInDb!.Active.Should().BeTrue();
 

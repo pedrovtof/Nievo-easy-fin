@@ -57,7 +57,7 @@ public class PostBankCardAsyncTest : AccountsServiceTestBase
     public async Task PostBankCard_WhenCardTypeIsInvalid_ReturnsBadRequest()
     {
         // Arrange
-        var request = new PostBankCardRequestBuilder { CardType = 0 };
+        var request = new PostBankCardRequestBuilder { CardType = (EnumBankCardType)0 };
         var (origin, replica) = CreateSharedCoreContexts();
         var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
         var service = CreateBankService(origin, replica, authOrigin, authReplica);
@@ -95,7 +95,7 @@ public class PostBankCardAsyncTest : AccountsServiceTestBase
     public async Task PostBankCard_WhenCardTypeNotFound_ReturnsNotFound()
     {
         // Arrange
-        var request = new PostBankCardRequestBuilder { BankId = 1, CardType = 999 };
+        var request = new PostBankCardRequestBuilder { BankId = 1, CardType = (EnumBankCardType)999 };
         var (origin, replica) = CreateSharedCoreContexts();
         var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
 
@@ -120,7 +120,7 @@ public class PostBankCardAsyncTest : AccountsServiceTestBase
     public async Task PostBankCard_WhenCardAlreadyExists_ReturnsBadRequest()
     {
         // Arrange
-        var request = new PostBankCardRequestBuilder { BankId = 1, CardType = 1, Name = "Black Card" };
+        var request = new PostBankCardRequestBuilder { BankId = 1, CardType = EnumBankCardType.CREDITO, Name = "Black Card" };
         var (origin, replica) = CreateSharedCoreContexts();
         var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
 
@@ -156,7 +156,7 @@ public class PostBankCardAsyncTest : AccountsServiceTestBase
     public async Task PostBankCard_WithValidRequest_ReturnsCreated()
     {
         // Arrange
-        var request = new PostBankCardRequestBuilder { Name = "New Card", BankId = 1, CardType = 1 };
+        var request = new PostBankCardRequestBuilder { Name = "New Card", BankId = 1, CardType = EnumBankCardType.CREDITO };
         var (origin, replica) = CreateSharedCoreContexts();
         var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
 

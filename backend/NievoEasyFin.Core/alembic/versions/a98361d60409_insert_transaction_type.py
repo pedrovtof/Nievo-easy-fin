@@ -21,19 +21,19 @@ depends_on: Union[str, Sequence[str], None] = None
 def upgrade() -> None:
     """Upgrade schema."""
     op.execute("""
-        INSERT INTO payment.transaction_type (name, description, active, created_at, updated_at)
+        INSERT INTO payment.transaction_type (id,name, description, active, created_at, updated_at)
         VALUES 
-            ('Pix', 'Transferência instantânea via Pix', true, NOW(), NOW()),
-            ('Cartão de Crédito', 'Pagamento realizado via cartão de crédito', true, NOW(), NOW()),
-            ('Cartão de Débito', 'Pagamento realizado via cartão de débito', true, NOW(), NOW()),
-            ('Boleto', 'Pagamento via boleto bancário', true, NOW(), NOW()),
-            ('Transferência Bancária', 'Transferência tradicional entre contas (TED/DOC)', true, NOW(), NOW()),
-            ('Dinheiro', 'Pagamento realizado em espécie', true, NOW(), NOW()),
-            ('Carteira Digital', 'Pagamento utilizando serviços como Apple Pay ou Google Pay', true, NOW(), NOW()),
-            ('Vale Benefício', 'Pagamento com vales como alimentação, refeição ou cultura', true, NOW(), NOW()),
-            ('Reembolso', 'Devolução de um valor pago em uma transação anterior', true, NOW(), NOW()),
-            ('Contestação', 'Estorno forçado por contestação do titular (Chargeback)', true, NOW(), NOW()),
-            ('Assinatura', 'Cobrança recorrente de um serviço', true, NOW(), NOW());
+            (1,'Pix', 'Transferência instantânea via Pix', true, NOW(), NOW()),
+            (2,'Cartão de Crédito', 'Pagamento realizado via cartão de crédito', true, NOW(), NOW()),
+            (3,'Cartão de Débito', 'Pagamento realizado via cartão de débito', true, NOW(), NOW()),
+            (4,'Boleto', 'Pagamento via boleto bancário', true, NOW(), NOW()),
+            (5,'Transferência Bancária', 'Transferência tradicional entre contas (TED/DOC)', true, NOW(), NOW()),
+            (6,'Dinheiro', 'Pagamento realizado em espécie', true, NOW(), NOW()),
+            (7,'Carteira Digital', 'Pagamento utilizando serviços como Apple Pay ou Google Pay', true, NOW(), NOW()),
+            (8,'Vale Benefício', 'Pagamento com vales como alimentação, refeição ou cultura', true, NOW(), NOW()),
+            (9,'Reembolso', 'Devolução de um valor pago em uma transação anterior', true, NOW(), NOW()),
+            (10,'Contestação', 'Estorno forçado por contestação do titular (Chargeback)', true, NOW(), NOW()),
+            (11,'Assinatura', 'Cobrança recorrente de um serviço', true, NOW(), NOW());
     """)
     pass
 

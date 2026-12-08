@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
+using NievoEasyFin.Application.Interfaces.Enum;
 using NievoEasyFin.Application.Interfaces.Request;
 using NievoEasyFin.Application.Interfaces.Response;
 using NievoEasyFin.Application.Interfaces.Services;
@@ -33,7 +34,7 @@ public class BankControllerPrivateTest
         _mockBankService.PostAccountsBanks(Arg.Any<PostAccountsBanksRequest>())
             .Returns(Task.FromResult<IActionResult>(expected));
 
-        var request = new PostAccountsBanksRequest { Name = "TestBank", BankType = 1 };
+        var request = new PostAccountsBanksRequest { Name = "TestBank", BankType = EnumBankType.TRADICIONAL };
 
         // Act
         var result = await _controller.PostAccountsBanks(request);
@@ -51,7 +52,7 @@ public class BankControllerPrivateTest
         _mockBankService.PostBankCard(Arg.Any<PostBankCardRequest>())
             .Returns(Task.FromResult<IActionResult>(expected));
 
-        var request = new PostBankCardRequest { BankId = 1, CardType = 1, Name = "Gold", Flag = "Visa" };
+        var request = new PostBankCardRequest { BankId = 1, CardType = EnumBankCardType.CREDITO, Name = "Gold", Flag = "Visa" };
 
         // Act
         var result = await _controller.PostBankCard(request);

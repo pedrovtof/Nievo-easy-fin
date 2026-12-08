@@ -88,7 +88,7 @@ public class CoreUserService : Controller, ICoreUserService
                 new List<string>() { EnumErrosApi.POSTUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
             ));
 
-        var bank = await GetBankByNameAndTypeAsync(request.BankName, request.BankType);
+        var bank = await GetBankByNameAndTypeAsync(request.BankName, (int)request.BankType);
         if (bank == null)
             return NotFound(new ResponseApiError(
                 new List<string>() { EnumErrosApi.POSTUSERBANKSASYNC_CORESERVICE_400_BANK_NOT_FOUND.GetDescription() }

@@ -1,4 +1,5 @@
 using Bogus;
+using NievoEasyFin.Application.Interfaces.Enum;
 using NievoEasyFin.Application.Interfaces.Request;
 
 namespace NievoEasyFin.Tests.Build.Request;
@@ -47,7 +48,7 @@ public class GetPaymentTransactionRequestBuilder : GetPaymentTransactionRequest
         return this;
     }
 
-    public GetPaymentTransactionRequestBuilder WithTransactionSituationId(int? situationId)
+    public GetPaymentTransactionRequestBuilder WithTransactionSituationId(EnumTransactionSituation? situationId)
     {
         TransactionSituationId = situationId;
         return this;

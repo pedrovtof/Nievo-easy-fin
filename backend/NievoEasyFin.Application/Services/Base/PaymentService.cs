@@ -83,22 +83,22 @@ public class PaymentService : Controller, IPaymentService
                 ));
         }
 
-        var transactionType = await _transactionTypeModel.GetTransactionTypeByIdAsync(request.TransactionType);
+        var transactionType = await _transactionTypeModel.GetTransactionTypeByIdAsync((int)request.TransactionType);
         if (transactionType == null)
             return NotFound(new ResponseApiError(
                 new List<string>() { EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_TYPE_NOT_FOUND.GetDescription() }
             ));
 
-        var transactionStatus = await _transactionStatusModel.GetTransactionStatusByIdAsync(request.TransactionStatus);
+        var transactionStatus = await _transactionStatusModel.GetTransactionStatusByIdAsync((int)request.TransactionStatus);
         if (transactionStatus == null)
             return NotFound(new ResponseApiError(
                 new List<string>() { EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_STATUS_NOT_FOUND.GetDescription() }
             ));
 
         SchedulerTypeEntity? scheduler = null;
-        if (request.Scheduler > 0)
+        if (request.Scheduler != null && request.Scheduler.Value != EnumSchedulerType.DEFAULT)
         {
-            scheduler = await _schedulerTypeModel.GetSchedulerTypeAsync(request.Scheduler);
+            scheduler = await _schedulerTypeModel.GetSchedulerTypeAsync((int)request.Scheduler.Value);
             if (scheduler == null)
                 return NotFound(new ResponseApiError(
                         new List<string>() { EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SCHEDULER_NOT_FOUND.GetDescription() }
@@ -111,13 +111,13 @@ public class PaymentService : Controller, IPaymentService
                     new List<string>() { EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_CATEGORY_NOT_FOUND.GetDescription() }
                 ));
 
-        var situation = await _transactionSituationModel.GetTransactionSituationByIdAsync(request.TransactionSituation);
+        var situation = await _transactionSituationModel.GetTransactionSituationByIdAsync((int)request.TransactionSituation);
         if (situation == null)
             return NotFound(new ResponseApiError(
                     new List<string>() { EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SITUATION_NOT_FOUND.GetDescription() }
                 ));
 
-        if (situation.Name == EnumTransactionSituation.SAIDA.GetDescription())
+        if (situation.Id == (int)EnumTransactionSituation.SAIDA)
             request.Amount = request.Amount * -1;
 
         var paymentTransaction = await _transactionModel.CreatePaymentTransaction(
@@ -131,7 +131,7 @@ public class PaymentService : Controller, IPaymentService
             request.Amount,
             request.Card > 0 ? card.Id : null,
             bank.Id,
-            request.Scheduler > 0 ? scheduler.Id : null,
+            scheduler?.Id,
             situation.Id
         );
 
@@ -404,7 +404,7 @@ public class PaymentService : Controller, IPaymentService
         int effectiveTransactionTypeId = existingTransaction.TransactionTypeId;
         if (request.TransactionType.HasValue)
         {
-            var transactionType = await _transactionTypeModel.GetTransactionTypeByIdAsync(request.TransactionType.Value);
+            var transactionType = await _transactionTypeModel.GetTransactionTypeByIdAsync((int)request.TransactionType.Value);
             if (transactionType == null)
                 return NotFound(new ResponseApiError(
                     new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_TYPE_NOT_FOUND.GetDescription() }
@@ -416,7 +416,7 @@ public class PaymentService : Controller, IPaymentService
         int effectiveTransactionStatusId = existingTransaction.TransactionStatusId;
         if (request.TransactionStatus.HasValue)
         {
-            var transactionStatus = await _transactionStatusModel.GetTransactionStatusByIdAsync(request.TransactionStatus.Value);
+            var transactionStatus = await _transactionStatusModel.GetTransactionStatusByIdAsync((int)request.TransactionStatus.Value);
             if (transactionStatus == null)
                 return NotFound(new ResponseApiError(
                     new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_STATUS_NOT_FOUND.GetDescription() }
@@ -428,13 +428,13 @@ public class PaymentService : Controller, IPaymentService
         int? effectiveSchedulerId = existingTransaction.SchedulerId;
         if (request.Scheduler.HasValue)
         {
-            if (request.Scheduler.Value == 0)
+            if (request.Scheduler.Value == EnumSchedulerType.DEFAULT)
             {
                 effectiveSchedulerId = null;
             }
             else
             {
-                var scheduler = await _schedulerTypeModel.GetSchedulerTypeAsync(request.Scheduler.Value);
+                var scheduler = await _schedulerTypeModel.GetSchedulerTypeAsync((int)request.Scheduler.Value);
                 if (scheduler == null)
                     return NotFound(new ResponseApiError(
                         new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SCHEDULER_NOT_FOUND.GetDescription() }
@@ -460,7 +460,7 @@ public class PaymentService : Controller, IPaymentService
         TransactionSituationEntity? effectiveSituation = null;
         if (request.TransactionSituation.HasValue)
         {
-            effectiveSituation = await _transactionSituationModel.GetTransactionSituationByIdAsync(request.TransactionSituation.Value);
+            effectiveSituation = await _transactionSituationModel.GetTransactionSituationByIdAsync((int)request.TransactionSituation);
             if (effectiveSituation == null)
                 return NotFound(new ResponseApiError(
                     new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SITUATION_NOT_FOUND.GetDescription() }
