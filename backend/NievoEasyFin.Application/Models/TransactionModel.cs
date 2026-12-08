@@ -243,7 +243,7 @@ namespace NievoEasyFin.Application.Models
         /// <param name="userId">Authenticated user identifier.</param>
         /// <returns>The matching <see cref="TransactionEntity"/>, or null if not found.</returns>
         public async Task<TransactionEntity?> GetPaymentTransactionByIdAndUserIdAsync(Guid id, int userId)
-            => await _CoreReplicaNodeDatabase.Transaction.FirstOrDefaultAsync(x => x.Id == id && x.UserId == userId);
+            => await _CoreReplicaNodeDatabase.Transaction.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id && x.UserId == userId);
 
         /// <summary>
         /// Updates the mutable fields of a user's payment transaction.

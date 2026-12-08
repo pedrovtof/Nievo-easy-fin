@@ -96,9 +96,9 @@ public class PaymentService : Controller, IPaymentService
             ));
 
         SchedulerTypeEntity? scheduler = null;
-        if (request.Scheduler != null)
+        if (request.Scheduler != null && request.Scheduler.Value != EnumSchedulerType.DEFAULT)
         {
-            scheduler = await _schedulerTypeModel.GetSchedulerTypeAsync((int)request.Scheduler);
+            scheduler = await _schedulerTypeModel.GetSchedulerTypeAsync((int)request.Scheduler.Value);
             if (scheduler == null)
                 return NotFound(new ResponseApiError(
                         new List<string>() { EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SCHEDULER_NOT_FOUND.GetDescription() }
@@ -131,7 +131,7 @@ public class PaymentService : Controller, IPaymentService
             request.Amount,
             request.Card > 0 ? card.Id : null,
             bank.Id,
-            request.Scheduler != null ? scheduler.Id : null,
+            scheduler?.Id,
             situation.Id
         );
 
@@ -428,13 +428,13 @@ public class PaymentService : Controller, IPaymentService
         int? effectiveSchedulerId = existingTransaction.SchedulerId;
         if (request.Scheduler.HasValue)
         {
-            if (request.Scheduler.Value == 0)
+            if (request.Scheduler.Value == EnumSchedulerType.DEFAULT)
             {
                 effectiveSchedulerId = null;
             }
             else
             {
-                var scheduler = await _schedulerTypeModel.GetSchedulerTypeAsync((int)request.Scheduler);
+                var scheduler = await _schedulerTypeModel.GetSchedulerTypeAsync((int)request.Scheduler.Value);
                 if (scheduler == null)
                     return NotFound(new ResponseApiError(
                         new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SCHEDULER_NOT_FOUND.GetDescription() }

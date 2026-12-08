@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-08 - [FIX] - Refine entity enum validators, add DEFAULT scheduler sentinel, align xUnit tests, and update documentation (#58)
+
+Detalhes:
+
+- Add EnumSchedulerType.DEFAULT (0) sentinel and update PaymentService POST/PATCH handling to persist null SchedulerId when DEFAULT is supplied; fix nullable CardType cast in GetBankCardValidatorAsync, refine PatchPaymentTransactionValidatorAsync and PostPaymentTransactionValidatorAsync rules and EnumErrosApi descriptions, and add AsNoTracking in TransactionModel.GetPaymentTransactionByIdAndUserIdAsync; align 6 request builders, SchedulerTypeEntityFaker, and 9 xUnit test suites with typed entity enums plus 6 new/restored validation tests; update README.MD, 6 MkDocs documentation/diagram files (DBML, Mermaid class/sequence/use-case/decision-flow), and synchronize 7 Core endpoints in Postman LOCAL collection - pedrovotf - 2026-12-08 - #58 - PENDING
+
 2026-12-08 - [NEW] - Create entity type enums and align requests, validators, models, services, and seed migrations (#58)
 
 Detalhes:

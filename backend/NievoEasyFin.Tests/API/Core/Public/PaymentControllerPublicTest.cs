@@ -168,12 +168,12 @@ public class PaymentControllerPublicTest
     {
         // Arrange
         var expected = new BadRequestObjectResult(new ResponseApiError(
-            new List<string> { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NO_FIELDS_TO_UPDATE.GetDescription() }
+            new List<string> { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_ID.GetDescription() }
         ));
         _mockPaymentService.PatchPaymentTransaction(Arg.Any<PatchPaymentTransactionRequest>())
             .Returns(Task.FromResult<IActionResult>(expected));
 
-        var request = new PatchPaymentTransactionRequestBuilder().WithNoFields();
+        var request = new PatchPaymentTransactionRequestBuilder().WithId(Guid.Empty);
 
         // Act
         var result = await _controller.PatchPaymentTransaction("fake-token", request);

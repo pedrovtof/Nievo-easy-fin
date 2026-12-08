@@ -1,4 +1,5 @@
 using Bogus;
+using NievoEasyFin.Application.Interfaces.Enum;
 using NievoEasyFin.Application.Interfaces.Request;
 
 namespace NievoEasyFin.Tests.Build.Request;
@@ -15,7 +16,7 @@ public class PostUserBanksRequestBuilder : PostUserBanksRequest
     {
         SetEmail(_faker.Person.Email);
         NickName = _faker.Finance.AccountName();
-        BankType = _faker.Random.Int(1, 100);
+        BankType = _faker.PickRandom<EnumBankType>();
         BankName = _faker.Company.CompanyName();
     }
 
@@ -31,7 +32,7 @@ public class PostUserBanksRequestBuilder : PostUserBanksRequest
         return this;
     }
 
-    public PostUserBanksRequestBuilder WithBankType(int bankType)
+    public PostUserBanksRequestBuilder WithBankType(EnumBankType bankType)
     {
         BankType = bankType;
         return this;

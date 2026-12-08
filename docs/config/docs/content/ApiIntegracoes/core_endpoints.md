@@ -12,6 +12,22 @@ Seguindo os princípios **SOLID** (em especial o Princípio da Responsabilidade 
 
 ---
 
+## 🔢 0. Enumeradores Tipados de Domínio (`NievoEasyFin.Application.Interfaces.Enum`)
+
+Os contratos de entrada do Core utilizam enumeradores tipados alinhados aos IDs explícitos semeados pelas migrações Alembic:
+
+| Enumerador | Tabela de Domínio | Valores / IDs Mapeados |
+| :--- | :--- | :--- |
+| **`EnumBankType`** | `accounts.bank_type` | `1=TRADICIONAL`, `2=DIGITAL`, `3=CORRETORA`, `4=CARTEIRA_DIGITAL`, `5=CONTA_GLOBAL`, `6=BENEFICIOS` |
+| **`EnumBankCardType`** | `accounts.bank_card_type` | `1=CREDITO`, `2=DEBITO`, `3=MULTIPLO`, `4=PRE_PAGO`, `5=BENEFICIOS` |
+| **`EnumBankCardFlag`** | `accounts.bank_card_flag` | `1=VISA`, `2=MASTERCARD`, `3=AMERICAN_EXPRESS`, `4=ELO`, `5=HIPERCARD`, `6=DINERS_CLUB`, `7=DISCOVER`, `8=JCB`, `9=AURA`, `10=CABAL`, `11=UNIONPAY`, `12=SOROCRED`, `13=BANRICOMPRAS` |
+| **`EnumTransactionStatus`** | `payment.transaction_status` | `1=EFETIVADO`, `2=PENDENTE`, `3=AGENDADO`, `4=ATRASADO`, `5=CANCELADO`, `6=ESTORNADO` |
+| **`EnumTransactionType`** | `payment.transaction_type` | `1=PIX`, `2=CARTAO_DE_CREDITO`, `3=CARTAO_DE_DEBITO`, `4=BOLETO`, `5=TRANSFERENCIA_BANCARIA`, `6=DINHEIRO`, `7=CARTEIRA_DIGITAL`, `8=VALE_BENEFICIO`, `9=REEMBOLSO`, `10=CONTESTACAO`, `11=ASSINATURA` |
+| **`EnumTransactionSituation`** | `payment.transaction_situation` | `1=ENTRADA` (valor positivo), `2=SAIDA` (valor convertido para negativo) |
+| **`EnumSchedulerType`** | `payment.scheduler_type` | **`0=DEFAULT`** (`[Description("Default")]`, valor sentinela para omitir no `POST` ou limpar no `PATCH` gravando `scheduler_id = NULL`), `1=DIARIO`, `2=SEMANAL`, `3=QUINZENAL`, `4=MENSAL`, `5=BIMESTRAL`, `6=TRIMESTRAL`, `7=SEMESTRAL`, `8=ANUAL` |
+
+---
+
 ## 👤 1. Endpoints do Usuário (`/api/public/v1/User`)
 
 Estes endpoints exigem o cabeçalho `Authorization: Bearer <token_jwt>` contendo a claim de e-mail do usuário autenticado.
@@ -20,18 +36,90 @@ Estes endpoints exigem o cabeçalho `Authorization: Bearer <token_jwt>` contendo
 Vincula uma conta bancária ao usuário logado (`accounts.user_bank`).
 
 - **Headers:** `Authorization: Bearer <token_jwt>`
-- **Corpo da Requisição (Request Body):**
+- **Corpo da Requisição (`PostUserBanksRequest`):**
   ```json
   {
     "bank_name": "Itaú Unibanco",
     "bank_type": 1,
-    "nick_name": "Minha Conta Principal"
+    "nickname": "Minha Conta Principal"
   }
   ```
+- **Regras de Validação (`PostUserBanksValidatorAsync`):**
+  - `bank_type` (`EnumBankType`): Obrigatório, `>= 1` (`79` — `POSTUSERBANKSASYNC_CORESERVICE_400_INVALID_BANKTYPE`).
+  - `bank_name`: Obrigatório e não vazio (`80` — `POSTUSERBANKSASYNC_CORESERVICE_400_EMPTY_BANK_NAME`).
+  - `email` (JWT): Obrigatório (`81` — `POSTUSERBANKSASYNC_CORESERVICE_400_EMPTY_EMAIL`) e formato válido (`82` — `POSTUSERBANKSASYNC_CORESERVICE_400_INVALID_EMAIL`).
+  - `nickname` (`string?`): Opcional.
 - **Respostas:**
-  - `200 OK`: Vínculo criado com sucesso (`accounts.user_bank`).
-  - `400 Bad Request`: Vínculo já cadastrado para este usuário.
-  - `404 Not Found`: Usuário ou Banco não encontrado.
+  - `200 OK`: Vínculo criado com sucesso (`86` — `POSTUSERBANKSASYNC_CORESERVICE_200_CREATED`).
+  - `400 Bad Request`: Erro de validação (`79`–`82`) ou vínculo já cadastrado para este usuário (`85` — `POSTUSERBANKSASYNC_CORESERVICE_400_ALREADY_EXISTS_USER_BANK`).
+  - `404 Not Found`: Usuário (`83` — `POSTUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND`) ou Banco (`84` — `POSTUSERBANKSASYNC_CORESERVICE_400_BANK_NOT_FOUND`) não encontrado.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Cliente (Frontend)
+    box Application Layer (Core)
+        participant Controller as UserController
+        participant JwtService as JsonWebTokenService
+        participant Service as CoreUserService
+        participant Validator as PostUserBanksValidatorAsync
+    end
+    box Data Access Layer
+        participant UserModel as UserModel
+        participant BankCache as AuthDbCacheService / BankModel
+        participant UserBankModel as UserBankModel
+        participant DB as PostgreSQL / Redis
+    end
+
+    Client ->>+ Controller: POST /api/public/v1/User/banks (Bearer Token + PostUserBanksRequest)
+    Controller ->>+ JwtService: GetClaimValue(authorization, "email")
+    JwtService -->>- Controller: email
+    Controller ->>+ Service: PostUserBanks(request)
+    Service ->>+ Validator: ValidateAsync(request)
+    Validator -->>- Service: ValidationResult
+
+    alt Payload Inválido (79..82)
+        Service -->> Controller: 400 BadRequest (ResponseApiError)
+        Controller -->> Client: 400 BadRequest
+    else Payload Válido
+        Service ->>+ UserModel: GetUserByEmailAsync(email)
+        UserModel ->>+ DB: SELECT FROM user_details.user WHERE email = @email
+        DB -->>- UserModel: UserEntity / null
+        UserModel -->>- Service: UserEntity / null
+
+        alt Usuário Não Encontrado (83)
+            Service -->> Controller: 404 NotFound (POSTUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND)
+            Controller -->> Client: 404 NotFound
+        else Usuário Encontrado
+            Service ->>+ BankCache: GetBankByNameAndTypeAsync(bankName, (int)bankType)
+            BankCache ->>+ DB: Consulta Redis ou accounts.bank
+            DB -->>- BankCache: BankEntity / null
+            BankCache -->>- Service: BankEntity / null
+
+            alt Banco Não Encontrado (84)
+                Service -->> Controller: 404 NotFound (POSTUSERBANKSASYNC_CORESERVICE_400_BANK_NOT_FOUND)
+                Controller -->> Client: 404 NotFound
+            else Banco Encontrado
+                Service ->>+ UserBankModel: GetUserBankByUserAndBankAsync(user.Id, bank.Id)
+                UserBankModel ->>+ DB: SELECT FROM accounts.user_bank
+                DB -->>- UserBankModel: UserBankEntity / null
+                UserBankModel -->>- Service: UserBankEntity / null
+
+                alt Conta Já Vinculada (85)
+                    Service -->> Controller: 400 BadRequest (POSTUSERBANKSASYNC_CORESERVICE_400_ALREADY_EXISTS_USER_BANK)
+                    Controller -->> Client: 400 BadRequest
+                else Vínculo Disponível
+                    Service ->>+ UserBankModel: CreateUserBankAsync(user.Id, nickname, bank.Id)
+                    UserBankModel ->>+ DB: INSERT INTO accounts.user_bank
+                    DB -->>- UserBankModel: UserBankEntity
+                    UserBankModel -->>- Service: UserBankEntity
+                    Service -->>- Controller: 200 OK (86 CREATED)
+                    Controller -->>- Client: 200 OK (ResponseApiSucess)
+                end
+            end
+        end
+    end
+```
 
 ---
 
@@ -926,17 +1014,53 @@ Retorna uma lista paginada de instituições financeiras cadastradas no sistema 
 ---
 
 ### 10. `GET /api/public/v1/Bank/card`
-Consulta o catálogo de cartões de banco filtrado por parâmetros.
+Consulta o catálogo paginado de cartões de banco filtrado por parâmetros opcionais tipados (`GetBankCardRequest`).
 
-- **Headers:** `Authorization: Bearer <token_jwt>`
-- **Parâmetros de Consulta:**
-  - `page`: Número da página.
-  - `page_size`: Quantidade de itens por página.
-  - `bank_id`: Identificador do banco.
-  - `card_type`: Tipo de cartão.
-  - `flag`: Bandeira do cartão.
+- **Headers:** `Authorization: Bearer <token_jwt>` (claim `email` extraída via `JsonWebTokenService`)
+- **Parâmetros de Consulta (Query Params):**
+  - `page` (`int`, padrão: `1`): Número da página (`> 0`).
+  - `page_size` (`int`, padrão: `10`): Quantidade de itens por página (`1..100`).
+  - `bank` (`int?`, opcional): Identificador do banco (`> 0` quando informado).
+  - `card_type` (`EnumBankCardType?`, opcional): Tipo de cartão (`1=CREDITO`, `2=DEBITO`, `3=MULTIPLO`, `4=PRE_PAGO`, `5=BENEFICIOS`; validado em `GetBankCardValidatorAsync` via `Valid((int?)x)` aceitando `null` ou `> 0`).
+  - `flag` (`string?`, opcional): Nome da bandeira do cartão (não vazio quando informado).
 - **Respostas:**
-  - `200 OK`: Retorna `ResponsePaginationBase<BankCardView>`.
+  - `200 OK`: Retorna `GetBankCardResponse` / `ResponsePaginationBase<BankCardView>` (lista vazia quando não há registros).
+  - `400 Bad Request`: Erro de validação (`108` `INVALID_PAGE`, `110` `EMPTY_EMAIL`, `111` `INVALID_EMAIL`, `112` `INVALID_BANK_ID`, `113` `INVALID_CARD_TYPE`, `114` `INVALID_CARD_FLAG`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Cliente (Frontend)
+    box Application Layer (Core)
+        participant Controller as BankController (Public)
+        participant JwtService as JsonWebTokenService
+        participant Service as BankService
+        participant Validator as GetBankCardValidatorAsync
+    end
+    box Data Access Layer
+        participant Model as BankCardModel
+        participant DB as PostgreSQL (CoreReplica - accounts)
+    end
+
+    Client ->>+ Controller: GET /api/public/v1/Bank/card?page=1&page_size=10&card_type=1
+    Controller ->>+ JwtService: GetClaimValue(authorization, "email")
+    JwtService -->>- Controller: email
+    Controller ->>+ Service: GetBankCard(request)
+    Service ->>+ Validator: ValidateAsync(request)
+    Validator -->>- Service: ValidationResult (valida CardType via Valid((int?)x))
+
+    alt Parâmetros Inválidos (108..114)
+        Service -->> Controller: 400 BadRequest (ResponseApiError)
+        Controller -->> Client: 400 BadRequest
+    else Parâmetros Válidos
+        Service ->>+ Model: GetBankCardsAsync(page, pageSize, bankId, cardType, flag)
+        Model ->>+ DB: SELECT Dapper em accounts.bank_card JOIN bank, bank_card_type, bank_card_flag
+        DB -->>- Model: List~BankCardView~ + Records
+        Model -->>- Service: Tuple(items, itemsCount)
+        Service -->>- Controller: 200 OK (GetBankCardResponse / ResponsePaginationBase)
+        Controller -->>- Client: 200 OK (ResponseApiSucess)
+    end
+```
 
 ---
 
@@ -972,16 +1096,72 @@ Controlador reservado a operações administrativas para expansão do catálogo 
 Cadastra uma nova instituição financeira no catálogo global (`accounts.bank`).
 
 - **Headers:** `Authorization: Bearer <token_jwt>`
-- **Corpo da Requisição:**
+- **Corpo da Requisição (`PostAccountsBanksRequest`):**
   ```json
   {
     "name": "Nubank",
-    "bank_type": 1
+    "bank_type": 2
   }
   ```
+- **Regras de Validação (`PostAccountsBanksValidatorAsync`):**
+  - `name`: Obrigatório e não vazio (`73` — `POSTACCOUNTSBANKS_CORESERVICE_400_EMPTY_NAME`).
+  - `bank_type` (`EnumBankType`): Obrigatório (`74` — `POSTACCOUNTSBANKS_CORESERVICE_400_EMPTY_BANKTYPE`) e `>= 1` (`75` — `POSTACCOUNTSBANKS_CORESERVICE_400_LESS_THAN_0_BANKTYPE`).
 - **Respostas:**
-  - `200 OK`: Banco criado com sucesso (`accounts.bank`).
-  - `400 Bad Request`: Banco já existente ou tipo inválido.
+  - `200 OK`: Banco criado com sucesso (`78` — `POSTACCOUNTSBANKS_CORESERVICE_200_CREATED`).
+  - `400 Bad Request`: Erro de validação (`73`–`75`), banco já existente para o mesmo `name` + `bank_type` (`76` — `POSTACCOUNTSBANKS_CORESERVICE_400_BANK_ALREADY_EXISTS`) ou tipo não encontrado (`77` — `POSTACCOUNTSBANKS_CORESERVICE_400_BANKTYPE_INVALID`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin as Cliente Administrativo
+    box Application Layer (Core)
+        participant Controller as BankController (Private)
+        participant Service as BankService
+        participant Validator as PostAccountsBanksValidatorAsync
+    end
+    box Data Access Layer
+        participant Cache as AuthDbCacheService
+        participant BankModel as BankModel / BankTypeModel
+        participant DB as PostgreSQL (accounts) / Redis
+    end
+
+    Admin ->>+ Controller: POST /api/private/v1/Bank (Bearer Token + PostAccountsBanksRequest)
+    Controller ->>+ Service: PostAccountsBanks(request)
+    Service ->>+ Validator: ValidateAsync(request)
+    Validator -->>- Service: ValidationResult
+
+    alt Payload Inválido (73..75)
+        Service -->> Controller: 400 BadRequest (ResponseApiError)
+        Controller -->> Admin: 400 BadRequest
+    else Payload Válido
+        Service ->>+ Cache: GetBankByNameAndTypeAsync(name, (int)bankType)
+        Cache ->>+ DB: Consulta Redis ou accounts.bank
+        DB -->>- Cache: BankEntity / null
+        Cache -->>- Service: BankEntity / null
+
+        alt Banco Já Existente (76)
+            Service -->> Controller: 400 BadRequest (POSTACCOUNTSBANKS_CORESERVICE_400_BANK_ALREADY_EXISTS)
+            Controller -->> Admin: 400 BadRequest
+        else Banco Novo
+            Service ->>+ Cache: GetBankTypeByIdAsync((int)bankType)
+            Cache ->>+ DB: Consulta Redis ou accounts.bank_type
+            DB -->>- Cache: BankTypeEntity / null
+            Cache -->>- Service: BankTypeEntity / null
+
+            alt Tipo de Banco Inválido (77)
+                Service -->> Controller: 400 BadRequest (POSTACCOUNTSBANKS_CORESERVICE_400_BANKTYPE_INVALID)
+                Controller -->> Admin: 400 BadRequest
+            else Tipo Válido
+                Service ->>+ BankModel: CreateBankAsync(name, (int)bankType)
+                BankModel ->>+ DB: INSERT INTO accounts.bank
+                DB -->>- BankModel: BankEntity
+                BankModel -->>- Service: BankEntity
+                Service -->>- Controller: 200 OK (78 CREATED)
+                Controller -->>- Admin: 200 OK (ResponseApiSucess)
+            end
+        end
+    end
+```
 
 ---
 
@@ -989,7 +1169,7 @@ Cadastra uma nova instituição financeira no catálogo global (`accounts.bank`)
 Cadastra um novo produto de cartão no catálogo global do sistema (`accounts.bank_card`).
 
 - **Headers:** `Authorization: Bearer <token_jwt>`
-- **Corpo da Requisição:**
+- **Corpo da Requisição (`PostBankCardRequest`):**
   ```json
   {
     "bank_id": 2,
@@ -998,9 +1178,60 @@ Cadastra um novo produto de cartão no catálogo global do sistema (`accounts.ba
     "flag": "Mastercard"
   }
   ```
+- **Regras de Validação (`PostBankCardValidatorAsync`):**
+  - `name`: Obrigatório (`92` — `EMPTY_NAME`), tamanho entre 2 e 100 caracteres (`93` — `INVALID_NAME`).
+  - `flag`: Obrigatório e não vazio (`94` — `INVALID_FLAG`), correspondendo a um nome ativo em `accounts.bank_card_flag` (`EnumBankCardFlag`).
+  - `bank_id`: Obrigatório (`95` — `EMPTY_BANK_ID`) e `>= 1` (`96` — `INVALID_BANK_ID`).
+  - `card_type` (`EnumBankCardType`): Obrigatório (`99` — `EMPTY_CARD_TYPE`) e `>= 1` (`100` — `INVALID_CARD_TYPE`).
 - **Respostas:**
-  - `200 OK`: Cartão cadastrado no catálogo (`accounts.bank_card`).
-  - `404 Not Found`: Banco, Tipo de cartão ou Bandeira não encontrada.
+  - `200 OK`: Cartão cadastrado no catálogo (`103` — `POSTBANKCARDASYNC_CORESERVICE_200_CARD_CREATED`).
+  - `400 Bad Request`: Erro de validação (`92`–`96`, `99`–`100`) ou cartão já cadastrado para o mesmo `(bank_id, card_type, name)` (`102` — `POSTBANKCARDASYNC_CORESERVICE_400_CARD_ALREADY_EXISTS`).
+  - `404 Not Found`: Banco (`97` — `BANK_NOT_FOUND`), Tipo de cartão (`101` — `CARD_TYPE_NOT_FOUND`) ou Bandeira (`98` — `FLAG_NOT_FOUND`) não encontrada.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Admin as Cliente Administrativo
+    box Application Layer (Core)
+        participant Controller as BankController (Private)
+        participant Service as BankService
+        participant Validator as PostBankCardValidatorAsync
+    end
+    box Data Access Layer
+        participant Models as BankModel / BankCardTypeModel / BankCardFlagModel / BankCardModel
+        participant DB as PostgreSQL (accounts)
+    end
+
+    Admin ->>+ Controller: POST /api/private/v1/Bank/card (Bearer Token + PostBankCardRequest)
+    Controller ->>+ Service: PostBankCard(request)
+    Service ->>+ Validator: ValidateAsync(request)
+    Validator -->>- Service: ValidationResult
+
+    alt Payload Inválido (92..96, 99..100)
+        Service -->> Controller: 400 BadRequest (ResponseApiError)
+        Controller -->> Admin: 400 BadRequest
+    else Payload Válido
+        Service ->>+ Models: Valida Bank, BankCardType ((int)cardType), duplicidade em BankCard e BankCardFlag
+        Models ->>+ DB: SELECT em accounts.bank, bank_card_type, bank_card e bank_card_flag
+        DB -->>- Models: Entidades / null
+        Models -->>- Service: Resultado das validações
+
+        alt Banco, Tipo ou Bandeira Não Encontrados (97, 98, 101)
+            Service -->> Controller: 404 NotFound (ResponseApiError)
+            Controller -->> Admin: 404 NotFound
+        else Cartão Já Existente no Catálogo (102)
+            Service -->> Controller: 400 BadRequest (POSTBANKCARDASYNC_CORESERVICE_400_CARD_ALREADY_EXISTS)
+            Controller -->> Admin: 400 BadRequest
+        else Dados Válidos
+            Service ->>+ Models: CreateBankCardAsync(bankId, (int)cardType, name, flag.Id)
+            Models ->>+ DB: INSERT INTO accounts.bank_card
+            DB -->>- Models: BankCardEntity
+            Models -->>- Service: BankCardEntity
+            Service -->>- Controller: 200 OK (103 CARD_CREATED)
+            Controller -->>- Admin: 200 OK (ResponseApiSucess)
+        end
+    end
+```
 
 ---
 
@@ -1042,38 +1273,40 @@ Valida conectividade com o nó Réplica do PostgreSQL (`CoreReplica`).
 Controlador dedicado ao lançamento e consulta de transações financeiras do usuário (`payment.transaction`) e seus domínios auxiliares (`status`, `type`, `scheduler`, `situation`).
 
 ### 18. `POST /api/public/v1/Payment`
-Registra uma nova transação financeira (`payment.transaction`) vinculada ao usuário autenticado, classificando sua situação (`Entrada` ou `Saida`).
+Registra uma nova transação financeira (`payment.transaction`) vinculada ao usuário autenticado, utilizando enumeradores tipados para status, tipo, situação (`Entrada` ou `Saida`) e recorrência opcional (`EnumSchedulerType?`).
 
 - **Headers:** `Authorization: Bearer <token_jwt>`
-- **Corpo da Requisição:**
+- **Corpo da Requisição (`PostPaymentTransactionRequest`):**
   ```json
   {
     "name": "Salário Mensal",
     "description": "Crédito folha de pagamento",
-    "transaction_status": 2,
-    "transaction_type": 2,
+    "transaction_status": 1,
+    "transaction_type": 1,
     "transaction_situation": 1,
-    "categorie": 1,
+    "category_name": "Salário",
     "pay_date": "2026-11-12T00:00:00Z",
-    "amount": 5500,
-    "card": null,
+    "amount": 5500.00,
+    "card": 0,
     "bank": 1,
-    "scheduler": null
+    "scheduler": 0
   }
   ```
 - **Regras de Validação (`PostPaymentTransactionValidatorAsync`):**
-  - `name`, `description` e `category_name`: Obrigatórios (não nulos e não vazios).
-  - `amount`: Obrigatório e maior que `0` (`> 0`). Caso a situação da transação seja `Saida` (`EnumTransactionSituation.SAIDA`), o `PaymentService` converte automaticamente o valor para negativo (`request.Amount = request.Amount * -1`) antes de persistir no banco.
-  - `transaction_status`: Obrigatório e `> 0`.
-  - `transaction_type`: Obrigatório e `> 0`.
-  - `transaction_situation`: Obrigatório e `>= 1` (`1 = Entrada`, `2 = Saida`, mapeados em `EnumTransactionSituation`).
-  - `bank`: Obrigatório e `>= 0`.
-  - `card`: Opcional (`>= 0`, consultado na base apenas quando `> 0`).
-  - `scheduler`: Opcional (`>= 0`, consultado na base apenas quando `> 0`).
+  - `email` (JWT): Obrigatório (`158` — `EMPTY_EMAIL`) e formato válido (`159` — `INVALID_EMAIL`).
+  - `name`, `description` e `category_name`: Obrigatórios (não nulos e não vazios; códigos `167`, `168`, `170`, `171`, `172`, `173`).
+  - `pay_date`: Obrigatório (`174` — `NULL_PAYDATE`) e posterior a `1900-01-01` (`175` — `INVALID_PAYDATE`).
+  - `amount` (`decimal`): Obrigatório e maior que `0.00m` (`163` — `INVALID_AMOUNT`). Quando `situation.Id == (int)EnumTransactionSituation.SAIDA`, o `PaymentService` converte automaticamente `request.Amount = request.Amount * -1` antes de persistir no banco.
+  - `transaction_status` (`EnumTransactionStatus`): Obrigatório e `> 0` (`162` — `INVALID_TRANSACTION_STATUS`).
+  - `transaction_type` (`EnumTransactionType`): Obrigatório e `> 0` (`164` — `INVALID_TRANSACTION_TYPE`).
+  - `transaction_situation` (`EnumTransactionSituation`): Obrigatório e `>= 1` (`1 = ENTRADA`, `2 = SAIDA`; `166` — `INVALID_SITUATION`).
+  - `bank`: Obrigatório e `>= 0` (`161` — `INVALID_BANK`).
+  - `card`: `>= 0` (`160` — `INVALID_CARD`; consultado na base apenas quando `> 0`, gravando `card_id = null` quando `0`).
+  - `scheduler` (`EnumSchedulerType?`): Opcional (`null` ou `>= 0`). Aceita **`0` (`EnumSchedulerType.DEFAULT`)** com o mesmo comportamento de `null`, gravando `scheduler_id = null` sem consultar `payment.scheduler_type`. Valores negativos (`< 0`) falham com `400 Bad Request` (`165` — `POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_SCHEDULER` — `"Scheduler identifier must be zero or greater."`).
 - **Respostas:**
-  - `201 Created`: Transação registrada com sucesso (`POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_201_SUCESS`).
-  - `400 Bad Request`: Violação de validação nos campos obrigatórios.
-  - `404 Not Found`: Usuário, Categoria, Status, Tipo, Situação (`POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SITUATION_NOT_FOUND`), Banco, Cartão ou Agendador não encontrado.
+  - `201 Created`: Transação registrada com sucesso (`184` — `POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_201_SUCESS`).
+  - `400 Bad Request`: Violação de validação nos campos obrigatórios ou `scheduler < 0` (`158`–`175`).
+  - `404 Not Found`: Usuário (`176`), Banco do usuário (`177`), Cartão do usuário (`178`), Tipo (`179`), Status (`180`), Agendador (`181`), Categoria (`182`) ou Situação (`183`) não encontrado.
 
 ```mermaid
 sequenceDiagram
@@ -1086,10 +1319,7 @@ sequenceDiagram
     end
     box Data Access Layer
         participant UserModel as UserModel
-        participant CategoryModel as CategoryModel
-        participant StatusModel as TransactionStatusModel
-        participant TypeModel as TransactionTypeModel
-        participant SituationModel as TransactionSituationModel
+        participant DomainModels as Models Auxiliares (UserBank, Card, Type, Status, Scheduler, Category, Situation)
         participant TxModel as TransactionModel
         participant DB as PostgreSQL (payment / goals / accounts)
     end
@@ -1097,9 +1327,9 @@ sequenceDiagram
     Client ->>+ Controller: POST /api/public/v1/Payment (JWT + PostPaymentTransactionRequest)
     Controller ->>+ Service: PostPaymentTransaction(request)
     Service ->>+ Validator: ValidateAsync(request)
-    Validator -->>- Service: ValidationResult
+    Validator -->>- Service: ValidationResult (Scheduler null ou >= DEFAULT=0)
 
-    alt Payload Inválido
+    alt Payload Inválido (158..175)
         Service -->> Controller: 400 BadRequest (ResponseApiError)
         Controller -->> Client: 400 BadRequest
     else Payload Válido
@@ -1108,39 +1338,29 @@ sequenceDiagram
         DB -->>- UserModel: UserEntity / null
         UserModel -->>- Service: UserEntity / null
 
-        Service ->>+ CategoryModel: GetCategoryValidByNameAndUserId(categoryName, userId)
-        CategoryModel ->>+ DB: SELECT FROM goals.category
-        DB -->>- CategoryModel: CategoryEntity / null
-        CategoryModel -->>- Service: CategoryEntity / null
-
-        Service ->>+ StatusModel: GetTransactionStatusByIdAsync(transactionStatus)
-        StatusModel ->>+ DB: SELECT FROM payment.transaction_status
-        DB -->>- StatusModel: TransactionStatusEntity / null
-        StatusModel -->>- Service: TransactionStatusEntity / null
-
-        Service ->>+ TypeModel: GetTransactionTypeByIdAsync(transactionType)
-        TypeModel ->>+ DB: SELECT FROM payment.transaction_type
-        DB -->>- TypeModel: TransactionTypeEntity / null
-        TypeModel -->>- Service: TransactionTypeEntity / null
-
-        Service ->>+ SituationModel: GetTransactionSituationByIdAsync(transactionSituation)
-        SituationModel ->>+ DB: SELECT FROM payment.transaction_situation WHERE id = @id AND active = true
-        DB -->>- SituationModel: TransactionSituationEntity / null
-        SituationModel -->>- Service: TransactionSituationEntity / null
-
-        alt Situação da Transação Não Encontrada
-            Service -->> Controller: 404 NotFound (SITUATION_NOT_FOUND)
+        alt Usuário Não Encontrado (176)
+            Service -->> Controller: 404 NotFound (USER_NOT_FOUND)
             Controller -->> Client: 404 NotFound
-        else Domínios Validados (e Banco/Cartão/Scheduler verificados)
-            opt situation.Name == "Saida" (EnumTransactionSituation.SAIDA)
-                Service ->> Service: request.Amount = request.Amount * -1
+        else Usuário Encontrado
+            Service ->>+ DomainModels: Valida UserBank, Card (se > 0), Type, Status, Scheduler (se != null e != DEFAULT), Category e Situation
+            DomainModels ->>+ DB: SELECT em accounts / payment / goals (CoreReplica)
+            DB -->>- DomainModels: Entidades / null
+            DomainModels -->>- Service: Entidades resolvidas ou ausência
+
+            alt Algum Vínculo Não Encontrado (177..183)
+                Service -->> Controller: 404 NotFound (ResponseApiError)
+                Controller -->> Client: 404 NotFound
+            else Todos os Domínios Validados
+                opt situation.Id == (int)EnumTransactionSituation.SAIDA
+                    Service ->> Service: request.Amount = request.Amount * -1
+                end
+                Service ->>+ TxModel: CreatePaymentTransaction(..., scheduler?.Id, situation.Id)
+                TxModel ->>+ DB: INSERT INTO payment.transaction (scheduler_id = NULL se null ou DEFAULT=0)
+                DB -->>- TxModel: TransactionEntity
+                TxModel -->>- Service: TransactionEntity
+                Service -->>- Controller: 201 Created (184 POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_201_SUCESS)
+                Controller -->>- Client: 201 Created (ResponseApiSucess)
             end
-            Service ->>+ TxModel: CreatePaymentTransaction(...)
-            TxModel ->>+ DB: INSERT INTO payment.transaction
-            DB -->>- TxModel: TransactionEntity
-            TxModel -->>- Service: TransactionEntity
-            Service -->>- Controller: 201 Created (POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_201_SUCESS)
-            Controller -->>- Client: 201 Created (ResponseApiSucess)
         end
     end
 ```
@@ -1148,23 +1368,70 @@ sequenceDiagram
 ---
 
 ### 19. `GET /api/public/v1/Payment`
-Retorna a lista paginada de transações financeiras do usuário autenticado com suporte a múltiplos filtros combinados, incluindo filtro por situação (`transaction_situation_id`).
+Retorna a lista paginada de transações financeiras do usuário autenticado com suporte a múltiplos filtros combinados tipados (`GetPaymentTransactionRequest`).
 
-- **Headers:** `Authorization: Bearer <token_jwt>`
+- **Headers:** `Authorization: Bearer <token_jwt>` (claim `email` extraída via `JsonWebTokenService`)
 - **Parâmetros de Consulta (Query Params):**
-  - `page` (`int`, padrão: `1`): Número da página.
-  - `page_size` (`int`, padrão: `10`): Quantidade de itens por página.
-  - `transaction_status_id` (`int?`): Filtro por status da transação.
-  - `transaction_type_id` (`int?`): Filtro por tipo da transação.
-  - `transaction_situation_id` (`int?`): Filtro por situação da transação (`Entrada` / `Saida`).
-  - `categorie_id` (`int?`): Filtro por categoria.
-  - `pay_date` (`DateTime?`): Filtro por data de pagamento.
-  - `card_id` (`int?`): Filtro por cartão do usuário.
-  - `bank_id` (`int?`): Filtro por banco do usuário.
-  - `scheduler_id` (`int?`): Filtro por recorrência.
-  - `created_at` (`DateTime?`): Filtro por data de criação.
+  - `page` (`int`, padrão: `1`): Número da página (`> 0`; `191` — `GETPAYMENTTRANSACTION_CORESERVICE_400_INVALID_PAGE`).
+  - `page_size` (`int`, padrão: `10`): Quantidade de itens por página (`1..50`; `192` — `GETPAYMENTTRANSACTION_CORESERVICE_400_INVALID_PAGESIZE`).
+  - `user_bank_card` (`int?`, opcional): Filtro pelo `id` do cartão vinculado ao usuário (`accounts.user_bank_card`).
+  - `scheduler_exists` (`bool?`, opcional): `true` retorna apenas transações com `scheduler_id IS NOT NULL`; `false` retorna apenas transações com `scheduler_id IS NULL`.
+  - `transaction_status_id` (`EnumTransactionStatus?`, opcional): Filtro por status da transação (`1..6`).
+  - `transaction_type_id` (`EnumTransactionType?`, opcional): Filtro por tipo da transação (`1..11`).
+  - `transaction_situation_id` (`EnumTransactionSituation?`, opcional): Filtro por situação da transação (`1=ENTRADA`, `2=SAIDA`).
+  - `category` (`int?`, opcional): Filtro pelo `id` da categoria (`goals.category`).
+  - `pay_date_start` (`DateTime?`, opcional): Data inicial (`t.pay_date >= @payDateStart`).
+  - `pay_date_end` (`DateTime?`, opcional): Data final (`t.pay_date <= @payDateEnd`).
 - **Respostas:**
-  - `200 OK`: Retorna `ResponsePaginationBase<GetPaymentTransactionAsyncResponse>` contendo `id`, `name`, `description`, `status`, `type`, `situation`, `categorie`, `pay_date`, `amount`, `card`, `bank`, `scheduler`, `created_at`.
+  - `200 OK`: Retorna `ResponsePaginationBase<GetPaymentTransactionAsyncResponse>` contendo `id`, `name`, `description`, `amount`, `cron_tab`, `status`, `type`, `category`, `pay_date`, `user_card_name`, `user_bank_nick_name`, `bank_name`, `situation`, `created_at`.
+  - `400 Bad Request`: Paginação inválida (`191`, `192`).
+  - `404 Not Found`: Usuário não encontrado (`193` — `GETPAYMENTTRANSACTION_CORESERVICE_404_USER_NOT_FOUND`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Cliente (Frontend)
+    box Application Layer (Core)
+        participant Controller as PaymentController
+        participant JwtService as JsonWebTokenService
+        participant Service as PaymentService
+        participant Validator as GetPaymentTransactionValidatorAsync
+    end
+    box Data Access Layer
+        participant UserModel as UserModel
+        participant TxModel as TransactionModel
+        participant DB as PostgreSQL (AuthReplica / CoreReplica)
+    end
+
+    Client ->>+ Controller: GET /api/public/v1/Payment?page=1&page_size=10&transaction_status_id=1
+    Controller ->>+ JwtService: GetClaimValue(authorization, "email")
+    JwtService -->>- Controller: email
+    Controller ->>+ Service: GetPaymentTransaction(request)
+    Service ->>+ Validator: ValidateAsync(request)
+    Validator -->>- Service: ValidationResult (page > 0, page_size 1..50)
+
+    alt Paginação Inválida (191..192)
+        Service -->> Controller: 400 BadRequest (ResponseApiError)
+        Controller -->> Client: 400 BadRequest
+    else Paginação Válida
+        Service ->>+ UserModel: GetUserByEmailAsync(email)
+        UserModel ->>+ DB: SELECT FROM user_details.user WHERE email = @email
+        DB -->>- UserModel: UserEntity / null
+        UserModel -->>- Service: UserEntity / null
+
+        alt Usuário Não Encontrado (193)
+            Service -->> Controller: 404 NotFound (GETPAYMENTTRANSACTION_CORESERVICE_404_USER_NOT_FOUND)
+            Controller -->> Client: 404 NotFound
+        else Usuário Encontrado
+            Service ->>+ TxModel: GetPaymentTransactionAsync(..., EnumTransactionStatus?, EnumTransactionType?, EnumTransactionSituation?)
+            TxModel ->>+ DB: SELECT Dapper em payment.transaction com filtros opcionais tipados
+            DB -->>- TxModel: List~TransactionView~ + Records
+            TxModel -->>- Service: Tuple(transactions, records)
+            Service -->>- Controller: 200 OK (ResponsePaginationBase)
+            Controller -->>- Client: 200 OK (ResponseApiSucess)
+        end
+    end
+```
 
 ---
 
@@ -1253,14 +1520,15 @@ Atualiza parcialmente uma transação financeira existente do usuário autentica
 - **Regras de Validação e Domínio (`PatchPaymentTransactionValidatorAsync` + `PaymentService.PatchPaymentTransaction`):**
   - `email` (JWT): Obrigatório (`258`) e válido (`259`).
   - `id`: UUID obrigatório diferente de `Guid.Empty` (`260` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_ID`).
-  - **Atualização Parcial Obrigatória:** Pelo menos um dos 11 campos opcionais (`transaction_status`, `transaction_situation`, `category_name`, `pay_date`, `amount`, `bank`, `card`, `transaction_type`, `scheduler`, `name`, `description`) deve ser informado (`261` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NO_FIELDS_TO_UPDATE`).
-  - `transaction_status`, `transaction_situation`, `transaction_type`, `bank` (opcionais): Quando informados, devem ser `> 0` (`262`, `263`, `264`, `265`).
-  - `card` e `scheduler` (opcionais): Quando informados, devem ser `>= 0` (`266`, `267`). O valor **`0`** remove o vínculo gravando `NULL` (`card_id = null` / `scheduler_id = null`). Para `card > 0`, o serviço realiza busca dupla em `UserBankCardModel`: primeiro por `user_bank_card.id` (`GetUserBankCardByIdAndUserIdAsync`) e, em fallback, por `card_id` (`GetUserBankCardByCardIdAndUserId`).
-  - `amount` (opcional): Quando informado, deve ser `>= 0.01` (`268`). Sempre que `amount` **ou** `transaction_situation` for alterado, o serviço usa `Math.Abs(request.Amount ?? existingTransaction.Amount)` e aplica sinal negativo (`* -1`) quando a situação efetiva for `Saida` ou sinal positivo quando for `Entrada`.
-  - `name` (opcional): Não vazio (`269`) e máximo de 150 caracteres (`270`).
-  - `description` (opcional): Máximo de 255 caracteres (`271`).
-  - `category_name` (opcional): Não vazio (`272`) e máximo de 150 caracteres (`273`).
-  - `pay_date` (opcional): Data válida posterior a `1900-01-01` (`274`).
+  - **Estabilidade Numérica (`261`):** O validator não aplica mais a checagem `NO_FIELDS_TO_UPDATE` (todos os 11 campos de atualização são opcionais). O membro `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NO_FIELDS_TO_UPDATE` permanece na posição `261` de `EnumErrosApi` estritamente para estabilidade numérica, preservando `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_200_UPDATED = 285`.
+  - `transaction_status` (`EnumTransactionStatus?`), `transaction_situation` (`EnumTransactionSituation?`), `transaction_type` (`EnumTransactionType?`) e `bank` (`int?`): Quando informados, devem ser `> 0` (`262`, `263`, `264`, `265`).
+  - `card` (`int?`) e `scheduler` (`EnumSchedulerType?`): Quando informados, devem ser `>= 0` (`266` — `"Card identifier must be zero or greater."`; `267` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_SCHEDULER` — `"Scheduler identifier must be greater than -1."`). O valor **`0`** (`EnumSchedulerType.DEFAULT` para `scheduler`) remove o vínculo gravando `NULL` (`card_id = null` / `scheduler_id = null`). Para `card > 0`, o serviço realiza busca dupla em `UserBankCardModel`: primeiro por `user_bank_card.id` (`GetUserBankCardByIdAndUserIdAsync`) e, em fallback, por `card_id` (`GetUserBankCardByCardIdAndUserId`).
+  - `amount` (`decimal?`): Quando informado, deve ser `>= 0.01` (`268`). Sempre que `amount` **ou** `transaction_situation` for alterado, o serviço usa `Math.Abs(request.Amount ?? existingTransaction.Amount)` e aplica sinal negativo (`* -1`) quando a situação efetiva for `Saida` ou sinal positivo quando for `Entrada`.
+  - `name` (`string?`, opcional via `When(x => x.Name != null)`): Quando enviado, não pode ser vazio ou composto apenas de espaços (`269` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_EMPTY_NAME`) e deve ter no máximo 150 caracteres após `Trim()` (`270` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_NAME`).
+  - `description` (`string?`, opcional via `When(x => x.Description != null)`): Quando enviada, bloqueia qualquer texto acima de 255 caracteres inclusive espaços em branco (`x.Length <= 255`, `271` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_DESCRIPTION`).
+  - `category_name` (`string?`, opcional via `When(x => x.CategoryName != null)`): Quando enviado, rejeita vazio ou apenas espaços antes de qualquer I/O com `400 Bad Request` (`272` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_EMPTY_CATEGORY`) e limita a 150 caracteres após `Trim()` (`273` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_CATEGORY`).
+  - `pay_date` (`DateTime?`): Aceita `null` ou data válida posterior a `1900-01-01` (`274` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_PAYDATE`).
+  - **Leitura Desconectada na Réplica:** `TransactionModel.GetPaymentTransactionByIdAndUserIdAsync` utiliza `.AsNoTracking()` ao consultar `CoreReplica`, evitando sobrecarga do change tracker antes do `ExecuteUpdateAsync` em `CoreOrigin`.
 - **Exemplo de Resposta (`200 OK` — `ResponseApiSucess` + `PatchPaymentTransactionResponse`):**
   ```json
   {
@@ -1273,7 +1541,7 @@ Atualiza parcialmente uma transação financeira existente do usuário autentica
   ```
 - **Respostas:**
   - `200 OK`: Transação atualizada com sucesso (`285` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_200_UPDATED`).
-  - `400 Bad Request`: Violação de validação (`258`–`274`) ou erro ao atualizar registro (`284` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NOT_UPDATED`).
+  - `400 Bad Request`: Violação de validação (`258`–`260`, `262`–`274`) ou erro ao atualizar registro (`284` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NOT_UPDATED`).
   - `404 Not Found`: Usuário (`275`), Transação do usuário (`276`), Banco do usuário (`277`), Cartão do usuário (`278`), Tipo (`279`), Status (`280`), Agendador (`281`), Categoria (`282`) ou Situação (`283`) não encontrado.
 
 ```mermaid
@@ -1299,9 +1567,9 @@ sequenceDiagram
     Controller ->> Controller: request.SetEmail(email)
     Controller ->>+ Service: PatchPaymentTransaction(request)
     Service ->>+ Validator: ValidateAsync(request)
-    Validator -->>- Service: ValidationResult
+    Validator -->>- Service: ValidationResult (enums tipados, strings validadas antes de I/O)
 
-    alt Payload Inválido ou Sem Campos (258..274)
+    alt Payload Inválido (258..260, 262..274)
         Service -->> Controller: 400 BadRequest (ResponseApiError)
         Controller -->> Client: 400 BadRequest
     else Payload Válido
@@ -1315,7 +1583,7 @@ sequenceDiagram
             Controller -->> Client: 404 NotFound
         else Usuário Encontrado
             Service ->>+ TxModel: GetPaymentTransactionByIdAndUserIdAsync(request.Id, user.Id)
-            TxModel ->>+ DB: SELECT FROM payment.transaction WHERE id = @id AND user_id = @userId
+            TxModel ->>+ DB: SELECT AsNoTracking() FROM payment.transaction WHERE id = @id AND user_id = @userId
             DB -->>- TxModel: TransactionEntity / null
             TxModel -->>- Service: TransactionEntity / null
 
@@ -1324,7 +1592,7 @@ sequenceDiagram
                 Controller -->> Client: 404 NotFound
             else Transação Encontrada
                 opt Campos de Domínio Informados (Bank, Card, Type, Status, Scheduler, Category, Situation)
-                    Service ->>+ DomainModels: Valida vínculos informados (card=0 e scheduler=0 limpam FK para null; card positivo usa busca dupla id / card_id)
+                    Service ->>+ DomainModels: Valida vínculos informados (card=0 e scheduler=DEFAULT(0) limpam FK para null; card positivo usa busca dupla id / card_id)
                     DomainModels ->>+ DB: SELECT nas tabelas accounts / goals / payment (CoreReplica)
                     DB -->>- DomainModels: Entidades / null
                     DomainModels -->>- Service: Entidades resolvidas ou ausência

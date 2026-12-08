@@ -1,4 +1,5 @@
 using Bogus;
+using NievoEasyFin.Application.Interfaces.Enum;
 using NievoEasyFin.Application.Interfaces.Request;
 
 namespace NievoEasyFin.Tests.Build.Request;
@@ -13,15 +14,15 @@ public class PostPaymentTransactionRequestBuilder : PostPaymentTransactionReques
     public PostPaymentTransactionRequestBuilder()
     {
         SetEmail(_faker.Person.Email);
-        TransactionStatus = _faker.Random.Int(2, 10);
-        TransactionSituation = _faker.Random.Int(1, 10);
+        TransactionStatus = _faker.PickRandom<EnumTransactionStatus>();
+        TransactionSituation = _faker.PickRandom<EnumTransactionSituation>();
         CategoryName = _faker.Commerce.Categories(1)[0];
         PayDate = _faker.Date.Recent();
         Amount = Math.Round(_faker.Random.Decimal(10m, 100000m), 2);
         Card = _faker.Random.Int(1, 10);
         Bank = _faker.Random.Int(1, 10);
-        TransactionType = _faker.Random.Int(2, 10);
-        Scheduler = _faker.Random.Int(1, 10);
+        TransactionType = _faker.PickRandom<EnumTransactionType>();
+        Scheduler = EnumSchedulerType.DIARIO;
         Name = _faker.Commerce.ProductName();
         Description = _faker.Commerce.ProductDescription();
     }
@@ -32,7 +33,7 @@ public class PostPaymentTransactionRequestBuilder : PostPaymentTransactionReques
         return this;
     }
 
-    public PostPaymentTransactionRequestBuilder WithTransactionStatus(int transactionStatus)
+    public PostPaymentTransactionRequestBuilder WithTransactionStatus(EnumTransactionStatus transactionStatus)
     {
         TransactionStatus = transactionStatus;
         return this;
@@ -68,13 +69,13 @@ public class PostPaymentTransactionRequestBuilder : PostPaymentTransactionReques
         return this;
     }
 
-    public PostPaymentTransactionRequestBuilder WithTransactionType(int transactionType)
+    public PostPaymentTransactionRequestBuilder WithTransactionType(EnumTransactionType transactionType)
     {
         TransactionType = transactionType;
         return this;
     }
 
-    public PostPaymentTransactionRequestBuilder WithScheduler(int scheduler)
+    public PostPaymentTransactionRequestBuilder WithScheduler(EnumSchedulerType? scheduler)
     {
         Scheduler = scheduler;
         return this;
@@ -92,7 +93,7 @@ public class PostPaymentTransactionRequestBuilder : PostPaymentTransactionReques
         return this;
     }
 
-    public PostPaymentTransactionRequestBuilder WithTransactionSituation(int transactionSituation)
+    public PostPaymentTransactionRequestBuilder WithTransactionSituation(EnumTransactionSituation transactionSituation)
     {
         TransactionSituation = transactionSituation;
         return this;

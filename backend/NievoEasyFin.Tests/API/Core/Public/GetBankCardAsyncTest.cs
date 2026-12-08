@@ -1,5 +1,6 @@
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
+using NievoEasyFin.Application.Interfaces.Enum;
 using NievoEasyFin.Application.Interfaces.Response;
 using NievoEasyFin.Tests.Mocks.Database;
 using NievoEasyFin.Tests.Mocks.Fakers;
@@ -114,7 +115,7 @@ public class GetBankCardAsyncTest : AccountsServiceTestBase
     public async Task GetBankCard_WhenCardTypeIsInvalid_ReturnsBadRequest()
     {
         // Arrange
-        var request = new GetBankCardRequestBuilder { CardType = 0 };
+        var request = new GetBankCardRequestBuilder { CardType = (EnumBankCardType)0 };
         var (origin, replica) = CreateSharedCoreContexts();
         var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
         var service = CreateBankService(origin, replica, authOrigin, authReplica);
@@ -234,7 +235,7 @@ public class GetBankCardAsyncTest : AccountsServiceTestBase
         var request = new GetBankCardRequestBuilder
         {
             BankId = bank.Id,
-            CardType = cardType.Id
+            CardType = (EnumBankCardType)cardType.Id
         };
         var service = CreateBankService(origin, replica, authOrigin, authReplica);
 

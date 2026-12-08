@@ -22,7 +22,7 @@ public class PostUserBanksAsyncTest : AccountsServiceTestBase
     {
         // Arrange
         var request = new PostUserBanksRequestBuilder();
-        request.BankType = 0;
+        request.BankType = (EnumBankType)0;
         var (origin, replica) = CreateSharedCoreContexts();
         var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
         var service = CreateUserService(origin, replica, authOrigin, authReplica);
@@ -120,7 +120,7 @@ public class PostUserBanksAsyncTest : AccountsServiceTestBase
         // Seed bank
         var existingBank = BankEntityFaker.Create().Generate();
         existingBank.Name = request.BankName;
-        existingBank.BankType = request.BankType;
+        existingBank.BankType = (int)request.BankType;
         origin.Bank.Add(existingBank);
         await origin.SaveChangesAsync();
 
@@ -222,7 +222,7 @@ public class PostUserBanksAsyncTest : AccountsServiceTestBase
         // Seed bank
         var existingBank = BankEntityFaker.Create().Generate();
         existingBank.Name = request.BankName;
-        existingBank.BankType = request.BankType;
+        existingBank.BankType = (int)request.BankType;
         origin.Bank.Add(existingBank);
         await origin.SaveChangesAsync();
 

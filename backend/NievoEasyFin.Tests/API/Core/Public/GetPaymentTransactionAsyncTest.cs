@@ -163,7 +163,7 @@ public class GetPaymentTransactionAsyncTest : AccountsServiceTestBase
 
         var request = new GetPaymentTransactionRequestBuilder()
             .WithEmail(existingUser.Email!)
-            .WithTransactionSituationId(sitEntrada.Id);
+            .WithTransactionSituationId((EnumTransactionSituation)sitEntrada.Id);
 
         var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
 

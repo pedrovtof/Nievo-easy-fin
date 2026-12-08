@@ -981,6 +981,7 @@ public enum EnumErrosApi
     /// <summary>
     /// Invalid scheduler.
     /// </summary>
+    [Description("Scheduler identifier must be zero or greater.")]
     POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_SCHEDULER,
 
     /// <summary>
@@ -1615,7 +1616,7 @@ public enum EnumErrosApi
     /// <summary>
     /// Invalid scheduler identifier.
     /// </summary>
-    [Description("Scheduler identifier must be zero or greater.")]
+    [Description("Scheduler identifier must be greater than -1.")]
     PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_SCHEDULER,
 
     /// <summary>

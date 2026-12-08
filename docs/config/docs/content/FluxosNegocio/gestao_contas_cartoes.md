@@ -10,7 +10,7 @@ A gestão de contas e cartões no **Nievo EasyFin** é coordenada pelo Monólito
 flowchart TD
     User["Usuário no Frontend"] --> SearchBank["Consulta Lista de Bancos (GET /api/public/v1/Bank)"]
     SearchBank --> SelectBank["Seleciona o Banco (accounts.bank) e digita Apelido"]
-    SelectBank --> PostUserBank["POST /api/public/v1/User/banks (Bearer JWT)"]
+    SelectBank --> PostUserBank["POST /api/public/v1/User/banks (Bearer JWT + EnumBankType)"]
     
     PostUserBank --> CheckAuth{"Token JWT Válido?"}
     CheckAuth -->|Não| HTTP401["HTTP 401 Unauthorized"]
@@ -360,18 +360,160 @@ classDiagram
     UserBankCardEntity <|-- UserBankCardModel : inherits
 ```
 
-### 📌 Tabelas e Índices do Esquema `accounts` Utilizados:
+### 📌 Tabelas, Enumeradores e Índices do Esquema `accounts` Utilizados:
 - `accounts.bank`: Instituições bancárias cadastradas (`id`, `name`, `bank_type`, `active`).
-- `accounts.bank_type`: Classificação de bancos (`id`, `name`, `description`).
+- `accounts.bank_type` (`EnumBankType`): Classificação de bancos semeada com IDs explícitos `1..6` (`1=TRADICIONAL`, `2=DIGITAL`, `3=CORRETORA`, `4=CARTEIRA_DIGITAL`, `5=CONTA_GLOBAL`, `6=BENEFICIOS`).
 - `accounts.user_bank`: Vínculo entre usuário e banco (`id`, `user_id`, `bank_id`, `nick_name`, `active`).
 - `accounts.bank_card`: Catálogo de cartões (`id`, `bank_id`, `name`, `card_type`, `flag_id`, `active`).
-- `accounts.bank_card_type`: Tipos de cartão (`Crédito`, `Débito`, `Múltiplo`).
-- `accounts.bank_card_flag`: Bandeiras (`Visa`, `Mastercard`, `Elo`, `Amex`).
+- `accounts.bank_card_type` (`EnumBankCardType`): Tipos de cartão semeados com IDs explícitos `1..5` (`1=CREDITO`, `2=DEBITO`, `3=MULTIPLO`, `4=PRE_PAGO`, `5=BENEFICIOS`).
+- `accounts.bank_card_flag` (`EnumBankCardFlag`): Bandeiras semeadas com IDs explícitos `1..13` (`1=VISA`, `2=MASTERCARD`, `3=AMERICAN_EXPRESS`, `4=ELO`, `5=HIPERCARD`, `6=DINERS_CLUB`, `7=DISCOVER`, `8=JCB`, `9=AURA`, `10=CABAL`, `11=UNIONPAY`, `12=SOROCRED`, `13=BANRICOMPRAS`).
 - `accounts.user_bank_card`: Cartões do usuário (`id`, `bank_id`, `card_id`, `user_id`, `name`, `expired_at`, `active`), protegido pelo índice único `idx_unic_user_bank_card` sobre `(card_id, user_id)`.
 
 ---
 
-## 🛡️ 3. Operações Administrativas (`/api/private/v1/Bank`)
+## 🛡️ 3. Catálogo Bancário, Consulta Tipada e Operações Administrativas (`/api/public/v1/Bank` & `/api/private/v1/Bank`)
 
-- **`POST /api/private/v1/Bank`:** Insere registros de instituições financeiras na tabela `accounts.bank`.
-- **`POST /api/private/v1/Bank/card`:** Insere novos produtos no catálogo de cartões `accounts.bank_card`.
+- **`GET /api/public/v1/Bank/card`:** Consulta paginada do catálogo de cartões (`BankCardModel.GetBankCardsAsync`) com filtro opcional tipado `card_type` (`EnumBankCardType?`), validado em `GetBankCardValidatorAsync` por meio de `Valid((int?)x)` (aceita `null` ou inteiro `> 0`, retornando `GETBANKCARDASYNC_CORESERVICE_400_INVALID_CARD_TYPE` quando `<= 0`).
+- **`POST /api/private/v1/Bank`:** Insere instituições financeiras na tabela `accounts.bank` recebendo `bank_type` como `EnumBankType` (`PostAccountsBanksRequest` / `PostAccountsBanksValidatorAsync`).
+- **`POST /api/private/v1/Bank/card`:** Insere novos produtos no catálogo de cartões `accounts.bank_card` recebendo `card_type` como `EnumBankCardType` (`PostBankCardRequest` / `PostBankCardValidatorAsync`).
+
+### 3.1 Fluxo de Decisão — Consulta de Cartões do Catálogo (`GET /api/public/v1/Bank/card`)
+
+```mermaid
+flowchart TD
+    start_gbc(["Início: Cliente consulta catálogo de cartões"]) --> input_gbc[/"Recebe GET /api/public/v1/Bank/card com JWT, page, page_size e filtros opcionais bank, card_type, flag"/]
+    input_gbc --> val_gbc{"Parâmetros válidos no GetBankCardValidatorAsync? (page > 0, page_size 1..100, email válido, bank/card_type null ou > 0 via Valid((int?)x), flag null ou não vazio)"}
+    val_gbc -->|"Não"| err_400_gbc(["Fim: HTTP 400 Bad Request - Códigos 108..114"])
+    val_gbc -->|"Sim"| query_gbc[("Consulta BankCardModel.GetBankCardsAsync via Dapper em CoreReplica")]
+    query_gbc --> check_items{"Existem itens retornados?"}
+    check_items -->|"Não"| ok_empty_gbc(["Fim: HTTP 200 OK - ResponsePaginationBase vazia"])
+    check_items -->|"Sim"| ok_list_gbc(["Fim: HTTP 200 OK - GetBankCardResponse paginada"])
+```
+
+### 3.2 Diagrama de Classes — Catálogo Bancário e Enumeradores do Domínio `accounts`
+
+```mermaid
+classDiagram
+    direction TB
+
+    class BankControllerPublic {
+        <<controller>>
+        -IPublicBankService _bankService
+        -JsonWebTokenService _jsonWebTokenService
+        +GetBanks(request: GetBanksRequest) Task~IActionResult~
+        +GetBankCard(authorization: string, request: GetBankCardRequest) Task~IActionResult~
+    }
+
+    class BankControllerPrivate {
+        <<controller>>
+        -IPrivateBankService _bankService
+        +PostAccountsBanks(request: PostAccountsBanksRequest) Task~IActionResult~
+        +PostBankCard(request: PostBankCardRequest) Task~IActionResult~
+    }
+
+    class BankService {
+        <<service>>
+        -BankModel _bankModel
+        -AuthDbCacheService _authDbCacheService
+        -BankTypeModel _bankTypeModel
+        -BankCardModel _bankCardModel
+        -BankCardTypeModel _bankCardTypeModel
+        -BankCardFlagModel _bankCardFlagModel
+        +PostAccountsBanks(request: PostAccountsBanksRequest) Task~IActionResult~
+        +GetBanks(request: GetBanksRequest) Task~IActionResult~
+        +PostBankCard(request: PostBankCardRequest) Task~IActionResult~
+        +GetBankCard(request: GetBankCardRequest) Task~IActionResult~
+    }
+
+    class BankCardModel {
+        <<repository>>
+        -CoreOrigin _CoreMainNodeDatabase
+        -CoreReplica? _CoreReplicaNodeDatabase
+        +GetBankCardsAsync(page: int, pageSize: int, bankId: int?, cardTypeId: EnumBankCardType?, flag: string?) Task~Tuple~
+        +CreateBankCardAsync(bankId: int, cardTypeId: int, name: string, flagId: int) Task~BankCardEntity~
+    }
+
+    class PostAccountsBanksRequest {
+        <<dto>>
+        +string Name
+        +EnumBankType BankType
+    }
+
+    class PostUserBanksRequest {
+        <<dto>>
+        +string? NickName
+        +EnumBankType BankType
+        +string BankName
+    }
+
+    class PostBankCardRequest {
+        <<dto>>
+        +string Name
+        +int BankId
+        +EnumBankCardType CardType
+        +string Flag
+    }
+
+    class GetBankCardRequest {
+        <<dto>>
+        +int? BankId
+        +EnumBankCardType? CardType
+        +string? Flag
+    }
+
+    class GetBankCardValidatorAsync {
+        <<validator>>
+        +ValidateAsync(request: GetBankCardRequest) Task~ValidationResult~
+        -Valid(value: int?) bool
+        -Valid(value: string?) bool
+    }
+
+    class EnumBankType {
+        <<enumeration>>
+        +TRADICIONAL = 1
+        +DIGITAL = 2
+        +CORRETORA = 3
+        +CARTEIRA_DIGITAL = 4
+        +CONTA_GLOBAL = 5
+        +BENEFICIOS = 6
+    }
+
+    class EnumBankCardType {
+        <<enumeration>>
+        +CREDITO = 1
+        +DEBITO = 2
+        +MULTIPLO = 3
+        +PRE_PAGO = 4
+        +BENEFICIOS = 5
+    }
+
+    class EnumBankCardFlag {
+        <<enumeration>>
+        +VISA = 1
+        +MASTERCARD = 2
+        +AMERICAN_EXPRESS = 3
+        +ELO = 4
+        +HIPERCARD = 5
+        +DINERS_CLUB = 6
+        +DISCOVER = 7
+        +JCB = 8
+        +AURA = 9
+        +CABAL = 10
+        +UNIONPAY = 11
+        +SOROCRED = 12
+        +BANRICOMPRAS = 13
+    }
+
+    BankControllerPublic --> BankService : delegates
+    BankControllerPrivate --> BankService : delegates
+    BankService --> BankCardModel : queries & persists
+    BankService ..> PostAccountsBanksRequest : receives
+    BankService ..> PostBankCardRequest : receives
+    BankService ..> GetBankCardRequest : receives
+    BankService ..> GetBankCardValidatorAsync : validates with
+    PostAccountsBanksRequest --> EnumBankType : uses
+    PostUserBanksRequest --> EnumBankType : uses
+    PostBankCardRequest --> EnumBankCardType : uses
+    GetBankCardRequest --> EnumBankCardType : filters by
+    BankCardModel ..> EnumBankCardType : filters by
+```

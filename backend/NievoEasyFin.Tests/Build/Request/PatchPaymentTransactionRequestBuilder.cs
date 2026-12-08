@@ -1,4 +1,6 @@
 using Bogus;
+using Bogus.Extensions;
+using NievoEasyFin.Application.Interfaces.Enum;
 using NievoEasyFin.Application.Interfaces.Request;
 
 namespace NievoEasyFin.Tests.Build.Request;
@@ -18,16 +20,16 @@ public class PatchPaymentTransactionRequestBuilder : PatchPaymentTransactionRequ
         SetEmail(_faker.Person.Email);
         Id = Guid.NewGuid();
         Name = _faker.Commerce.ProductName();
-        Description = _faker.Lorem.Sentence();
-        TransactionStatus = 1;
-        TransactionSituation = 1;
+        Description = _faker.Lorem.Sentence(wordCount: 10).ClampLength(max: 250);
+        TransactionStatus = EnumTransactionStatus.EFETIVADO;
+        TransactionSituation = EnumTransactionSituation.ENTRADA;
         CategoryName = "Alimentacao";
         PayDate = DateTime.Today;
         Amount = 150.50m;
         Bank = 1;
         Card = 1;
-        TransactionType = 1;
-        Scheduler = 1;
+        TransactionType = EnumTransactionType.PIX;
+        Scheduler = EnumSchedulerType.DIARIO;
     }
 
     public PatchPaymentTransactionRequestBuilder WithEmail(string email)
@@ -42,13 +44,13 @@ public class PatchPaymentTransactionRequestBuilder : PatchPaymentTransactionRequ
         return this;
     }
 
-    public PatchPaymentTransactionRequestBuilder WithTransactionStatus(int? status)
+    public PatchPaymentTransactionRequestBuilder WithTransactionStatus(EnumTransactionStatus? status)
     {
         TransactionStatus = status;
         return this;
     }
 
-    public PatchPaymentTransactionRequestBuilder WithTransactionSituation(int? situation)
+    public PatchPaymentTransactionRequestBuilder WithTransactionSituation(EnumTransactionSituation? situation)
     {
         TransactionSituation = situation;
         return this;
@@ -84,13 +86,13 @@ public class PatchPaymentTransactionRequestBuilder : PatchPaymentTransactionRequ
         return this;
     }
 
-    public PatchPaymentTransactionRequestBuilder WithTransactionType(int? type)
+    public PatchPaymentTransactionRequestBuilder WithTransactionType(EnumTransactionType? type)
     {
         TransactionType = type;
         return this;
     }
 
-    public PatchPaymentTransactionRequestBuilder WithScheduler(int? scheduler)
+    public PatchPaymentTransactionRequestBuilder WithScheduler(EnumSchedulerType? scheduler)
     {
         Scheduler = scheduler;
         return this;

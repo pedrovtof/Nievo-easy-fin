@@ -8,6 +8,12 @@ namespace NievoEasyFin.Application.Interfaces.Enum
     public enum EnumSchedulerType
     {
         /// <summary>
+        /// Sentinel value used to clear or omit the scheduler association.
+        /// </summary>
+        [Description("Default")]
+        DEFAULT = 0,
+
+        /// <summary>
         /// Repete todos os dias.
         /// </summary>
         [Description("Diário")]
