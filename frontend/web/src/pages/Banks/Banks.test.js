@@ -7,8 +7,10 @@ import {
   resolveUserBankId,
   validateBankNickname,
   buildPutUserBankPayload,
+  resolveDeleteBankName,
+  buildDeleteUserBankParams,
 } from './helpers.js';
-import { setupMockAdapter } from '../../services/mockData.js';
+import { setupMockAdapter, resetMockState } from '../../services/mockData.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -96,4 +98,79 @@ test('Mock interceptor supports PUT /api/public/v1/User/banks and returns code/m
   });
   assert.equal(notFoundRes.status, 404);
   assert.equal(notFoundRes.data.error, true);
+  resetMockState();
+});
+
+test('Banks API service exposes deleteUserBank calling DELETE /api/public/v1/User/banks with bank_name query param', () => {
+  const apiSource = fs.readFileSync(path.join(__dirname, 'api.js'), 'utf-8');
+  assert.match(apiSource, /export const deleteUserBank\s*=/);
+  assert.match(apiSource, /coreApi\.delete\(['"]\/api\/public\/v1\/User\/banks['"],\s*\{\s*params:\s*\{\s*bank_name:\s*bankName\s*\},?\s*\}\)/);
+});
+
+test('Banks delete helpers prefer bank.nick_name and fall back safely to bank.name', () => {
+  assert.equal(resolveDeleteBankName({ nick_name: '  Main Checking Account  ', name: 'Itaú Unibanco' }), 'Main Checking Account');
+  assert.equal(resolveDeleteBankName({ nick_name: '   ', name: 'Nubank' }), 'Nubank');
+  assert.deepEqual(buildDeleteUserBankParams({ nick_name: 'Daily Reserve', name: 'Nubank' }), {
+    bank_name: 'Daily Reserve',
+  });
+});
+
+test('Banks View integrates trash icon and EntityDeleteModal with bank cascade explanation', () => {
+  const viewSource = fs.readFileSync(path.join(__dirname, 'View.jsx'), 'utf-8');
+  assert.match(viewSource, /DeleteOutlineIcon/);
+  assert.match(viewSource, /onOpenDeleteModal\(bank\)/);
+  assert.match(viewSource, /<EntityDeleteModal[\s\S]*?description=\{t\('Banks\.deleteDescription'\)\}/);
+});
+
+test('Mock interceptor supports DELETE /api/public/v1/User/banks with cascading card inactivation and transaction cancellation', async () => {
+  resetMockState();
+  const client = createMockClient();
+
+  const badReq = await client.request({
+    method: 'delete',
+    url: '/api/public/v1/User/banks',
+    params: { bank_name: '' },
+  });
+  assert.equal(badReq.status, 400);
+
+  const deleteRes = await client.request({
+    method: 'delete',
+    url: '/api/public/v1/User/banks',
+    params: { bank_name: 'Main Checking Account' },
+  });
+  assert.equal(deleteRes.status, 200);
+  assert.equal(deleteRes.data.success, true);
+  assert.equal(deleteRes.data.data.code, 293);
+  assert.equal(deleteRes.data.data.message, 'User bank account removed successfully.');
+
+  // Bank removed from active banks list
+  const banksRes = await client.request({ method: 'get', url: '/api/public/v1/User/banks' });
+  assert.equal(banksRes.data.data.some((b) => b.nick_name === 'Main Checking Account'), false);
+
+  // Linked Itaú card inactivated, Nubank card remains active
+  const activeCardsRes = await client.request({
+    method: 'get',
+    url: '/api/public/v1/User/bank-card',
+    params: { active: true },
+  });
+  assert.equal(activeCardsRes.data.data.items.some((c) => c.user_bank_card_id === 1), false);
+  assert.equal(activeCardsRes.data.data.items.some((c) => c.user_bank_card_id === 2), true);
+
+  // Linked transactions marked as Cancelado while Nubank transaction remains Pending
+  const txRes = await client.request({ method: 'get', url: '/api/public/v1/Payment' });
+  const tx1 = txRes.data.data.items.find((t) => t.id === 'a1b2c3d4-0001-4000-8000-000000000001');
+  const tx2 = txRes.data.data.items.find((t) => t.id === 'a1b2c3d4-0002-4000-8000-000000000002');
+  const tx3 = txRes.data.data.items.find((t) => t.id === 'a1b2c3d4-0003-4000-8000-000000000003');
+  assert.equal(tx1.status, 'Cancelado');
+  assert.equal(tx2.status, 'Cancelado');
+  assert.equal(tx3.status, 'Pending');
+
+  // Re-deleting already inactivated bank returns 404
+  const secondDelete = await client.request({
+    method: 'delete',
+    url: '/api/public/v1/User/banks',
+    params: { bank_name: 'Main Checking Account' },
+  });
+  assert.equal(secondDelete.status, 404);
+  resetMockState();
 });

@@ -18,9 +18,12 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import CreditCardIcon from '@mui/icons-material/CreditCard';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import EntityEditModal, { EntityEditContextBanner } from '../../components/EntityEditModal';
+import EntityDeleteModal from '../../components/EntityDeleteModal';
 import NotificationPopup from '../../components/NotificationPopup';
 import { useText } from '../../hooks/useText';
+import { canDeleteUserCard } from './helpers';
 import {
   CardsWrapper,
   FilterStrip,
@@ -64,6 +67,13 @@ const CardsView = ({
   onCloseEditModal,
   onEditFormChange,
   onEditSubmit,
+  deleteModalOpen,
+  deletingCard,
+  deleteSubmitting,
+  deleteFeedback,
+  onOpenDeleteModal,
+  onCloseDeleteModal,
+  onConfirmDelete,
   notification,
   onCloseNotification,
 }) => {
@@ -195,6 +205,24 @@ const CardsView = ({
                           <EditOutlinedIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>
+                      {canDeleteUserCard(card) && (
+                        <Tooltip title={t('Common.delete')}>
+                          <IconButton
+                            size="small"
+                            aria-label={`Remove ${card.user_bank_card_nickname}`}
+                            onClick={() => onOpenDeleteModal(card)}
+                            sx={{
+                              color: isPrimary ? 'rgba(255, 255, 255, 0.9)' : 'text.secondary',
+                              '&:hover': {
+                                color: isPrimary ? '#ffdad6' : 'error.main',
+                                bgcolor: isPrimary ? 'rgba(255, 180, 171, 0.22)' : 'error.container',
+                              },
+                            }}
+                          >
+                            <DeleteOutlineIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      )}
                       <CreditCardIcon sx={{ opacity: 0.85 }} />
                     </Box>
                   </Box>
@@ -410,6 +438,23 @@ const CardsView = ({
           required
         />
       </EntityEditModal>
+
+      <EntityDeleteModal
+        open={deleteModalOpen}
+        onClose={onCloseDeleteModal}
+        onConfirm={onConfirmDelete}
+        title={t('Cards.deleteCard')}
+        entityLabel="Card"
+        entityName={deletingCard?.user_bank_card_nickname || ''}
+        entityMeta={
+          deletingCard
+            ? [deletingCard.bank_name, deletingCard.bank_card_name].filter(Boolean).join(' • ')
+            : ''
+        }
+        description={t('Cards.deleteDescription')}
+        submitting={deleteSubmitting}
+        feedback={deleteFeedback}
+      />
     </CardsWrapper>
   );
 };

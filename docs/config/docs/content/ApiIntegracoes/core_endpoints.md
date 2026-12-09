@@ -485,6 +485,10 @@ classDiagram
         +PutUserCard(authorization: string, request: PutUserCardRequest) Task~IActionResult~
         +PatchUserGoal(authorization: string, request: PatchUserGoalRequest) Task~IActionResult~
         +PatchUserCategory(authorization: string, request: PatchUserCategoryRequest) Task~IActionResult~
+        +DeleteUserBanks(authorization: string, request: DeleteUserBanksRequest) Task~IActionResult~
+        +DeleteUserCard(authorization: string, request: DeleteUserCardRequest) Task~IActionResult~
+        +DeleteUserGoal(authorization: string, request: DeleteUserGoalRequest) Task~IActionResult~
+        +DeleteUserCategory(authorization: string, request: DeleteUserCategoryRequest) Task~IActionResult~
     }
 
     class ICoreUserService {
@@ -495,17 +499,26 @@ classDiagram
         +PutUserCard(request: PutUserCardRequest) Task~IActionResult~
         +PatchUserGoal(request: PatchUserGoalRequest) Task~IActionResult~
         +PatchUserCategory(request: PatchUserCategoryRequest) Task~IActionResult~
+        +DeleteUserBanks(request: DeleteUserBanksRequest) Task~IActionResult~
+        +DeleteUserCard(request: DeleteUserCardRequest) Task~IActionResult~
+        +DeleteUserGoal(request: DeleteUserGoalRequest) Task~IActionResult~
+        +DeleteUserCategory(request: DeleteUserCategoryRequest) Task~IActionResult~
     }
 
     class CoreUserService {
         <<service>>
         -UserModel _userModel
+        -TransactionModel _transactionModel
         +GetUserDetails(request: GetUserDetailsRequest) Task~IActionResult~
         +PatchUser(request: PatchUserRequest) Task~IActionResult~
         +PutUserBanks(request: PutUserBanksRequest) Task~IActionResult~
         +PutUserCard(request: PutUserCardRequest) Task~IActionResult~
         +PatchUserGoal(request: PatchUserGoalRequest) Task~IActionResult~
         +PatchUserCategory(request: PatchUserCategoryRequest) Task~IActionResult~
+        +DeleteUserBanks(request: DeleteUserBanksRequest) Task~IActionResult~
+        +DeleteUserCard(request: DeleteUserCardRequest) Task~IActionResult~
+        +DeleteUserGoal(request: DeleteUserGoalRequest) Task~IActionResult~
+        +DeleteUserCategory(request: DeleteUserCategoryRequest) Task~IActionResult~
     }
 
     class PatchUserRequest {
@@ -997,6 +1010,409 @@ sequenceDiagram
 
 ---
 
+### 8.7. `DELETE /api/public/v1/User/banks`
+Inativa (remoção lógica com `active = false` e `updated_at = DateTime.Now`) uma conta bancária ativa do usuário autenticado identificada pelo apelido (`bank_name` -> `accounts.user_bank.nick_name`), propagando em cascata a inativação de todos os cartões ativos do usuário vinculados ao mesmo `bank_id` (`accounts.user_bank_card`) e o cancelamento de todas as transações não canceladas vinculadas à conta ou a esses cartões (`payment.transaction.transaction_status_id = 5 / CANCELADO`). Nunca altera o catálogo global `accounts.bank`.
+
+- **Headers:** `Authorization: Bearer <token_jwt>` (claim `email` extraída via `JsonWebTokenService`)
+- **Parâmetros de Consulta (`DeleteUserBanksRequest` — `[FromQuery]`):**
+  - `bank_name` (`string`, obrigatório): Apelido (`nick_name`) da conta bancária ativa do usuário a remover (após `Trim()`, não vazio e com no máximo 150 caracteres).
+- **Regras de Validação (`DeleteUserBanksValidatorAsync`):**
+  - `email` (JWT): Obrigatório (`286` — `DELETEUSERBANKSASYNC_CORESERVICE_400_EMPTY_EMAIL`) e formato válido (`287` — `DELETEUSERBANKSASYNC_CORESERVICE_400_INVALID_EMAIL`).
+  - `bank_name`: Não vazio ou composto apenas de espaços (`288` — `DELETEUSERBANKSASYNC_CORESERVICE_400_EMPTY_BANK_NAME`) e com tamanho `<= 150` caracteres após `Trim()` (`289` — `DELETEUSERBANKSASYNC_CORESERVICE_400_INVALID_BANK_NAME`).
+- **Exemplo de Resposta (`200 OK` — `ResponseApiSucess` + `DeleteUserBanksResponse`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "code": 293,
+      "message": "User bank account removed successfully."
+    }
+  }
+  ```
+- **Respostas:**
+  - `200 OK`: Conta bancária inativada e cascata aplicada (`293` — `DELETEUSERBANKSASYNC_CORESERVICE_200_DELETED`).
+  - `400 Bad Request`: Erro de validação (`286`–`289`) ou falha ao inativar registro (`292` — `DELETEUSERBANKSASYNC_CORESERVICE_400_NOT_DELETED`).
+  - `404 Not Found`: Usuário não encontrado (`290` — `DELETEUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND`) ou conta ativa com o apelido informado não encontrada para o usuário (`291` — `DELETEUSERBANKSASYNC_CORESERVICE_404_USER_BANK_NOT_FOUND`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Cliente (Frontend - Banks)
+    box Application Layer (Core)
+        participant Controller as UserController
+        participant JwtService as JsonWebTokenService
+        participant Service as CoreUserService
+        participant Validator as DeleteUserBanksValidatorAsync
+    end
+    box Data Access Layer
+        participant UserModel as UserModel
+        participant UserBankModel as UserBankModel
+        participant CardModel as UserBankCardModel
+        participant TxModel as TransactionModel
+        participant DB as PostgreSQL (AuthReplica / CoreReplica / CoreOrigin)
+    end
+
+    Client ->>+ Controller: DELETE /api/public/v1/User/banks?bank_name=... (Bearer Token)
+    Controller ->>+ JwtService: GetClaimValue(authorization, "email")
+    JwtService -->>- Controller: email
+    Controller ->> Controller: request.SetEmail(email)
+    Controller ->>+ Service: DeleteUserBanks(request)
+    Service ->>+ Validator: ValidateAsync(request)
+    Validator -->>- Service: ValidationResult
+
+    alt Parâmetros ou Claim Inválidos (286..289)
+        Service -->> Controller: 400 BadRequest (ResponseApiError)
+        Controller -->> Client: 400 BadRequest
+    else Parâmetros Válidos
+        Service ->>+ UserModel: GetUserByEmailAsync(email)
+        UserModel ->>+ DB: SELECT FROM user_details.user WHERE email = @email
+        DB -->>- UserModel: UserEntity / null
+        UserModel -->>- Service: UserEntity / null
+
+        alt Usuário Não Encontrado (290)
+            Service -->> Controller: 404 NotFound (DELETEUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND)
+            Controller -->> Client: 404 NotFound
+        else Usuário Encontrado
+            Service ->>+ UserBankModel: GetActiveUserBanksByUserAndNickNameAsync(user.Id, bankName.Trim())
+            UserBankModel ->>+ DB: SELECT AsNoTracking() FROM accounts.user_bank WHERE user_id AND nick_name AND active = true
+            DB -->>- UserBankModel: List~UserBankEntity~
+            UserBankModel -->>- Service: existingUserBanks
+
+            alt Nenhuma Conta Ativa Encontrada (291)
+                Service -->> Controller: 404 NotFound (DELETEUSERBANKSASYNC_CORESERVICE_404_USER_BANK_NOT_FOUND)
+                Controller -->> Client: 404 NotFound
+            else Conta Ativa Encontrada
+                Service ->>+ UserBankModel: InactivateUserBanksByIdsAsync(user.Id, userBankIds)
+                UserBankModel ->>+ DB: UPDATE accounts.user_bank SET active = false, updated_at WHERE id IN @userBankIds AND active = true
+                DB -->>- UserBankModel: rowsAffected
+                UserBankModel -->>- Service: bool (rowsAffected > 0)
+
+                alt Nenhuma Linha Inativada (292)
+                    Service -->> Controller: 400 BadRequest (DELETEUSERBANKSASYNC_CORESERVICE_400_NOT_DELETED)
+                    Controller -->> Client: 400 BadRequest
+                else Conta Inativada - Propagar Cascata
+                    Service ->>+ CardModel: GetActiveUserBankCardIdsByUserAndBankIdsAsync(user.Id, bankIds)
+                    CardModel ->>+ DB: SELECT id FROM accounts.user_bank_card WHERE user_id AND bank_id IN @bankIds AND active = true
+                    DB -->>- CardModel: inactivatedCardIds
+                    CardModel -->>- Service: inactivatedCardIds
+
+                    opt Existem Cartões Ativos Vinculados
+                        Service ->>+ CardModel: InactivateUserBankCardsByIdsAsync(user.Id, inactivatedCardIds)
+                        CardModel ->>+ DB: UPDATE accounts.user_bank_card SET active = false, updated_at WHERE id IN @inactivatedCardIds
+                        DB -->>- CardModel: rowsAffected
+                        CardModel -->>- Service: count
+                    end
+
+                    Service ->>+ TxModel: CancelTransactionsByUserBankOrCardIdsAsync(user.Id, userBankIds, inactivatedCardIds)
+                    TxModel ->>+ DB: UPDATE payment.transaction SET transaction_status_id = 5, updated_at WHERE bank_id IN @userBankIds OR card_id IN @inactivatedCardIds
+                    DB -->>- TxModel: rowsAffected
+                    TxModel -->>- Service: count
+
+                    Service -->>- Controller: 200 OK (DeleteUserBanksResponse code=293)
+                    Controller -->>- Client: 200 OK (ResponseApiSucess)
+                end
+            end
+        end
+    end
+```
+
+---
+
+### 8.8. `DELETE /api/public/v1/User/bank-card`
+Inativa (remoção lógica com `active = false` e `updated_at = DateTime.Now`) um cartão ativo da carteira do usuário (`accounts.user_bank_card`) e cancela em lote todas as transações não canceladas vinculadas a este cartão (`payment.transaction.transaction_status_id = 5 / CANCELADO`).
+
+- **Headers:** `Authorization: Bearer <token_jwt>` (claim `email` extraída via `JsonWebTokenService`)
+- **Parâmetros de Consulta (`DeleteUserCardRequest` — `[FromQuery]`):**
+  - `user_bank_card_id` (`int`, obrigatório): Identificador primário do cartão em `accounts.user_bank_card` (`> 0`).
+- **Regras de Validação (`DeleteUserCardValidatorAsync`):**
+  - `email` (JWT): Obrigatório (`294` — `DELETEUSERCARDASYNC_CORESERVICE_400_EMPTY_EMAIL`) e válido (`295` — `DELETEUSERCARDASYNC_CORESERVICE_400_INVALID_EMAIL`).
+  - `user_bank_card_id`: Maior que zero (`296` — `DELETEUSERCARDASYNC_CORESERVICE_400_INVALID_ID`).
+- **Exemplo de Resposta (`200 OK` — `ResponseApiSucess` + `DeleteUserCardResponse`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "code": 300,
+      "message": "User bank card removed successfully."
+    }
+  }
+  ```
+- **Respostas:**
+  - `200 OK`: Cartão inativado e transações vinculadas canceladas (`300` — `DELETEUSERCARDASYNC_CORESERVICE_200_DELETED`).
+  - `400 Bad Request`: Erro de validação (`294`–`296`) ou falha na inativação (`299` — `DELETEUSERCARDASYNC_CORESERVICE_400_NOT_DELETED`).
+  - `404 Not Found`: Usuário não encontrado (`297` — `DELETEUSERCARDASYNC_CORESERVICE_404_USER_NOT_FOUND`) ou cartão ativo não pertencente ao usuário (`298` — `DELETEUSERCARDASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Cliente (Frontend - Cards)
+    box Application Layer (Core)
+        participant Controller as UserController
+        participant JwtService as JsonWebTokenService
+        participant Service as CoreUserService
+        participant Validator as DeleteUserCardValidatorAsync
+    end
+    box Data Access Layer
+        participant UserModel as UserModel
+        participant CardModel as UserBankCardModel
+        participant TxModel as TransactionModel
+        participant DB as PostgreSQL (AuthReplica / CoreReplica / CoreOrigin)
+    end
+
+    Client ->>+ Controller: DELETE /api/public/v1/User/bank-card?user_bank_card_id=10 (Bearer Token)
+    Controller ->>+ JwtService: GetClaimValue(authorization, "email")
+    JwtService -->>- Controller: email
+    Controller ->> Controller: request.SetEmail(email)
+    Controller ->>+ Service: DeleteUserCard(request)
+    Service ->>+ Validator: ValidateAsync(request)
+    Validator -->>- Service: ValidationResult
+
+    alt Parâmetros ou Claim Inválidos (294..296)
+        Service -->> Controller: 400 BadRequest (ResponseApiError)
+        Controller -->> Client: 400 BadRequest
+    else Parâmetros Válidos
+        Service ->>+ UserModel: GetUserByEmailAsync(email)
+        UserModel ->>+ DB: SELECT FROM user_details.user WHERE email = @email
+        DB -->>- UserModel: UserEntity / null
+        UserModel -->>- Service: UserEntity / null
+
+        alt Usuário Não Encontrado (297)
+            Service -->> Controller: 404 NotFound (DELETEUSERCARDASYNC_CORESERVICE_404_USER_NOT_FOUND)
+            Controller -->> Client: 404 NotFound
+        else Usuário Encontrado
+            Service ->>+ CardModel: GetUserBankCardByIdAndUserIdAsync(request.UserBankCardId, user.Id)
+            CardModel ->>+ DB: SELECT FROM accounts.user_bank_card WHERE id = @id AND user_id = @userId AND active = true
+            DB -->>- CardModel: UserBankCardEntity / null
+            CardModel -->>- Service: UserBankCardEntity / null
+
+            alt Cartão Ativo Não Encontrado (298)
+                Service -->> Controller: 404 NotFound (DELETEUSERCARDASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND)
+                Controller -->> Client: 404 NotFound
+            else Cartão Ativo Encontrado
+                Service ->>+ CardModel: InactivateUserBankCardAsync(existingCard.Id, user.Id)
+                CardModel ->>+ DB: UPDATE accounts.user_bank_card SET active = false, updated_at WHERE id AND user_id AND active = true
+                DB -->>- CardModel: rowsAffected
+                CardModel -->>- Service: bool (rowsAffected > 0)
+
+                alt Nenhuma Linha Inativada (299)
+                    Service -->> Controller: 400 BadRequest (DELETEUSERCARDASYNC_CORESERVICE_400_NOT_DELETED)
+                    Controller -->> Client: 400 BadRequest
+                else Cartão Inativado - Cancelar Transações
+                    Service ->>+ TxModel: CancelTransactionsByUserAndCardIdAsync(user.Id, existingCard.Id)
+                    TxModel ->>+ DB: UPDATE payment.transaction SET transaction_status_id = 5, updated_at WHERE user_id AND card_id = @cardId AND status != 5
+                    DB -->>- TxModel: rowsAffected
+                    TxModel -->>- Service: count
+
+                    Service -->>- Controller: 200 OK (DeleteUserCardResponse code=300)
+                    Controller -->>- Client: 200 OK (ResponseApiSucess)
+                end
+            end
+        end
+    end
+```
+
+---
+
+### 8.9. `DELETE /api/public/v1/User/goal`
+Inativa (remoção lógica com `active = false` e `updated_at = DateTime.Now`) uma meta financeira ativa do usuário (`goals.goals`) e propaga em lote a inativação de todas as categorias diretamente vinculadas (`goal_id`) e de **toda a subárvore recursiva de subcategorias filhas** (`parent_category`) usando travessia BFS em memória sem consultas N+1. **Preserva integralmente todas as transações financeiras** existentes em `payment.transaction` (nenhuma transação é alterada ou cancelada).
+
+- **Headers:** `Authorization: Bearer <token_jwt>` (claim `email` extraída via `JsonWebTokenService`)
+- **Parâmetros de Consulta (`DeleteUserGoalRequest` — `[FromQuery]`):**
+  - `id` (`int`, obrigatório): Identificador da meta financeira em `goals.goals` (`> 0`).
+- **Regras de Validação (`DeleteUserGoalValidatorAsync`):**
+  - `email` (JWT): Obrigatório (`301` — `DELETEUSERGOALASYNC_CORESERVICE_400_EMPTY_EMAIL`) e válido (`302` — `DELETEUSERGOALASYNC_CORESERVICE_400_INVALID_EMAIL`).
+  - `id`: Maior que zero (`303` — `DELETEUSERGOALASYNC_CORESERVICE_400_INVALID_ID`).
+- **Exemplo de Resposta (`200 OK` — `ResponseApiSucess` + `DeleteUserGoalResponse`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "code": 307,
+      "message": "User goal removed successfully."
+    }
+  }
+  ```
+- **Respostas:**
+  - `200 OK`: Meta e categorias/subcategorias vinculadas inativadas (`307` — `DELETEUSERGOALASYNC_CORESERVICE_200_DELETED`).
+  - `400 Bad Request`: Erro de validação (`301`–`303`) ou falha na inativação (`306` — `DELETEUSERGOALASYNC_CORESERVICE_400_NOT_DELETED`).
+  - `404 Not Found`: Usuário não encontrado (`304` — `DELETEUSERGOALASYNC_CORESERVICE_404_USER_NOT_FOUND`) ou meta ativa não encontrada para o usuário (`305` — `DELETEUSERGOALASYNC_CORESERVICE_404_GOAL_NOT_FOUND`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Cliente (Frontend - Budget)
+    box Application Layer (Core)
+        participant Controller as UserController
+        participant JwtService as JsonWebTokenService
+        participant Service as CoreUserService
+        participant Validator as DeleteUserGoalValidatorAsync
+    end
+    box Data Access Layer
+        participant UserModel as UserModel
+        participant GoalModel as GoalModel
+        participant CategoryModel as CategoryModel
+        participant DB as PostgreSQL (AuthReplica / CoreReplica / CoreOrigin)
+    end
+
+    Client ->>+ Controller: DELETE /api/public/v1/User/goal?id=4 (Bearer Token)
+    Controller ->>+ JwtService: GetClaimValue(authorization, "email")
+    JwtService -->>- Controller: email
+    Controller ->> Controller: request.SetEmail(email)
+    Controller ->>+ Service: DeleteUserGoal(request)
+    Service ->>+ Validator: ValidateAsync(request)
+    Validator -->>- Service: ValidationResult
+
+    alt Parâmetros ou Claim Inválidos (301..303)
+        Service -->> Controller: 400 BadRequest (ResponseApiError)
+        Controller -->> Client: 400 BadRequest
+    else Parâmetros Válidos
+        Service ->>+ UserModel: GetUserByEmailAsync(email)
+        UserModel ->>+ DB: SELECT FROM user_details.user WHERE email = @email
+        DB -->>- UserModel: UserEntity / null
+        UserModel -->>- Service: UserEntity / null
+
+        alt Usuário Não Encontrado (304)
+            Service -->> Controller: 404 NotFound (DELETEUSERGOALASYNC_CORESERVICE_404_USER_NOT_FOUND)
+            Controller -->> Client: 404 NotFound
+        else Usuário Encontrado
+            Service ->>+ GoalModel: GetGoalValidByIdAndUserIdAsync(request.Id, user.Id)
+            GoalModel ->>+ DB: SELECT FROM goals.goals WHERE id = @id AND user_id = @userId AND active = true
+            DB -->>- GoalModel: GoalEntity / null
+            GoalModel -->>- Service: GoalEntity / null
+
+            alt Meta Ativa Não Encontrada (305)
+                Service -->> Controller: 404 NotFound (DELETEUSERGOALASYNC_CORESERVICE_404_GOAL_NOT_FOUND)
+                Controller -->> Client: 404 NotFound
+            else Meta Ativa Encontrada
+                Service ->>+ GoalModel: InactivateGoalAsync(existingGoal.Id, user.Id)
+                GoalModel ->>+ DB: UPDATE goals.goals SET active = false, updated_at WHERE id AND user_id AND active = true
+                DB -->>- GoalModel: rowsAffected
+                GoalModel -->>- Service: bool (rowsAffected > 0)
+
+                alt Nenhuma Linha Inativada (306)
+                    Service -->> Controller: 400 BadRequest (DELETEUSERGOALASYNC_CORESERVICE_400_NOT_DELETED)
+                    Controller -->> Client: 400 BadRequest
+                else Meta Inativada - Inativar Categorias em Lote
+                    Service ->>+ CategoryModel: GetActiveCategoryHierarchyNodesByUserIdAsync(user.Id)
+                    CategoryModel ->>+ DB: SELECT AsNoTracking() id, goal_id, parent_category FROM goals.category WHERE user_id AND active = true
+                    DB -->>- CategoryModel: activeCategories
+                    CategoryModel -->>- Service: activeCategories
+
+                    opt Existem Categorias Vinculadas à Meta (goal_id == existingGoal.Id)
+                        Service ->> Service: CollectCategorySubtreeIds(rootCategoryIds, activeCategories) (BFS segura contra ciclos)
+                        Service ->>+ CategoryModel: InactivateCategoriesByIdsAsync(user.Id, categoryIdsToInactivate)
+                        CategoryModel ->>+ DB: UPDATE goals.category SET active = false, updated_at WHERE id IN @categoryIdsToInactivate
+                        DB -->>- CategoryModel: rowsAffected
+                        CategoryModel -->>- Service: count
+                    end
+
+                    Note over Service,DB: Transações em payment.transaction permanecem intactas
+                    Service -->>- Controller: 200 OK (DeleteUserGoalResponse code=307)
+                    Controller -->>- Client: 200 OK (ResponseApiSucess)
+                end
+            end
+        end
+    end
+```
+
+---
+
+### 8.10. `DELETE /api/public/v1/User/category`
+Inativa (remoção lógica com `active = false` e `updated_at = DateTime.Now`) uma categoria ativa do usuário (`goals.category`) e **recursivamente toda a subárvore de subcategorias filhas** (`parent_category`) em lote (consulta única + travessia BFS segura contra ciclos, sem N+1). **Preserva integralmente todas as transações financeiras** vinculadas em `payment.transaction`.
+
+- **Headers:** `Authorization: Bearer <token_jwt>` (claim `email` extraída via `JsonWebTokenService`)
+- **Parâmetros de Consulta (`DeleteUserCategoryRequest` — `[FromQuery]`):**
+  - `id` (`int`, obrigatório): Identificador da categoria em `goals.category` (`> 0`).
+- **Regras de Validação (`DeleteUserCategoryValidatorAsync`):**
+  - `email` (JWT): Obrigatório (`308` — `DELETEUSERCATEGORYASYNC_CORESERVICE_400_EMPTY_EMAIL`) e válido (`309` — `DELETEUSERCATEGORYASYNC_CORESERVICE_400_INVALID_EMAIL`).
+  - `id`: Maior que zero (`310` — `DELETEUSERCATEGORYASYNC_CORESERVICE_400_INVALID_ID`).
+- **Exemplo de Resposta (`200 OK` — `ResponseApiSucess` + `DeleteUserCategoryResponse`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "code": 314,
+      "message": "User category removed successfully."
+    }
+  }
+  ```
+- **Respostas:**
+  - `200 OK`: Categoria e subcategorias descendentes inativadas (`314` — `DELETEUSERCATEGORYASYNC_CORESERVICE_200_DELETED`).
+  - `400 Bad Request`: Erro de validação (`308`–`310`) ou falha na inativação (`313` — `DELETEUSERCATEGORYASYNC_CORESERVICE_400_NOT_DELETED`).
+  - `404 Not Found`: Usuário não encontrado (`311` — `DELETEUSERCATEGORYASYNC_CORESERVICE_404_USER_NOT_FOUND`) ou categoria ativa não encontrada para o usuário (`312` — `DELETEUSERCATEGORYASYNC_CORESERVICE_404_CATEGORY_NOT_FOUND`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Cliente (Frontend - Categories)
+    box Application Layer (Core)
+        participant Controller as UserController
+        participant JwtService as JsonWebTokenService
+        participant Service as CoreUserService
+        participant Validator as DeleteUserCategoryValidatorAsync
+    end
+    box Data Access Layer
+        participant UserModel as UserModel
+        participant CategoryModel as CategoryModel
+        participant DB as PostgreSQL (AuthReplica / CoreReplica / CoreOrigin)
+    end
+
+    Client ->>+ Controller: DELETE /api/public/v1/User/category?id=7 (Bearer Token)
+    Controller ->>+ JwtService: GetClaimValue(authorization, "email")
+    JwtService -->>- Controller: email
+    Controller ->> Controller: request.SetEmail(email)
+    Controller ->>+ Service: DeleteUserCategory(request)
+    Service ->>+ Validator: ValidateAsync(request)
+    Validator -->>- Service: ValidationResult
+
+    alt Parâmetros ou Claim Inválidos (308..310)
+        Service -->> Controller: 400 BadRequest (ResponseApiError)
+        Controller -->> Client: 400 BadRequest
+    else Parâmetros Válidos
+        Service ->>+ UserModel: GetUserByEmailAsync(email)
+        UserModel ->>+ DB: SELECT FROM user_details.user WHERE email = @email
+        DB -->>- UserModel: UserEntity / null
+        UserModel -->>- Service: UserEntity / null
+
+        alt Usuário Não Encontrado (311)
+            Service -->> Controller: 404 NotFound (DELETEUSERCATEGORYASYNC_CORESERVICE_404_USER_NOT_FOUND)
+            Controller -->> Client: 404 NotFound
+        else Usuário Encontrado
+            Service ->>+ CategoryModel: GetCategoryValidByIdAndUserIdAsync(request.Id, user.Id)
+            CategoryModel ->>+ DB: SELECT FROM goals.category WHERE id = @id AND user_id = @userId AND active = true
+            DB -->>- CategoryModel: CategoryEntity / null
+            CategoryModel -->>- Service: CategoryEntity / null
+
+            alt Categoria Ativa Não Encontrada (312)
+                Service -->> Controller: 404 NotFound (DELETEUSERCATEGORYASYNC_CORESERVICE_404_CATEGORY_NOT_FOUND)
+                Controller -->> Client: 404 NotFound
+            else Categoria Ativa Encontrada
+                Service ->>+ CategoryModel: GetActiveCategoryHierarchyNodesByUserIdAsync(user.Id)
+                CategoryModel ->>+ DB: SELECT AsNoTracking() id, goal_id, parent_category FROM goals.category WHERE user_id AND active = true
+                DB -->>- CategoryModel: activeCategories
+                CategoryModel -->>- Service: activeCategories
+
+                Service ->> Service: CollectCategorySubtreeIds([existingCategory.Id], activeCategories) (BFS segura contra ciclos)
+                Service ->>+ CategoryModel: InactivateCategoriesByIdsAsync(user.Id, categoryIdsToInactivate)
+                CategoryModel ->>+ DB: UPDATE goals.category SET active = false, updated_at WHERE id IN @categoryIdsToInactivate
+                DB -->>- CategoryModel: rowsAffected
+                CategoryModel -->>- Service: rowsAffected
+
+                alt Nenhuma Linha Inativada (313)
+                    Service -->> Controller: 400 BadRequest (DELETEUSERCATEGORYASYNC_CORESERVICE_400_NOT_DELETED)
+                    Controller -->> Client: 400 BadRequest
+                else Subárvore Inativada (314)
+                    Note over Service,DB: Transações em payment.transaction permanecem intactas
+                    Service -->>- Controller: 200 OK (DeleteUserCategoryResponse code=314)
+                    Controller -->>- Client: 200 OK (ResponseApiSucess)
+                end
+            end
+        end
+    end
+```
+
+---
+
 ## 🏦 2. Endpoints Públicos de Bancos (`/api/public/v1/Bank`)
 
 Controlador dedicado a consultas do catálogo público de instituições financeiras e seus cartões disponíveis.
@@ -1383,7 +1799,7 @@ Retorna a lista paginada de transações financeiras do usuário autenticado com
   - `pay_date_start` (`DateTime?`, opcional): Data inicial (`t.pay_date >= @payDateStart`).
   - `pay_date_end` (`DateTime?`, opcional): Data final (`t.pay_date <= @payDateEnd`).
 - **Respostas:**
-  - `200 OK`: Retorna `ResponsePaginationBase<GetPaymentTransactionAsyncResponse>` contendo `id`, `name`, `description`, `amount`, `cron_tab`, `status`, `type`, `category`, `pay_date`, `user_card_name`, `user_bank_nick_name`, `bank_name`, `situation`, `created_at`.
+  - `200 OK`: Retorna `ResponsePaginationBase<GetPaymentTransactionAsyncResponse>` contendo `id`, `name`, `description`, `amount`, `cron_tab`, `status`, `type`, `category`, `pay_date`, `user_card_name`, `user_bank_nick_name`, `bank_name`, `situation`, `created_at`. Transações canceladas (`status = "Cancelado"`, `transaction_status_id = 5`) continuam sendo retornadas normalmente para histórico e auditoria.
   - `400 Bad Request`: Paginação inválida (`191`, `192`).
   - `404 Not Found`: Usuário não encontrado (`193` — `GETPAYMENTTRANSACTION_CORESERVICE_404_USER_NOT_FOUND`).
 
@@ -1615,6 +2031,102 @@ sequenceDiagram
                         Controller -->> Client: 400 BadRequest
                     else Atualização Concluída (285)
                         Service -->>- Controller: 200 OK (PatchPaymentTransactionResponse code=285)
+                        Controller -->>- Client: 200 OK (ResponseApiSucess)
+                    end
+                end
+            end
+        end
+    end
+```
+
+---
+
+### 23. `DELETE /api/public/v1/Payment`
+Cancela uma transação financeira existente do usuário autenticado na tabela `payment.transaction` atualizando `transaction_status_id = 5` (`EnumTransactionStatus.CANCELADO`) e `updated_at = DateTime.Now` (sem remoção física e sem exigir coluna `active`). Transações já canceladas são rejeitadas com `400 Bad Request`, e a listagem `GET /api/public/v1/Payment` continua exibindo normalmente os registros com status `Cancelado`.
+
+- **Headers:** `Authorization: Bearer <token_jwt>` (claim `email` extraída via `JsonWebTokenService`)
+- **Parâmetros de Consulta (`DeletePaymentTransactionRequest` — `[FromQuery]`):**
+  - `id` (`Guid`, obrigatório): UUID não vazio da transação financeira em `payment.transaction`.
+- **Regras de Validação e Domínio (`DeletePaymentTransactionValidatorAsync` + `PaymentService.DeletePaymentTransaction`):**
+  - `email` (JWT): Obrigatório (`315` — `DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_EMPTY_EMAIL`) e válido (`316` — `DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_EMAIL`).
+  - `id`: UUID obrigatório diferente de `Guid.Empty` (`317` — `DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_ID`).
+  - **Bloqueio de Duplo Cancelamento:** Se a transação encontrada já estiver com `transaction_status_id == (int)EnumTransactionStatus.CANCELADO` (`5`), retorna `400 Bad Request` (`320` — `DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_ALREADY_CANCELLED` — `"This payment transaction is already cancelled."`).
+- **Exemplo de Resposta (`200 OK` — `ResponseApiSucess` + `DeletePaymentTransactionResponse`):**
+  ```json
+  {
+    "success": true,
+    "data": {
+      "code": 322,
+      "message": "Payment transaction cancelled successfully."
+    }
+  }
+  ```
+- **Respostas:**
+  - `200 OK`: Transação cancelada com sucesso (`322` — `DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_200_DELETED`).
+  - `400 Bad Request`: Erro de validação (`315`–`317`), transação já cancelada (`320` — `DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_ALREADY_CANCELLED`) ou falha ao atualizar status (`321` — `DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NOT_DELETED`).
+  - `404 Not Found`: Usuário não encontrado (`318` — `DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_NOT_FOUND`) ou transação não encontrada para o usuário (`319` — `DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_NOT_FOUND`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Client as Cliente (Frontend - Transactions)
+    box Application Layer (Core)
+        participant Controller as PaymentController
+        participant JwtService as JsonWebTokenService
+        participant Service as PaymentService
+        participant Validator as DeletePaymentTransactionValidatorAsync
+    end
+    box Data Access Layer
+        participant UserModel as UserModel
+        participant TxModel as TransactionModel
+        participant DB as PostgreSQL (AuthReplica / CoreReplica / CoreOrigin)
+    end
+
+    Client ->>+ Controller: DELETE /api/public/v1/Payment?id=UUID (Bearer Token)
+    Controller ->>+ JwtService: GetClaimValue(authorization, "email")
+    JwtService -->>- Controller: email
+    Controller ->> Controller: request.SetEmail(email)
+    Controller ->>+ Service: DeletePaymentTransaction(request)
+    Service ->>+ Validator: ValidateAsync(request)
+    Validator -->>- Service: ValidationResult
+
+    alt Parâmetros ou Claim Inválidos (315..317)
+        Service -->> Controller: 400 BadRequest (ResponseApiError)
+        Controller -->> Client: 400 BadRequest
+    else Parâmetros Válidos
+        Service ->>+ UserModel: GetUserByEmailAsync(email)
+        UserModel ->>+ DB: SELECT FROM user_details.user WHERE email = @email
+        DB -->>- UserModel: UserEntity / null
+        UserModel -->>- Service: UserEntity / null
+
+        alt Usuário Não Encontrado (318)
+            Service -->> Controller: 404 NotFound (DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_NOT_FOUND)
+            Controller -->> Client: 404 NotFound
+        else Usuário Encontrado
+            Service ->>+ TxModel: GetPaymentTransactionByIdAndUserIdAsync(request.Id, user.Id)
+            TxModel ->>+ DB: SELECT AsNoTracking() FROM payment.transaction WHERE id = @id AND user_id = @userId
+            DB -->>- TxModel: TransactionEntity / null
+            TxModel -->>- Service: TransactionEntity / null
+
+            alt Transação Não Encontrada para o Usuário (319)
+                Service -->> Controller: 404 NotFound (DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_NOT_FOUND)
+                Controller -->> Client: 404 NotFound
+            else Transação Encontrada
+                alt Status já é CANCELADO (5) (320)
+                    Service -->> Controller: 400 BadRequest (DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_ALREADY_CANCELLED)
+                    Controller -->> Client: 400 BadRequest
+                else Transação Não Cancelada
+                    Service ->>+ TxModel: CancelPaymentTransactionAsync(existingTransaction.Id, user.Id)
+                    TxModel ->>+ DB: UPDATE payment.transaction SET transaction_status_id = 5, updated_at WHERE id AND user_id AND status != 5
+                    DB -->>- TxModel: rowsAffected
+                    TxModel -->>- Service: bool (rowsAffected > 0)
+
+                    alt Nenhuma Linha Atualizada (321)
+                        Service -->> Controller: 400 BadRequest (DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NOT_DELETED)
+                        Controller -->> Client: 400 BadRequest
+                    else Transação Cancelada (322)
+                        Note over Service,DB: GET /api/public/v1/Payment continua exibindo a transação com status Cancelado
+                        Service -->>- Controller: 200 OK (DeletePaymentTransactionResponse code=322)
                         Controller -->>- Client: 200 OK (ResponseApiSucess)
                     end
                 end

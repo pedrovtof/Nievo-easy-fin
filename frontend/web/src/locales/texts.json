@@ -40,6 +40,9 @@
     "editGoal": "Edit Goal",
     "editSubtitle": "Update Goal",
     "editSuccess": "Goal updated successfully.",
+    "deleteGoal": "Remove Goal",
+    "deleteDescription": "This financial goal will be inactivated. All categories and subcategories linked to this goal will also be inactivated, while transactions linked to those categories will NOT be inactivated or cancelled.",
+    "deleteSuccess": "User goal removed successfully.",
     "totalBudget": "Total Target Volume",
     "activeGoals": "Active Goals",
     "spent": "Target",
@@ -52,6 +55,9 @@
     "editCategory": "Edit Category",
     "editSubtitle": "Update Category",
     "editSuccess": "Category updated successfully.",
+    "deleteCategory": "Remove Category",
+    "deleteDescription": "This category will be inactivated. All child subcategories will also be inactivated, while transactions linked to them will NOT be inactivated or cancelled.",
+    "deleteSuccess": "User category removed successfully.",
     "totalCategories": "Active Categories",
     "linkedToGoal": "Linked to Goal",
     "subcategories": "Subcategories"
@@ -63,6 +69,9 @@
     "editBank": "Edit Bank Account",
     "editSubtitle": "Update Bank",
     "editSuccess": "Bank account updated successfully.",
+    "deleteBank": "Remove Bank Account",
+    "deleteDescription": "This bank account will be inactivated. All user cards and payment transactions linked to this bank account will also be inactivated/cancelled.",
+    "deleteSuccess": "User bank account removed successfully.",
     "myAccounts": "My Linked Accounts",
     "catalog": "Supported Institutions Catalog"
   },
@@ -73,6 +82,9 @@
     "editCard": "Edit Card",
     "editSubtitle": "Update Card",
     "editSuccess": "Card updated successfully.",
+    "deleteCard": "Remove Card",
+    "deleteDescription": "This bank card will be inactivated. All payment transactions linked to this card will also be cancelled/inactivated.",
+    "deleteSuccess": "User bank card removed successfully.",
     "myCards": "My Active Cards",
     "catalog": "Available Bank Cards"
   },
@@ -83,6 +95,10 @@
     "editTransaction": "Edit Transaction",
     "editSubtitle": "Update Transaction",
     "editSuccess": "Transaction updated successfully.",
+    "deleteTransaction": "Cancel Transaction",
+    "deleteDescription": "This transaction status will be changed to 'Cancelado'. It will remain visible in your transaction history as cancelled.",
+    "deleteSuccess": "Payment transaction cancelled successfully.",
+    "alreadyCancelled": "Already cancelled",
     "date": "Pay Date",
     "description": "Transaction",
     "amount": "Amount",
@@ -114,6 +130,14 @@
     "saveChanges": "Save Changes",
     "saving": "Saving...",
     "delete": "Delete"
+  },
+  "EntityDeleteModal": {
+    "title": "Confirm Removal",
+    "closeAriaLabel": "Close confirmation modal",
+    "impactHeading": "What will happen",
+    "cancel": "CANCEL",
+    "confirm": "CONFIRM",
+    "confirming": "Removing..."
   },
   "Common": {
     "save": "Save",

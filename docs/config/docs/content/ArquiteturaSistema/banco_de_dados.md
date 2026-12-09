@@ -342,12 +342,24 @@ Table accounts.bank_card {
   updated_at timestamp [not null, default: `now()`]
 }
 
+Table accounts.user_bank {
+  id serial [pk, increment]
+  nick_name varchar(150) [not null, note: 'Chave de busca em DELETE /api/public/v1/User/banks?bank_name=...']
+  active boolean [not null, default: true, note: 'Remoção lógica via active = false (cascateia para user_bank_card e transaction)']
+  bank_id integer [not null]
+  user_id integer [not null]
+  created_at timestamp [not null, default: `now()`]
+  updated_at timestamp [not null, default: `now()`]
+
+  Note: 'User linked bank accounts; soft-removed via active = false without altering accounts.bank.'
+}
+
 Table accounts.user_bank_card {
   id serial [pk, increment]
   bank_id integer [not null]
   name varchar(150) [not null]
   card_id integer [not null]
-  active boolean [not null, default: true]
+  active boolean [not null, default: true, note: 'Remoção lógica via active = false (cascateia cancelamento em payment.transaction)']
   user_id integer [not null]
   expired_at timestamp [not null]
   created_at timestamp [not null, default: `now()`]
@@ -361,6 +373,7 @@ Table accounts.user_bank_card {
 }
 
 Ref fk_bank_bank_type: accounts.bank.bank_type > accounts.bank_type.id
+Ref fk_user_bank_bank: accounts.user_bank.bank_id > accounts.bank.id
 Ref fk_bank_card_bank: accounts.bank_card.bank_id > accounts.bank.id
 Ref fk_bank_card_type: accounts.bank_card.card_type > accounts.bank_card_type.id
 Ref fk_bank_card_flag: accounts.bank_card.flag_id > accounts.bank_card_flag.id
@@ -370,6 +383,7 @@ Ref fk_user_bank_card_card: accounts.user_bank_card.card_id > accounts.bank_card
 TableGroup core_accounts {
   accounts.bank_type
   accounts.bank
+  accounts.user_bank
   accounts.bank_card_type
   accounts.bank_card_flag
   accounts.bank_card
@@ -582,7 +596,7 @@ Table payment.transaction {
   name varchar(150) [not null]
   description varchar(255)
   user_id integer [not null]
-  transaction_status_id integer [not null]
+  transaction_status_id integer [not null, note: 'Não possui coluna active; cancelamento grava status 5 (EnumTransactionStatus.CANCELADO)']
   transaction_type_id integer [not null]
   transaction_situation_id integer [not null]
   categorie_id integer
@@ -786,6 +800,15 @@ As operações de atualização das 5 entidades do Core utilizam a estrutura exi
 - **`GoalModel.GetGoalValidByIdAndUserIdAsync` / `GetGoalValidByUserAndNameExcludingIdAsync` / `UpdateGoalAsync` (`goals.goals`):** Atualiza `name`, `description`, `amount`, `is_percent`, `expire_at` e `updated_at = DateTime.Now` filtrando por `id = @goalId AND user_id = @userId AND active = true`.
 - **`CategoryModel.GetCategoryValidByIdAndUserIdAsync` / `GetCategoryValidByNameAndUserIdExcludingIdAsync` / `GetActiveCategoryParentMapByUserIdAsync` / `UpdateCategoryAsync` (`goals.category`):** Carrega o mapa `(id -> parent_category)` em consulta única (`AsNoTracking`) para detecção de ciclos hierárquicos e atualiza `name`, `description`, `goal_id`, `parent_category` e `updated_at = DateTime.Now` filtrando por `id = @categoryId AND user_id = @userId AND active = true`.
 - **`TransactionModel.GetPaymentTransactionByIdAndUserIdAsync` / `UpdatePaymentTransactionAsync` (`payment.transaction`):** Realiza leitura desconectada via `.AsNoTracking()` em `CoreReplica` (`GetPaymentTransactionByIdAndUserIdAsync`) e atualiza em `CoreOrigin` os campos `name`, `description`, `transaction_status_id`, `transaction_type_id`, `categorie_id`, `pay_date`, `amount`, `card_id`, `bank_id`, `scheduler_id`, `transaction_situation_id` e `updated_at = DateTime.Now` filtrando por `id = @id AND user_id = @userId` (gravando `card_id = NULL` quando `card = 0` e `scheduler_id = NULL` quando `scheduler = EnumSchedulerType.DEFAULT (0)`).
+
+### I. Operações de Remoção Lógica e Cancelamento em Cascata (EF Core `ExecuteUpdateAsync` — Sem Migrações)
+As operações de remoção (`DELETE`) das 5 entidades do Core também utilizam integralmente o schema existente no Alembic head `ee02405d95e2` — **nenhuma nova migração Alembic foi criada ou alterada**, pois `accounts.user_bank`, `accounts.user_bank_card`, `goals.goals` e `goals.category` já possuem as colunas `active` e `updated_at`, e `payment.transaction` intencionalmente não possui coluna `active`, adotando o status `transaction_status_id = 5` (`EnumTransactionStatus.CANCELADO`) + `updated_at`. Todas as leituras de pré-verificação e coleta de subárvore/cascata rodam com `.AsNoTracking()` em `CoreReplica` e todas as mutações em lote executam via `ExecuteUpdateAsync` no nó primário `CoreOrigin`:
+
+- **`UserBankModel.GetActiveUserBanksByUserAndNickNameAsync` / `InactivateUserBanksByIdsAsync` (`accounts.user_bank`):** Busca contas ativas por `(user_id, nick_name, active = true)` na réplica e executa `UPDATE accounts.user_bank SET active = false, updated_at = @now WHERE user_id = @userId AND id IN (@userBankIds) AND active = true` em `CoreOrigin` (nunca altera o catálogo `accounts.bank`).
+- **`UserBankCardModel.InactivateUserBankCardAsync` / `GetActiveUserBankCardIdsByUserAndBankIdsAsync` / `InactivateUserBankCardsByIdsAsync` (`accounts.user_bank_card`):** Suporta tanto a inativação unitária por `(id, user_id, active = true)` (`DELETE /api/public/v1/User/bank-card`) quanto a coleta em lote dos cartões ativos por `(user_id, bankIds)` seguida da inativação em lote `UPDATE accounts.user_bank_card SET active = false, updated_at = @now WHERE user_id = @userId AND id IN (@userBankCardIds) AND active = true` na cascata de remoção de banco.
+- **`GoalModel.InactivateGoalAsync` (`goals.goals`):** Executa `UPDATE goals.goals SET active = false, updated_at = @now WHERE id = @goalId AND user_id = @userId AND active = true` em `CoreOrigin`.
+- **`CategoryModel.GetActiveCategoryHierarchyNodesByUserIdAsync` / `InactivateCategoriesByIdsAsync` (`goals.category`):** Carrega todos os nós ativos `(id, goal_id, parent_category)` do usuário em consulta única desconectada na `CoreReplica` (evitando consultas N+1), permitindo à camada de serviço coletar toda a subárvore de descendentes via BFS segura contra ciclos (`CoreUserService.CollectCategorySubtreeIds`) e inativá-la em um único comando `UPDATE goals.category SET active = false, updated_at = @now WHERE user_id = @userId AND id IN (@categoryIds) AND active = true` em `CoreOrigin` (preservando integralmente `payment.transaction`).
+- **`TransactionModel.CancelPaymentTransactionAsync` / `CancelTransactionsByUserAndCardIdAsync` / `CancelTransactionsByUserBankOrCardIdsAsync` (`payment.transaction`):** Atualiza em `CoreOrigin` `transaction_status_id = 5` (`CANCELADO`) e `updated_at = @now` filtrando estritamente `transaction_status_id != 5` para cancelamento individual por `(id, user_id)`, em lote por `(user_id, card_id)` na remoção de cartão, ou em lote por `(user_id, bank_id IN @userBankIds OR card_id IN @userBankCardIds)` na remoção de conta bancária. Todas as transações canceladas permanecem visíveis em `GET /api/public/v1/Payment`.
 
 ---
 

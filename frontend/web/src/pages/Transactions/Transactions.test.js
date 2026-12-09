@@ -7,8 +7,10 @@ import {
   mapTransactionToEditForm,
   buildPatchTransactionPayload,
   validateEditTransactionForm,
+  isTransactionCancelled,
+  buildDeleteTransactionParams,
 } from './helpers.js';
-import { setupMockAdapter } from '../../services/mockData.js';
+import { setupMockAdapter, resetMockState } from '../../services/mockData.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -213,4 +215,81 @@ test('Mock interceptor supports PATCH /api/public/v1/Payment including Saida sig
   );
   assert.equal(flippedTx.situation, 'Entrada');
   assert.equal(flippedTx.amount, 310.25);
+  resetMockState();
+});
+
+test('Transactions API service exposes deletePaymentTransaction calling DELETE /api/public/v1/Payment with id query param', () => {
+  const apiSource = fs.readFileSync(path.join(__dirname, 'api.js'), 'utf-8');
+  assert.match(apiSource, /export const deletePaymentTransaction\s*=/);
+  assert.match(apiSource, /coreApi\.delete\(['"]\/api\/public\/v1\/Payment['"],\s*\{\s*params:\s*\{\s*id\s*\},?\s*\}\)/);
+});
+
+test('Transactions delete helpers detect Cancelado status and build UUID query params', () => {
+  assert.equal(isTransactionCancelled({ status: 'Cancelado' }), true);
+  assert.equal(isTransactionCancelled({ status: 'cancelado' }), true);
+  assert.equal(isTransactionCancelled({ status: 'Cancelled' }), true);
+  assert.equal(isTransactionCancelled({ status: 'Completed' }), false);
+  assert.equal(isTransactionCancelled({ status: 'Pending' }), false);
+
+  assert.deepEqual(
+    buildDeleteTransactionParams({ id: ' a1b2c3d4-0001-4000-8000-000000000001 ' }),
+    { id: 'a1b2c3d4-0001-4000-8000-000000000001' }
+  );
+});
+
+test('Transactions View highlights Cancelado badge, hides trash icon on cancelled rows, and wires EntityDeleteModal', () => {
+  const viewSource = fs.readFileSync(path.join(__dirname, 'View.jsx'), 'utf-8');
+  assert.match(viewSource, /DeleteOutlineIcon/);
+  assert.match(viewSource, /const isCancelled = isTransactionCancelled\(tx\)/);
+  assert.match(viewSource, /bgcolor:\s*isCancelled\s*\?\s*'error\.container'\s*:/);
+  assert.match(viewSource, /\{!isCancelled && \(/);
+  assert.match(viewSource, /onOpenDeleteModal\(tx\)/);
+  assert.match(viewSource, /<EntityDeleteModal[\s\S]*?description=\{t\('Transactions\.deleteDescription'\)\}/);
+});
+
+test('Mock interceptor supports DELETE /api/public/v1/Payment keeping transaction visible as Cancelado and rejecting re-cancellation with 400', async () => {
+  resetMockState();
+  const client = createMockClient();
+
+  const missingIdRes = await client.request({
+    method: 'delete',
+    url: '/api/public/v1/Payment',
+    params: { id: '' },
+  });
+  assert.equal(missingIdRes.status, 400);
+
+  const notFoundRes = await client.request({
+    method: 'delete',
+    url: '/api/public/v1/Payment',
+    params: { id: '00000000-0000-4000-8000-999999999999' },
+  });
+  assert.equal(notFoundRes.status, 404);
+
+  const cancelRes = await client.request({
+    method: 'delete',
+    url: '/api/public/v1/Payment',
+    params: { id: 'a1b2c3d4-0001-4000-8000-000000000001' },
+  });
+  assert.equal(cancelRes.status, 200);
+  assert.equal(cancelRes.data.success, true);
+  assert.equal(cancelRes.data.data.code, 322);
+  assert.equal(cancelRes.data.data.message, 'Payment transaction cancelled successfully.');
+
+  // Cancelled transaction stays visible in GET /api/public/v1/Payment with status 'Cancelado'
+  const listRes = await client.request({ method: 'get', url: '/api/public/v1/Payment' });
+  const cancelledTx = listRes.data.data.items.find(
+    (item) => item.id === 'a1b2c3d4-0001-4000-8000-000000000001'
+  );
+  assert.ok(cancelledTx);
+  assert.equal(cancelledTx.status, 'Cancelado');
+
+  // Re-cancelling the same transaction returns 400 BadRequest
+  const duplicateCancel = await client.request({
+    method: 'delete',
+    url: '/api/public/v1/Payment',
+    params: { id: 'a1b2c3d4-0001-4000-8000-000000000001' },
+  });
+  assert.equal(duplicateCancel.status, 400);
+  assert.equal(duplicateCancel.data.error, true);
+  resetMockState();
 });

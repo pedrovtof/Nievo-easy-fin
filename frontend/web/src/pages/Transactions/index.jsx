@@ -5,6 +5,7 @@ import {
   getPaymentTransactions,
   createPaymentTransaction,
   updatePaymentTransaction,
+  deletePaymentTransaction,
   getTransactionStatuses,
   getTransactionSituations,
   getTransactionTypes,
@@ -20,12 +21,16 @@ import {
   mapTransactionToEditForm,
   buildPatchTransactionPayload,
   validateEditTransactionForm,
+  isTransactionCancelled,
+  buildDeleteTransactionParams,
 } from './helpers';
 
 export {
   mapTransactionToEditForm,
   buildPatchTransactionPayload,
   validateEditTransactionForm,
+  isTransactionCancelled,
+  buildDeleteTransactionParams,
 };
 
 /**
@@ -141,6 +146,10 @@ const Transactions = () => {
   });
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [editFeedback, setEditFeedback] = useState(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deletingTransaction, setDeletingTransaction] = useState(null);
+  const [deleteSubmitting, setDeleteSubmitting] = useState(false);
+  const [deleteFeedback, setDeleteFeedback] = useState(null);
   const [notification, setNotification] = useState({
     open: false,
     severity: 'success',
@@ -345,6 +354,67 @@ const Transactions = () => {
     setNotification((prev) => ({ ...prev, open: false }));
   };
 
+  const handleOpenDeleteModal = (tx) => {
+    if (isTransactionCancelled(tx)) return;
+    setDeletingTransaction(tx);
+    setDeleteFeedback(null);
+    setDeleteModalOpen(true);
+  };
+
+  const handleCloseDeleteModal = () => {
+    if (deleteSubmitting) return;
+    setDeleteModalOpen(false);
+    setDeletingTransaction(null);
+    setDeleteFeedback(null);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (isTransactionCancelled(deletingTransaction)) {
+      setDeleteFeedback({
+        type: 'error',
+        message: 'This payment transaction is already cancelled.',
+      });
+      return;
+    }
+
+    const { id } = buildDeleteTransactionParams(deletingTransaction);
+    if (!id) {
+      setDeleteFeedback({
+        type: 'error',
+        message: 'Unable to resolve the identifier for this payment transaction.',
+      });
+      return;
+    }
+
+    try {
+      setDeleteSubmitting(true);
+      setDeleteFeedback(null);
+      const response = await deletePaymentTransaction(id);
+      if (response?.status >= 400 || response?.data?.error || response?.data?.success === false) {
+        const msg = response?.data?.messages?.[0] || 'Failed to cancel payment transaction.';
+        setDeleteFeedback({ type: 'error', message: msg });
+        return;
+      }
+      const successMsg = extractSuccessMessage(
+        response,
+        'Payment transaction cancelled successfully.'
+      );
+      setDeleteModalOpen(false);
+      setDeletingTransaction(null);
+      setNotification({
+        open: true,
+        severity: 'success',
+        message: successMsg,
+      });
+      await fetchTransactions();
+    } catch (err) {
+      const msg = err.response?.data?.messages?.[0] || 'Failed to cancel payment transaction.';
+      setDeleteFeedback({ type: 'error', message: msg });
+    } finally {
+      setDeleteSubmitting(false);
+    }
+  };
+
   const handleEditSubmit = async () => {
     const payload = buildPatchTransactionPayload(
       initialEditForm,
@@ -415,6 +485,13 @@ const Transactions = () => {
       onCloseEditModal={handleCloseEditModal}
       onEditFormChange={handleEditFormChange}
       onEditSubmit={handleEditSubmit}
+      deleteModalOpen={deleteModalOpen}
+      deletingTransaction={deletingTransaction}
+      deleteSubmitting={deleteSubmitting}
+      deleteFeedback={deleteFeedback}
+      onOpenDeleteModal={handleOpenDeleteModal}
+      onCloseDeleteModal={handleCloseDeleteModal}
+      onConfirmDelete={handleConfirmDelete}
       notification={notification}
       onCloseNotification={handleCloseNotification}
     />

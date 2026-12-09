@@ -1,3 +1,4 @@
+/* eslint-disable react-refresh/only-export-components */
 import React, { useState, useEffect, useContext, useCallback } from 'react';
 import SettingsView from './View';
 import { getUserDetails, getSettingsData, updateSettings, changePassword } from './api';

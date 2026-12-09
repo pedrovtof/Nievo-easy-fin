@@ -31,6 +31,18 @@ export const updateUserCategory = (data) => {
 };
 
 /**
+ * Removes (inactivates) an active user category and cascades inactivation to child subcategories.
+ *
+ * @param {number|string} id - Identifier of the category to remove.
+ * @returns {Promise<Object>} Axios response containing removal confirmation code and message.
+ */
+export const deleteUserCategory = (id) => {
+  return coreApi.delete('/api/public/v1/User/category', {
+    params: { id: Number(id) },
+  });
+};
+
+/**
  * Fetches the user's active goals to populate the category linkage selector.
  *
  * @param {Object} params - Query parameters ({ page, page_size, active }).

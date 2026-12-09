@@ -299,5 +299,97 @@ namespace NievoEasyFin.Application.Models
 
             return rowsAffected > 0;
         }
+
+        /// <summary>
+        /// Cancels a single payment transaction owned by the user by updating its status to cancelled.
+        /// </summary>
+        /// <param name="id">Payment transaction UUID identifier.</param>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <returns>True when the transaction status is updated to cancelled; otherwise false.</returns>
+        public async Task<bool> CancelPaymentTransactionAsync(Guid id, int userId)
+        {
+            int cancelledStatusId = (int)EnumTransactionStatus.CANCELADO;
+            DateTime now = DateTime.Now;
+
+            int rowsAffected = await _CoreMainNodeDatabase.Transaction
+                .Where(x => x.Id == id && x.UserId == userId && x.TransactionStatusId != cancelledStatusId)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.TransactionStatusId, cancelledStatusId)
+                    .SetProperty(x => x.UpdatedAt, now)
+                );
+
+            return rowsAffected > 0;
+        }
+
+        /// <summary>
+        /// Cancels all non-cancelled payment transactions linked to a specific user bank card.
+        /// </summary>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <param name="cardId">User bank card identifier.</param>
+        /// <returns>Number of cancelled transaction records.</returns>
+        public async Task<int> CancelTransactionsByUserAndCardIdAsync(int userId, int cardId)
+        {
+            int cancelledStatusId = (int)EnumTransactionStatus.CANCELADO;
+            DateTime now = DateTime.Now;
+
+            return await _CoreMainNodeDatabase.Transaction
+                .Where(x => x.UserId == userId && x.CardId == cardId && x.TransactionStatusId != cancelledStatusId)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.TransactionStatusId, cancelledStatusId)
+                    .SetProperty(x => x.UpdatedAt, now)
+                );
+        }
+
+        /// <summary>
+        /// Cancels all non-cancelled payment transactions linked to any of the specified user banks or user bank cards.
+        /// </summary>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <param name="userBankIds">Identifiers of inactivated user bank accounts.</param>
+        /// <param name="userBankCardIds">Identifiers of inactivated user bank cards.</param>
+        /// <returns>Number of cancelled transaction records.</returns>
+        public async Task<int> CancelTransactionsByUserBankOrCardIdsAsync(int userId, List<int> userBankIds, List<int> userBankCardIds)
+        {
+            if (userBankIds.Count == 0 && userBankCardIds.Count == 0)
+                return 0;
+
+            int cancelledStatusId = (int)EnumTransactionStatus.CANCELADO;
+            DateTime now = DateTime.Now;
+
+            if (userBankIds.Count > 0 && userBankCardIds.Count > 0)
+            {
+                return await _CoreMainNodeDatabase.Transaction
+                    .Where(x => x.UserId == userId
+                        && x.TransactionStatusId != cancelledStatusId
+                        && ((x.BankId.HasValue && userBankIds.Contains(x.BankId.Value))
+                            || (x.CardId.HasValue && userBankCardIds.Contains(x.CardId.Value))))
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(x => x.TransactionStatusId, cancelledStatusId)
+                        .SetProperty(x => x.UpdatedAt, now)
+                    );
+            }
+
+            if (userBankIds.Count > 0)
+            {
+                return await _CoreMainNodeDatabase.Transaction
+                    .Where(x => x.UserId == userId
+                        && x.TransactionStatusId != cancelledStatusId
+                        && x.BankId.HasValue
+                        && userBankIds.Contains(x.BankId.Value))
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(x => x.TransactionStatusId, cancelledStatusId)
+                        .SetProperty(x => x.UpdatedAt, now)
+                    );
+            }
+
+            return await _CoreMainNodeDatabase.Transaction
+                .Where(x => x.UserId == userId
+                    && x.TransactionStatusId != cancelledStatusId
+                    && x.CardId.HasValue
+                    && userBankCardIds.Contains(x.CardId.Value))
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.TransactionStatusId, cancelledStatusId)
+                    .SetProperty(x => x.UpdatedAt, now)
+                );
+        }
     }
 }

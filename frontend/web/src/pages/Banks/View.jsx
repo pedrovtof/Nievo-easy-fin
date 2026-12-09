@@ -19,7 +19,9 @@ import AddIcon from '@mui/icons-material/Add';
 import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
 import VerifiedUserIcon from '@mui/icons-material/VerifiedUser';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import EntityEditModal, { EntityEditContextBanner } from '../../components/EntityEditModal';
+import EntityDeleteModal from '../../components/EntityDeleteModal';
 import NotificationPopup from '../../components/NotificationPopup';
 import { useText } from '../../hooks/useText';
 import {
@@ -62,6 +64,13 @@ const BanksView = ({
   onCloseEditModal,
   onEditFormChange,
   onEditSubmit,
+  deleteModalOpen,
+  deletingBank,
+  deleteSubmitting,
+  deleteFeedback,
+  onOpenDeleteModal,
+  onCloseDeleteModal,
+  onConfirmDelete,
   notification,
   onCloseNotification,
 }) => {
@@ -159,22 +168,40 @@ const BanksView = ({
                       </Typography>
                     </Box>
                   </Box>
-                  <Tooltip title={t('Common.edit')}>
-                    <IconButton
-                      size="small"
-                      aria-label={`Edit ${bank.nick_name || bank.name}`}
-                      onClick={() => onOpenEditModal(bank)}
-                      sx={{
-                        color: 'text.secondary',
-                        '&:hover': {
-                          color: 'primary.main',
-                          bgcolor: 'surface.high',
-                        },
-                      }}
-                    >
-                      <EditOutlinedIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
+                  <Box display="flex" alignItems="center" gap={0.5} flexShrink={0}>
+                    <Tooltip title={t('Common.edit')}>
+                      <IconButton
+                        size="small"
+                        aria-label={`Edit ${bank.nick_name || bank.name}`}
+                        onClick={() => onOpenEditModal(bank)}
+                        sx={{
+                          color: 'text.secondary',
+                          '&:hover': {
+                            color: 'primary.main',
+                            bgcolor: 'surface.high',
+                          },
+                        }}
+                      >
+                        <EditOutlinedIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                    <Tooltip title={t('Common.delete')}>
+                      <IconButton
+                        size="small"
+                        aria-label={`Remove ${bank.nick_name || bank.name}`}
+                        onClick={() => onOpenDeleteModal(bank)}
+                        sx={{
+                          color: 'text.secondary',
+                          '&:hover': {
+                            color: 'error.main',
+                            bgcolor: 'error.container',
+                          },
+                        }}
+                      >
+                        <DeleteOutlineIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  </Box>
                 </Box>
                 <Box display="flex" justifyContent="space-between" alignItems="center" pt={1}>
                   <Chip
@@ -333,6 +360,23 @@ const BanksView = ({
           required
         />
       </EntityEditModal>
+
+      <EntityDeleteModal
+        open={deleteModalOpen}
+        onClose={onCloseDeleteModal}
+        onConfirm={onConfirmDelete}
+        title={t('Banks.deleteBank')}
+        entityLabel="Bank"
+        entityName={deletingBank?.nick_name || deletingBank?.name || ''}
+        entityMeta={
+          deletingBank
+            ? [deletingBank.name, deletingBank.bank_type].filter(Boolean).join(' • ')
+            : ''
+        }
+        description={t('Banks.deleteDescription')}
+        submitting={deleteSubmitting}
+        feedback={deleteFeedback}
+      />
     </BanksWrapper>
   );
 };

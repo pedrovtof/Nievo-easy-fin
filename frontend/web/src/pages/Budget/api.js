@@ -29,3 +29,15 @@ export const createUserGoal = (data) => {
 export const updateUserGoal = (data) => {
   return coreApi.patch('/api/public/v1/User/goal', data);
 };
+
+/**
+ * Removes (inactivates) an active financial goal and cascades inactivation to linked categories.
+ *
+ * @param {number|string} id - Identifier of the financial goal to remove.
+ * @returns {Promise<Object>} Axios response containing removal confirmation code and message.
+ */
+export const deleteUserGoal = (id) => {
+  return coreApi.delete('/api/public/v1/User/goal', {
+    params: { id: Number(id) },
+  });
+};

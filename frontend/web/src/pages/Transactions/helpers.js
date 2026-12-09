@@ -235,3 +235,25 @@ export const validateEditTransactionForm = (editFormData, payload) => {
 
   return null;
 };
+
+/**
+ * Checks whether a payment transaction is already cancelled (status 'Cancelado').
+ * Used to highlight cancelled transactions in the history list and prevent duplicate cancellation attempts.
+ *
+ * @param {Object} tx - Payment transaction record from GET /api/public/v1/Payment.
+ * @returns {boolean} True when the transaction status is 'Cancelado' (or English cancelled aliases).
+ */
+export const isTransactionCancelled = (tx) => {
+  const normalized = String(tx?.status ?? '').trim().toLowerCase();
+  return normalized === 'cancelado' || normalized === 'cancelled' || normalized === 'canceled';
+};
+
+/**
+ * Builds the query parameter object for DELETE /api/public/v1/Payment.
+ *
+ * @param {Object} tx - Payment transaction record selected for cancellation.
+ * @returns {{ id: string }} Normalized query parameter object containing the transaction UUID.
+ */
+export const buildDeleteTransactionParams = (tx) => ({
+  id: String(tx?.id ?? '').trim(),
+});

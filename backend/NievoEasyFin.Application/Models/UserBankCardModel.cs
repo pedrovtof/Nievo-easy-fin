@@ -91,6 +91,65 @@ namespace NievoEasyFin.Application.Models
         }
 
         /// <summary>
+        /// Inactivates a single active user bank card for the owning user.
+        /// </summary>
+        /// <param name="id">User bank card primary identifier.</param>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <returns>True when the active card record is inactivated; otherwise false.</returns>
+        public async Task<bool> InactivateUserBankCardAsync(int id, int userId)
+        {
+            DateTime now = DateTime.Now;
+
+            int rowsAffected = await _CoreMainNodeDatabase.UserBankCard
+                .Where(x => x.Id == id && x.UserId == userId && x.Active == true)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.Active, false)
+                    .SetProperty(x => x.UpdatedAt, now)
+                );
+
+            return rowsAffected > 0;
+        }
+
+        /// <summary>
+        /// Retrieves the identifiers of all active user bank cards linked to the specified banks for a user.
+        /// </summary>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <param name="bankIds">Bank identifiers whose active cards should be collected.</param>
+        /// <returns>List of active user bank card identifiers.</returns>
+        public async Task<List<int>> GetActiveUserBankCardIdsByUserAndBankIdsAsync(int userId, List<int> bankIds)
+        {
+            if (bankIds.Count == 0)
+                return new List<int>();
+
+            return await _CoreReplicaNodeDatabase.UserBankCard
+                .AsNoTracking()
+                .Where(x => x.UserId == userId && bankIds.Contains(x.BankId) && x.Active == true)
+                .Select(x => x.Id)
+                .ToListAsync();
+        }
+
+        /// <summary>
+        /// Inactivates all active user bank cards whose identifiers are contained in the provided list.
+        /// </summary>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <param name="userBankCardIds">Identifiers of user bank card records to inactivate.</param>
+        /// <returns>Number of affected user bank card records.</returns>
+        public async Task<int> InactivateUserBankCardsByIdsAsync(int userId, List<int> userBankCardIds)
+        {
+            if (userBankCardIds.Count == 0)
+                return 0;
+
+            DateTime now = DateTime.Now;
+
+            return await _CoreMainNodeDatabase.UserBankCard
+                .Where(x => x.UserId == userId && userBankCardIds.Contains(x.Id) && x.Active == true)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.Active, false)
+                    .SetProperty(x => x.UpdatedAt, now)
+                );
+        }
+
+        /// <summary>
         /// Search for a list of user bank card
         /// </summary>
         /// <param name="page">int</param>

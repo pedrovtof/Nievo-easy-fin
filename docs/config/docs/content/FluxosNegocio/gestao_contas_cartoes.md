@@ -48,6 +48,36 @@ flowchart TD
     check_rows_ub -->|"Sim"| end_ok_pb(["Fim: HTTP 200 OK - PutUserBanksResponse code 213"])
 ```
 
+### 1.2 Fluxo de Decisão — Remoção Lógica de Conta Bancária em Cascata (`DELETE /api/public/v1/User/banks`)
+
+Inativa a conta bancária ativa do usuário pelo apelido (`bank_name` -> `accounts.user_bank.nick_name`) sem tocar no catálogo global `accounts.bank`, propaga a inativação em lote para todos os cartões ativos do usuário vinculados ao mesmo `bank_id` e cancela todas as transações não canceladas ligadas à conta ou a esses cartões (`transaction_status_id = 5 / CANCELADO`).
+
+```mermaid
+flowchart TD
+    start_del_bank(["Início: Usuário solicita remoção de conta bancária"]) --> input_del_bank[/"Recebe DELETE /api/public/v1/User/banks?bank_name=... com Token JWT"/]
+    input_del_bank --> val_del_bank{"Parâmetros válidos no DeleteUserBanksValidatorAsync? (email válido, bank_name não vazio e <= 150 chars)"}
+    val_del_bank -->|"Não"| err_400_del_bank(["Fim: HTTP 400 Bad Request - Códigos 286..289"])
+    val_del_bank -->|"Sim"| check_user_db{"Usuário existe em user_details.user?"}
+
+    check_user_db -->|"Não"| err_404_user_db(["Fim: HTTP 404 Not Found - 290 USER_NOT_FOUND"])
+    check_user_db -->|"Sim"| find_ub[("Consulta contas ativas via GetActiveUserBanksByUserAndNickNameAsync em CoreReplica")]
+
+    find_ub --> check_ub_found{"Existe ao menos uma conta ativa com o bank_name informado?"}
+    check_ub_found -->|"Não"| err_404_ub_del(["Fim: HTTP 404 Not Found - 291 USER_BANK_NOT_FOUND"])
+    check_ub_found -->|"Sim"| inact_ub[("Inativa accounts.user_bank em CoreOrigin via InactivateUserBanksByIdsAsync (active = false, updated_at)")]
+
+    inact_ub --> check_ub_rows{"rowsAffected > 0?"}
+    check_ub_rows -->|"Não"| err_400_ub_del(["Fim: HTTP 400 Bad Request - 292 NOT_DELETED"])
+    check_ub_rows -->|"Sim"| find_cards[("Coleta IDs de cartões ativos do usuário para os mesmos bank_ids em CoreReplica")]
+
+    find_cards --> check_has_cards{"Existem cartões ativos vinculados ao banco?"}
+    check_has_cards -->|"Sim"| inact_cards[("Inativa cartões em lote via InactivateUserBankCardsByIdsAsync (active = false, updated_at)")]
+    check_has_cards -->|"Não"| cancel_tx_bank
+    inact_cards --> cancel_tx_bank[("Cancela em lote transações do usuário ligadas a userBankIds ou inactivatedCardIds (transaction_status_id = 5)")]
+
+    cancel_tx_bank --> end_ok_del_bank(["Fim: HTTP 200 OK - DeleteUserBanksResponse code 293 (accounts.bank intacto)"])
+```
+
 ---
 
 ## 💳 2. Cadastro e Vínculo de Cartões (`accounts.user_bank_card`)
@@ -100,6 +130,30 @@ flowchart TD
     check_rows_pc -->|"Sim"| end_ok_pc(["Fim: HTTP 200 OK - PutUserCardResponse code 223"])
 ```
 
+### 2.1.2 Fluxo de Decisão — Remoção Lógica de Cartão e Cancelamento de Transações (`DELETE /api/public/v1/User/bank-card`)
+
+Inativa um cartão ativo da carteira do usuário (`accounts.user_bank_card.active = false`) e cancela automaticamente todas as transações não canceladas do usuário vinculadas a este `card_id` (`payment.transaction.transaction_status_id = 5 / CANCELADO`).
+
+```mermaid
+flowchart TD
+    start_del_card(["Início: Usuário solicita remoção de cartão"]) --> input_del_card[/"Recebe DELETE /api/public/v1/User/bank-card?user_bank_card_id=... com Token JWT"/]
+    input_del_card --> val_del_card{"Parâmetros válidos no DeleteUserCardValidatorAsync? (email válido e user_bank_card_id > 0)"}
+    val_del_card -->|"Não"| err_400_del_card(["Fim: HTTP 400 Bad Request - Códigos 294..296"])
+    val_del_card -->|"Sim"| check_user_dc{"Usuário existe em user_details.user?"}
+
+    check_user_dc -->|"Não"| err_404_user_dc(["Fim: HTTP 404 Not Found - 297 USER_NOT_FOUND"])
+    check_user_dc -->|"Sim"| check_card_dc{"Cartão ativo encontrado para id e user_id em accounts.user_bank_card?"}
+
+    check_card_dc -->|"Não"| err_404_card_dc(["Fim: HTTP 404 Not Found - 298 USER_CARD_NOT_FOUND"])
+    check_card_dc -->|"Sim"| inact_card[("Executa UserBankCardModel.InactivateUserBankCardAsync em CoreOrigin (active = false, updated_at)")]
+
+    inact_card --> check_rows_dc{"rowsAffected > 0?"}
+    check_rows_dc -->|"Não"| err_400_dc(["Fim: HTTP 400 Bad Request - 299 NOT_DELETED"])
+    check_rows_dc -->|"Sim"| cancel_tx_card[("Cancela em lote transações do usuário com card_id = existingCard.Id (transaction_status_id = 5)")]
+
+    cancel_tx_card --> end_ok_del_card(["Fim: HTTP 200 OK - DeleteUserCardResponse code 300"])
+```
+
 ### 2.2 Casos de Uso (Use Case Diagram - Gestão de Contas, Cartões e Perfil do Usuário)
 
 ```mermaid
@@ -112,12 +166,16 @@ flowchart LR
         uc_list_banks(["Consultar Catálogo de Bancos"])
         uc_link_bank(["Vincular Conta Bancária"])
         uc_update_user_bank(["Atualizar Apelido da Conta Bancária"])
+        uc_delete_user_bank(["Remover Conta Bancária do Usuário"])
         uc_list_user_banks(["Listar Contas do Usuário"])
         uc_list_bank_cards(["Consultar Cartões do Banco"])
         uc_link_user_card(["Vincular Cartão à Carteira do Usuário"])
         uc_update_user_card(["Atualizar Apelido e Validade do Cartão"])
+        uc_delete_user_card(["Remover Cartão da Carteira"])
         uc_validate_unique_card(["Validar Unicidade Cartão + Usuário (idx_unic_user_bank_card)"])
-        uc_preserve_active(["Preservar Estado Ativo Sem Inativação"])
+        uc_preserve_active(["Preservar Estado Ativo na Edição"])
+        uc_cascade_inactivate_cards(["Inativar Cartões Vinculados ao Banco em Cascata"])
+        uc_cascade_cancel_tx(["Cancelar Transações Relacionadas (Status Cancelado)"])
         uc_list_user_cards(["Listar Cartões da Carteira"])
         uc_create_catalog_card(["Cadastrar Cartão no Catálogo Global"])
 
@@ -125,16 +183,21 @@ flowchart LR
         uc_link_user_card -.->|"<<include>>"| uc_list_bank_cards
         uc_update_user_bank -.->|"<<include>>"| uc_preserve_active
         uc_update_user_card -.->|"<<include>>"| uc_preserve_active
+        uc_delete_user_bank -.->|"<<include>>"| uc_cascade_inactivate_cards
+        uc_delete_user_bank -.->|"<<include>>"| uc_cascade_cancel_tx
+        uc_delete_user_card -.->|"<<include>>"| uc_cascade_cancel_tx
     end
 
     actor_user --- uc_get_user_details
     actor_user --- uc_list_banks
     actor_user --- uc_link_bank
     actor_user --- uc_update_user_bank
+    actor_user --- uc_delete_user_bank
     actor_user --- uc_list_user_banks
     actor_user --- uc_list_bank_cards
     actor_user --- uc_link_user_card
     actor_user --- uc_update_user_card
+    actor_user --- uc_delete_user_card
     actor_user --- uc_list_user_cards
     actor_admin --- uc_create_catalog_card
 ```
@@ -168,10 +231,12 @@ classDiagram
         -JsonWebTokenService _jsonWebTokenService
         +PostUserBanks(authorization: string, request: PostUserBanksRequest) Task~IActionResult~
         +PutUserBanks(authorization: string, request: PutUserBanksRequest) Task~IActionResult~
+        +DeleteUserBanks(authorization: string, request: DeleteUserBanksRequest) Task~IActionResult~
         +GetUserBanks(authorization: string, request: GetUserBanksRequest) Task~IActionResult~
         +GetUserCard(authorization: string, request: GetUserCardRequest) Task~IActionResult~
         +PostUserCard(authorization: string, request: PostUserCardRequest) Task~IActionResult~
         +PutUserCard(authorization: string, request: PutUserCardRequest) Task~IActionResult~
+        +DeleteUserCard(authorization: string, request: DeleteUserCardRequest) Task~IActionResult~
         +GetUserDetails(authorization: string, request: GetUserDetailsRequest) Task~IActionResult~
     }
 
@@ -179,15 +244,19 @@ classDiagram
         <<interface>>
         +PostUserBanks(request: PostUserBanksRequest) Task~IActionResult~
         +PutUserBanks(request: PutUserBanksRequest) Task~IActionResult~
+        +DeleteUserBanks(request: DeleteUserBanksRequest) Task~IActionResult~
         +GetUserBanks(request: GetUserBanksRequest) Task~IActionResult~
         +GetUserCard(request: GetUserCardRequest) Task~IActionResult~
         +PostUserCard(request: PostUserCardRequest) Task~IActionResult~
         +PutUserCard(request: PutUserCardRequest) Task~IActionResult~
+        +DeleteUserCard(request: DeleteUserCardRequest) Task~IActionResult~
         +PostUserGoal(request: PostUserGoalRequest) Task~IActionResult~
         +PatchUserGoal(request: PatchUserGoalRequest) Task~IActionResult~
+        +DeleteUserGoal(request: DeleteUserGoalRequest) Task~IActionResult~
         +GetUserGoal(request: GetUserGoalRequest) Task~IActionResult~
         +PostUserCategory(request: PostUserCategoryRequest) Task~IActionResult~
         +PatchUserCategory(request: PatchUserCategoryRequest) Task~IActionResult~
+        +DeleteUserCategory(request: DeleteUserCategoryRequest) Task~IActionResult~
         +GetUserCategory(request: GetUserCategoryRequest) Task~IActionResult~
         +GetUserDetails(request: GetUserDetailsRequest) Task~IActionResult~
     }
@@ -199,9 +268,12 @@ classDiagram
         -UserBankCardModel _userBankCardModel
         -BankModel _bankModel
         -BankCardModel _bankCardModel
+        -TransactionModel _transactionModel
         +PutUserBanks(request: PutUserBanksRequest) Task~IActionResult~
+        +DeleteUserBanks(request: DeleteUserBanksRequest) Task~IActionResult~
         +PostUserCard(request: PostUserCardRequest) Task~IActionResult~
         +PutUserCard(request: PutUserCardRequest) Task~IActionResult~
+        +DeleteUserCard(request: DeleteUserCardRequest) Task~IActionResult~
         +GetUserCard(request: GetUserCardRequest) Task~IActionResult~
         +GetUserDetails(request: GetUserDetailsRequest) Task~IActionResult~
     }
@@ -212,6 +284,8 @@ classDiagram
         -CoreReplica _CoreReplicaNodeDatabase
         +GetUserBankByUserAndBankAsync(userId: int, bankId: int) Task~UserBankEntity?~
         +UpdateUserBankAsync(userId: int, bankId: int, nickName: string) Task~bool~
+        +GetActiveUserBanksByUserAndNickNameAsync(userId: int, nickName: string) Task~List~UserBankEntity~~
+        +InactivateUserBanksByIdsAsync(userId: int, userBankIds: List~int~) Task~bool~
     }
 
     class UserBankEntity {
@@ -282,7 +356,18 @@ classDiagram
         +GetUserBankCardByCardIdAndUserId(card_id: int, user_id: int) Task~UserBankCardEntity~
         +GetUserBankCardByIdAndUserIdAsync(id: int, userId: int) Task~UserBankCardEntity?~
         +UpdateUserBankCardAsync(id: int, userId: int, cardUserName: string, expireAt: DateTime) Task~bool~
+        +InactivateUserBankCardAsync(id: int, userId: int) Task~bool~
+        +GetActiveUserBankCardIdsByUserAndBankIdsAsync(userId: int, bankIds: List~int~) Task~List~int~~
+        +InactivateUserBankCardsByIdsAsync(userId: int, userBankCardIds: List~int~) Task~int~
         +GetUserBankCard(page: int, pageSize: int, bankId: int?, userId: int, active: bool, flag: string?) Task~Tuple~
+    }
+
+    class TransactionModel {
+        <<repository>>
+        -CoreOrigin _CoreMainNodeDatabase
+        -CoreReplica _CoreReplicaNodeDatabase
+        +CancelTransactionsByUserAndCardIdAsync(userId: int, cardId: int) Task~int~
+        +CancelTransactionsByUserBankOrCardIdsAsync(userId: int, userBankIds: List~int~, userBankCardIds: List~int~) Task~int~
     }
 
     class UserBankCardEntity {
@@ -329,12 +414,48 @@ classDiagram
         +string Message
     }
 
+    class DeleteUserBanksRequest {
+        <<dto>>
+        +string BankName
+    }
+
+    class DeleteUserBanksValidatorAsync {
+        <<validator>>
+        +ValidateAsync(request: DeleteUserBanksRequest) Task~ValidationResult~
+    }
+
+    class DeleteUserBanksResponse {
+        <<dto>>
+        +int Code
+        +string Message
+    }
+
+    class DeleteUserCardRequest {
+        <<dto>>
+        +int UserBankCardId
+    }
+
+    class DeleteUserCardValidatorAsync {
+        <<validator>>
+        +ValidateAsync(request: DeleteUserCardRequest) Task~ValidationResult~
+    }
+
+    class DeleteUserCardResponse {
+        <<dto>>
+        +int Code
+        +string Message
+    }
+
     class EnumErrosApi {
         <<enumeration>>
         +PUTUSERBANKSASYNC_CORESERVICE_400_EMPTY_EMAIL = 205
         +PUTUSERBANKSASYNC_CORESERVICE_200_UPDATED = 213
         +PUTUSERCARDASYNC_CORESERVICE_400_EMPTY_EMAIL = 214
         +PUTUSERCARDASYNC_CORESERVICE_200_UPDATED = 223
+        +DELETEUSERBANKSASYNC_CORESERVICE_400_EMPTY_EMAIL = 286
+        +DELETEUSERBANKSASYNC_CORESERVICE_200_DELETED = 293
+        +DELETEUSERCARDASYNC_CORESERVICE_400_EMPTY_EMAIL = 294
+        +DELETEUSERCARDASYNC_CORESERVICE_200_DELETED = 300
     }
 
     UserController --> ICoreUserService : delegates
@@ -342,12 +463,19 @@ classDiagram
     CoreUserService --> UserModel : uses
     CoreUserService --> UserBankModel : uses
     CoreUserService --> UserBankCardModel : uses
+    CoreUserService --> TransactionModel : cancels cascade
     CoreUserService ..> PutUserBanksRequest : receives
     CoreUserService ..> PutUserBanksValidatorAsync : validates with
     CoreUserService ..> PutUserBanksResponse : returns
+    CoreUserService ..> DeleteUserBanksRequest : receives
+    CoreUserService ..> DeleteUserBanksValidatorAsync : validates with
+    CoreUserService ..> DeleteUserBanksResponse : returns
     CoreUserService ..> PutUserCardRequest : receives
     CoreUserService ..> PutUserCardValidatorAsync : validates with
     CoreUserService ..> PutUserCardResponse : returns
+    CoreUserService ..> DeleteUserCardRequest : receives
+    CoreUserService ..> DeleteUserCardValidatorAsync : validates with
+    CoreUserService ..> DeleteUserCardResponse : returns
     CoreUserService ..> EnumErrosApi : maps codes
     CoreUserService ..> GetUserDetailsRequest : receives
     CoreUserService ..> GetUserDetailsValidatorAsync : validates with

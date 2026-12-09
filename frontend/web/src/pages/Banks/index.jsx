@@ -1,14 +1,28 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { useState, useEffect, useCallback } from 'react';
 import BanksView from './View';
-import { getCatalogBanks, getUserBanks, createUserBank, updateUserBank } from './api';
+import {
+  getCatalogBanks,
+  getUserBanks,
+  createUserBank,
+  updateUserBank,
+  deleteUserBank,
+} from './api';
 import {
   resolveUserBankId,
   validateBankNickname,
   buildPutUserBankPayload,
+  resolveDeleteBankName,
+  buildDeleteUserBankParams,
 } from './helpers';
 
-export { resolveUserBankId, validateBankNickname, buildPutUserBankPayload };
+export {
+  resolveUserBankId,
+  validateBankNickname,
+  buildPutUserBankPayload,
+  resolveDeleteBankName,
+  buildDeleteUserBankParams,
+};
 
 /**
  * Extract array items safely from standard or paginated Core API responses.
@@ -66,6 +80,10 @@ const Banks = () => {
   const [editFormData, setEditFormData] = useState({ nickname: '' });
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [editFeedback, setEditFeedback] = useState(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deletingBank, setDeletingBank] = useState(null);
+  const [deleteSubmitting, setDeleteSubmitting] = useState(false);
+  const [deleteFeedback, setDeleteFeedback] = useState(null);
   const [notification, setNotification] = useState({
     open: false,
     severity: 'success',
@@ -168,6 +186,58 @@ const Banks = () => {
     setNotification((prev) => ({ ...prev, open: false }));
   };
 
+  const handleOpenDeleteModal = (bank) => {
+    setDeletingBank(bank);
+    setDeleteFeedback(null);
+    setDeleteModalOpen(true);
+  };
+
+  const handleCloseDeleteModal = () => {
+    if (deleteSubmitting) return;
+    setDeleteModalOpen(false);
+    setDeletingBank(null);
+    setDeleteFeedback(null);
+  };
+
+  const handleConfirmDelete = async () => {
+    const bankName = resolveDeleteBankName(deletingBank);
+    if (!bankName) {
+      setDeleteFeedback({
+        type: 'error',
+        message: 'Unable to resolve the nickname for this bank account.',
+      });
+      return;
+    }
+
+    try {
+      setDeleteSubmitting(true);
+      setDeleteFeedback(null);
+      const response = await deleteUserBank(bankName);
+      if (response?.status >= 400 || response?.data?.error || response?.data?.success === false) {
+        const apiMsg = response?.data?.messages?.[0] || 'Failed to remove bank account.';
+        setDeleteFeedback({ type: 'error', message: apiMsg });
+        return;
+      }
+      const successMsg = extractSuccessMessage(
+        response,
+        'User bank account removed successfully.'
+      );
+      setDeleteModalOpen(false);
+      setDeletingBank(null);
+      setNotification({
+        open: true,
+        severity: 'success',
+        message: successMsg,
+      });
+      await fetchAll();
+    } catch (err) {
+      const apiMsg = err.response?.data?.messages?.[0] || 'Failed to remove bank account.';
+      setDeleteFeedback({ type: 'error', message: apiMsg });
+    } finally {
+      setDeleteSubmitting(false);
+    }
+  };
+
   const handleEditSubmit = async () => {
     const nicknameError = validateBankNickname(editFormData.nickname);
     if (nicknameError) {
@@ -233,6 +303,13 @@ const Banks = () => {
       onCloseEditModal={handleCloseEditModal}
       onEditFormChange={handleEditFormChange}
       onEditSubmit={handleEditSubmit}
+      deleteModalOpen={deleteModalOpen}
+      deletingBank={deletingBank}
+      deleteSubmitting={deleteSubmitting}
+      deleteFeedback={deleteFeedback}
+      onOpenDeleteModal={handleOpenDeleteModal}
+      onCloseDeleteModal={handleCloseDeleteModal}
+      onConfirmDelete={handleConfirmDelete}
       notification={notification}
       onCloseNotification={handleCloseNotification}
     />

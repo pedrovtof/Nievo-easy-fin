@@ -83,5 +83,29 @@ namespace NievoEasyFin.Application.Interfaces.Services
         /// </summary>
         /// <param name="request">PatchUserCategoryRequest</param>
         Task<IActionResult> PatchUserCategory([FromBody] PatchUserCategoryRequest request);
+
+        /// <summary>
+        /// Inactivates an active user bank account and cascades removal to linked cards and transactions.
+        /// </summary>
+        /// <param name="request">DeleteUserBanksRequest</param>
+        Task<IActionResult> DeleteUserBanks([FromQuery] DeleteUserBanksRequest request);
+
+        /// <summary>
+        /// Inactivates an active user bank card and cancels linked payment transactions.
+        /// </summary>
+        /// <param name="request">DeleteUserCardRequest</param>
+        Task<IActionResult> DeleteUserCard([FromQuery] DeleteUserCardRequest request);
+
+        /// <summary>
+        /// Inactivates an active user financial goal and cascades inactivation to linked categories and subcategories.
+        /// </summary>
+        /// <param name="request">DeleteUserGoalRequest</param>
+        Task<IActionResult> DeleteUserGoal([FromQuery] DeleteUserGoalRequest request);
+
+        /// <summary>
+        /// Inactivates an active user category and cascades inactivation to all active descendant subcategories.
+        /// </summary>
+        /// <param name="request">DeleteUserCategoryRequest</param>
+        Task<IActionResult> DeleteUserCategory([FromQuery] DeleteUserCategoryRequest request);
     }
 }

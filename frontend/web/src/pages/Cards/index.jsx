@@ -5,6 +5,7 @@ import {
   getUserCards,
   createUserCard,
   updateUserCard,
+  deleteUserCard,
   getCatalogBankCards,
   getCatalogBanks,
   getCardTypes,
@@ -15,6 +16,8 @@ import {
   isFutureCardDate,
   validateEditCardForm,
   buildPutUserCardPayload,
+  canDeleteUserCard,
+  buildDeleteUserCardParams,
 } from './helpers';
 
 export {
@@ -22,6 +25,8 @@ export {
   isFutureCardDate,
   validateEditCardForm,
   buildPutUserCardPayload,
+  canDeleteUserCard,
+  buildDeleteUserCardParams,
 };
 
 /**
@@ -94,6 +99,10 @@ const Cards = () => {
   });
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [editFeedback, setEditFeedback] = useState(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deletingCard, setDeletingCard] = useState(null);
+  const [deleteSubmitting, setDeleteSubmitting] = useState(false);
+  const [deleteFeedback, setDeleteFeedback] = useState(null);
   const [notification, setNotification] = useState({
     open: false,
     severity: 'success',
@@ -236,6 +245,56 @@ const Cards = () => {
     setNotification((prev) => ({ ...prev, open: false }));
   };
 
+  const handleOpenDeleteModal = (card) => {
+    if (!canDeleteUserCard(card)) return;
+    setDeletingCard(card);
+    setDeleteFeedback(null);
+    setDeleteModalOpen(true);
+  };
+
+  const handleCloseDeleteModal = () => {
+    if (deleteSubmitting) return;
+    setDeleteModalOpen(false);
+    setDeletingCard(null);
+    setDeleteFeedback(null);
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!canDeleteUserCard(deletingCard)) {
+      setDeleteFeedback({
+        type: 'error',
+        message: 'Unable to remove this wallet card because it is inactive or missing an identifier.',
+      });
+      return;
+    }
+
+    try {
+      setDeleteSubmitting(true);
+      setDeleteFeedback(null);
+      const { user_bank_card_id: cardId } = buildDeleteUserCardParams(deletingCard);
+      const response = await deleteUserCard(cardId);
+      if (response?.status >= 400 || response?.data?.error || response?.data?.success === false) {
+        const msg = response?.data?.messages?.[0] || 'Failed to remove wallet card.';
+        setDeleteFeedback({ type: 'error', message: msg });
+        return;
+      }
+      const successMsg = extractSuccessMessage(response, 'User bank card removed successfully.');
+      setDeleteModalOpen(false);
+      setDeletingCard(null);
+      setNotification({
+        open: true,
+        severity: 'success',
+        message: successMsg,
+      });
+      await fetchWalletCards();
+    } catch (err) {
+      const msg = err.response?.data?.messages?.[0] || 'Failed to remove wallet card.';
+      setDeleteFeedback({ type: 'error', message: msg });
+    } finally {
+      setDeleteSubmitting(false);
+    }
+  };
+
   const handleEditSubmit = async () => {
     const validationError = validateEditCardForm(editFormData);
     if (validationError) {
@@ -298,6 +357,13 @@ const Cards = () => {
       onCloseEditModal={handleCloseEditModal}
       onEditFormChange={handleEditFormChange}
       onEditSubmit={handleEditSubmit}
+      deleteModalOpen={deleteModalOpen}
+      deletingCard={deletingCard}
+      deleteSubmitting={deleteSubmitting}
+      deleteFeedback={deleteFeedback}
+      onOpenDeleteModal={handleOpenDeleteModal}
+      onCloseDeleteModal={handleCloseDeleteModal}
+      onConfirmDelete={handleConfirmDelete}
       notification={notification}
       onCloseNotification={handleCloseNotification}
     />

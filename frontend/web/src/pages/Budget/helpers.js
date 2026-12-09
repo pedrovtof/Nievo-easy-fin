@@ -124,3 +124,13 @@ export const validateEditGoalForm = (
 
   return null;
 };
+
+/**
+ * Builds the query parameter object for DELETE /api/public/v1/User/goal.
+ *
+ * @param {Object} goal - Financial goal record selected for removal.
+ * @returns {{ id: number }} Normalized query parameter object.
+ */
+export const buildDeleteUserGoalParams = (goal) => ({
+  id: Number(goal?.id),
+});

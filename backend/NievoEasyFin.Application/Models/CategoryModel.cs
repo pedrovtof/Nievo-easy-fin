@@ -100,6 +100,43 @@ namespace NievoEasyFin.Application.Models
         }
 
         /// <summary>
+        /// Retrieves all active category hierarchy nodes for a user in a single query for subtree traversal.
+        /// </summary>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <returns>List of tuples containing each active category ID, linked goal ID, and parent category ID.</returns>
+        public async Task<List<(int Id, int? GoalId, int? ParentCategory)>> GetActiveCategoryHierarchyNodesByUserIdAsync(int userId)
+        {
+            var nodes = await _CoreReplicaNodeDatabase.Category
+                .AsNoTracking()
+                .Where(x => x.UserId == userId && x.Active == true)
+                .Select(x => new { x.Id, x.GoalId, x.ParentCategory })
+                .ToListAsync();
+
+            return nodes.Select(x => (x.Id, x.GoalId, x.ParentCategory)).ToList();
+        }
+
+        /// <summary>
+        /// Inactivates all active user categories whose identifiers are contained in the provided list.
+        /// </summary>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <param name="categoryIds">Identifiers of categories to inactivate.</param>
+        /// <returns>Number of affected category records.</returns>
+        public async Task<int> InactivateCategoriesByIdsAsync(int userId, List<int> categoryIds)
+        {
+            if (categoryIds.Count == 0)
+                return 0;
+
+            DateTime now = DateTime.Now;
+
+            return await _CoreMainNodeDatabase.Category
+                .Where(x => x.UserId == userId && categoryIds.Contains(x.Id) && x.Active == true)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.Active, false)
+                    .SetProperty(x => x.UpdatedAt, now)
+                );
+        }
+
+        /// <summary>
         /// Create a category
         /// </summary>
         /// <param name="name">str</param>
