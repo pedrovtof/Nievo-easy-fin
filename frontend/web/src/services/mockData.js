@@ -31,12 +31,12 @@ let mockCatalogBankCards = [
   { id: 4, bank: 'Inter', bank_id: 4, card_type: 'Multiple', card_type_id: 3, card_name: 'Inter Black', card_flag: 'Mastercard' },
 ];
 
-let mockUserBanks = [
-  { id: 1, bank_id: 1, name: 'Itaú Unibanco', nick_name: 'Main Checking Account', bank_type: 'Checking / Retail' },
-  { id: 2, bank_id: 2, name: 'Nubank', nick_name: 'Daily Reserve', bank_type: 'Digital Bank' },
-];
+const createInitialMockUserBanks = () => ([
+  { id: 1, bank_id: 1, name: 'Itaú Unibanco', nick_name: 'Main Checking Account', bank_type: 'Checking / Retail', active: true },
+  { id: 2, bank_id: 2, name: 'Nubank', nick_name: 'Daily Reserve', bank_type: 'Digital Bank', active: true },
+]);
 
-let mockUserBankCards = [
+const createInitialMockUserBankCards = () => ([
   {
     user_bank_card_id: 1,
     user_bank_card_nickname: 'Personal Black Card',
@@ -59,9 +59,9 @@ let mockUserBankCards = [
     bank_card_type: 'Multiple',
     bank_card_flag: 'Mastercard',
   },
-];
+]);
 
-let mockUserGoals = [
+const createInitialMockUserGoals = () => ([
   {
     id: 1,
     name: 'Emergency Reserve',
@@ -95,9 +95,9 @@ let mockUserGoals = [
     created_at: '2026-03-01T10:00:00Z',
     updated_at: '2026-03-01T10:00:00Z',
   },
-];
+]);
 
-let mockUserCategories = [
+const createInitialMockUserCategories = () => ([
   {
     id: '1',
     name: 'Groceries & Market',
@@ -142,12 +142,17 @@ let mockUserCategories = [
     created_at: '2026-02-10T12:00:00Z',
     updated_at: '2026-02-10T12:00:00Z',
   },
-];
+]);
+
+let mockUserBanks = createInitialMockUserBanks();
+let mockUserBankCards = createInitialMockUserBankCards();
+let mockUserGoals = createInitialMockUserGoals();
+let mockUserCategories = createInitialMockUserCategories();
 
 let mockTransactionStatuses = [
   { id: 1, name: 'Completed', description: 'Payment settled and confirmed', active: true },
   { id: 2, name: 'Pending', description: 'Scheduled or awaiting clearing', active: true },
-  { id: 3, name: 'Cancelled', description: 'Transaction voided or refunded', active: true },
+  { id: 3, name: 'Cancelado', description: 'Transaction cancelled', active: true },
 ];
 
 let mockTransactionSituations = [
@@ -167,7 +172,7 @@ let mockSchedulers = [
   { id: 3, name: 'Weekly', description: 'Repeats every week', active: true, cron_tab: '0 0 * * 1' },
 ];
 
-let mockPaymentTransactions = [
+const createInitialMockPaymentTransactions = () => ([
   {
     id: 'a1b2c3d4-0001-4000-8000-000000000001',
     name: 'Whole Foods Market',
@@ -216,7 +221,9 @@ let mockPaymentTransactions = [
     bank_name: 'Nubank',
     created_at: '2026-11-08T10:00:00Z',
   },
-];
+]);
+
+let mockPaymentTransactions = createInitialMockPaymentTransactions();
 
 export const mockResponses = {
   loginSuccess: (user) => ({
@@ -265,6 +272,51 @@ const parseBody = (data) => {
   return data;
 };
 
+/**
+ * Collects a starting set of category IDs together with all active descendant subcategory IDs
+ * recursively using breadth-first traversal so cycle-safe cascading inactivation can be applied.
+ *
+ * @param {Array<number|string>} seedIds - Initial category identifiers to traverse from.
+ * @returns {Set<number>} Set containing all seed IDs and their recursive descendant IDs.
+ */
+const collectDescendantCategoryIds = (seedIds) => {
+  const visited = new Set();
+  const queue = [];
+
+  for (const rawId of seedIds) {
+    const numId = Number(rawId);
+    if (Number.isInteger(numId) && numId > 0 && !visited.has(numId)) {
+      visited.add(numId);
+      queue.push(numId);
+    }
+  }
+
+  while (queue.length > 0) {
+    const parentId = queue.shift();
+    for (const cat of mockUserCategories) {
+      const catId = Number(cat.id);
+      if (Number(cat.parent_category) === parentId && !visited.has(catId)) {
+        visited.add(catId);
+        queue.push(catId);
+      }
+    }
+  }
+
+  return visited;
+};
+
+/**
+ * Resets all mutable in-memory mock collections back to their initial seed state.
+ * Primarily used by automated tests to keep scenarios isolated and deterministic.
+ */
+export const resetMockState = () => {
+  mockUserBanks = createInitialMockUserBanks();
+  mockUserBankCards = createInitialMockUserBankCards();
+  mockUserGoals = createInitialMockUserGoals();
+  mockUserCategories = createInitialMockUserCategories();
+  mockPaymentTransactions = createInitialMockPaymentTransactions();
+};
+
 export const getMockState = () => ({
   users: mockUsers.map(u => ({ email: u.email, password: u.password })),
   dashboard: {
@@ -273,10 +325,10 @@ export const getMockState = () => ({
     expenses: mockResponses.dashboard.data.expenses,
   },
   counts: {
-    userBanks: mockUserBanks.length,
-    userCards: mockUserBankCards.length,
-    goals: mockUserGoals.length,
-    categories: mockUserCategories.length,
+    userBanks: mockUserBanks.filter(b => b.active !== false).length,
+    userCards: mockUserBankCards.filter(c => c.active !== false).length,
+    goals: mockUserGoals.filter(g => g.active !== false).length,
+    categories: mockUserCategories.filter(c => c.active !== false).length,
     transactions: mockPaymentTransactions.length,
   }
 });
@@ -433,7 +485,7 @@ export const setupMockAdapter = (apiClient, { forceMock = false } = {}) => {
           status: 200,
           data: {
             success: true,
-            data: mockUserBanks,
+            data: mockUserBanks.filter((ub) => ub.active !== false),
           },
         };
       } else if (method === 'post') {
@@ -445,7 +497,9 @@ export const setupMockAdapter = (apiClient, { forceMock = false } = {}) => {
         if (!catalogBank) {
           error.mockData = { status: 404, data: { success: false, messages: ['Selected bank institution was not found in the catalog.'] } };
         } else {
-          const exists = mockUserBanks.find(ub => ub.name.toLowerCase() === catalogBank.name.toLowerCase());
+          const exists = mockUserBanks.find(
+            ub => ub.active !== false && ub.name.toLowerCase() === catalogBank.name.toLowerCase()
+          );
           if (exists) {
             error.mockData = { status: 400, data: { success: false, messages: ['This bank account is already linked to your profile.'] } };
           } else {
@@ -455,6 +509,7 @@ export const setupMockAdapter = (apiClient, { forceMock = false } = {}) => {
               name: catalogBank.name,
               nick_name: body.nickname || `${catalogBank.name} Account`,
               bank_type: catalogBank.bank_type_name,
+              active: true,
             };
             mockUserBanks = [...mockUserBanks, newEntry];
             error.mockData = { status: 200, data: { success: true, data: 'User bank account linked successfully.' } };
@@ -464,7 +519,9 @@ export const setupMockAdapter = (apiClient, { forceMock = false } = {}) => {
         const body = parseBody(config.data);
         const trimmedNickname = String(body.nickname ?? '').trim();
         const bankIndex = mockUserBanks.findIndex(
-          (ub) => Number(ub.bank_id) === Number(body.bank_id) || Number(ub.id) === Number(body.bank_id)
+          (ub) =>
+            ub.active !== false &&
+            (Number(ub.bank_id) === Number(body.bank_id) || Number(ub.id) === Number(body.bank_id))
         );
         if (bankIndex === -1) {
           error.mockData = {
@@ -487,6 +544,67 @@ export const setupMockAdapter = (apiClient, { forceMock = false } = {}) => {
               data: { code: 200, message: 'User bank updated successfully.' },
             },
           };
+        }
+      } else if (method === 'delete') {
+        const bankName = String(params.bank_name ?? '').trim();
+        if (!bankName) {
+          error.mockData = {
+            status: 400,
+            data: { error: true, messages: ['Bank account nickname is required.'], errors: 1 },
+          };
+        } else {
+          const bankIndex = mockUserBanks.findIndex(
+            (ub) =>
+              ub.active !== false &&
+              String(ub.nick_name ?? '').trim().toLowerCase() === bankName.toLowerCase()
+          );
+          if (bankIndex === -1) {
+            error.mockData = {
+              status: 404,
+              data: { error: true, messages: ['Linked bank account not found.'], errors: 1 },
+            };
+          } else {
+            const targetBank = mockUserBanks[bankIndex];
+            const targetBankNickLower = String(targetBank.nick_name ?? '').trim().toLowerCase();
+            const targetBankNameLower = String(targetBank.name ?? '').trim().toLowerCase();
+
+            mockUserBanks = mockUserBanks.map((ub, idx) =>
+              idx === bankIndex ? { ...ub, active: false } : ub
+            );
+
+            const affectedCardNicknames = new Set();
+            mockUserBankCards = mockUserBankCards.map((card) => {
+              const belongsToBank =
+                Number(card.bank_id) === Number(targetBank.bank_id) ||
+                String(card.bank_name ?? '').trim().toLowerCase() === targetBankNameLower;
+              if (belongsToBank) {
+                affectedCardNicknames.add(
+                  String(card.user_bank_card_nickname ?? '').trim().toLowerCase()
+                );
+                return { ...card, active: false };
+              }
+              return card;
+            });
+
+            mockPaymentTransactions = mockPaymentTransactions.map((tx) => {
+              const txBankNick = String(tx.user_bank_nickname ?? '').trim().toLowerCase();
+              const txBankName = String(tx.bank_name ?? '').trim().toLowerCase();
+              const txCardName = String(tx.user_card_name ?? '').trim().toLowerCase();
+              const linkedToBank =
+                (targetBankNickLower && txBankNick === targetBankNickLower) ||
+                (targetBankNameLower && txBankName === targetBankNameLower) ||
+                (txCardName && affectedCardNicknames.has(txCardName));
+              return linkedToBank ? { ...tx, status: 'Cancelado' } : tx;
+            });
+
+            error.mockData = {
+              status: 200,
+              data: {
+                success: true,
+                data: { code: 293, message: 'User bank account removed successfully.' },
+              },
+            };
+          }
         }
       }
 
@@ -568,6 +686,48 @@ export const setupMockAdapter = (apiClient, { forceMock = false } = {}) => {
               data: { code: 200, message: 'User bank card updated successfully.' },
             },
           };
+        }
+      } else if (method === 'delete') {
+        const cardId = Number(params.user_bank_card_id);
+        if (!Number.isInteger(cardId) || cardId <= 0) {
+          error.mockData = {
+            status: 400,
+            data: { error: true, messages: ['Invalid user bank card identifier.'], errors: 1 },
+          };
+        } else {
+          const cardIndex = mockUserBankCards.findIndex(
+            (c) => Number(c.user_bank_card_id) === cardId && c.active !== false
+          );
+          if (cardIndex === -1) {
+            error.mockData = {
+              status: 404,
+              data: { error: true, messages: ['User bank card not found.'], errors: 1 },
+            };
+          } else {
+            const targetCard = mockUserBankCards[cardIndex];
+            const targetCardNickLower = String(targetCard.user_bank_card_nickname ?? '')
+              .trim()
+              .toLowerCase();
+
+            mockUserBankCards = mockUserBankCards.map((c, idx) =>
+              idx === cardIndex ? { ...c, active: false } : c
+            );
+
+            mockPaymentTransactions = mockPaymentTransactions.map((tx) => {
+              const txCardName = String(tx.user_card_name ?? '').trim().toLowerCase();
+              return targetCardNickLower && txCardName === targetCardNickLower
+                ? { ...tx, status: 'Cancelado' }
+                : tx;
+            });
+
+            error.mockData = {
+              status: 200,
+              data: {
+                success: true,
+                data: { code: 300, message: 'User bank card removed successfully.' },
+              },
+            };
+          }
         }
       }
 
@@ -676,6 +836,55 @@ export const setupMockAdapter = (apiClient, { forceMock = false } = {}) => {
               data: {
                 success: true,
                 data: { code: 200, message: 'User goal updated successfully.' },
+              },
+            };
+          }
+        }
+      } else if (method === 'delete') {
+        const goalId = Number(params.id);
+        if (!Number.isInteger(goalId) || goalId <= 0) {
+          error.mockData = {
+            status: 400,
+            data: { error: true, messages: ['Invalid goal identifier.'], errors: 1 },
+          };
+        } else {
+          const goalIndex = mockUserGoals.findIndex(
+            (g) => Number(g.id) === goalId && g.active !== false
+          );
+          if (goalIndex === -1) {
+            error.mockData = {
+              status: 404,
+              data: { error: true, messages: ['Goal not found.'], errors: 1 },
+            };
+          } else {
+            const targetGoal = mockUserGoals[goalIndex];
+            const targetGoalNameLower = String(targetGoal.name ?? '').trim().toLowerCase();
+            const now = new Date().toISOString();
+
+            mockUserGoals = mockUserGoals.map((g, idx) =>
+              idx === goalIndex ? { ...g, active: false, updated_at: now } : g
+            );
+
+            const directCategoryIds = mockUserCategories
+              .filter(
+                (c) =>
+                  c.active !== false &&
+                  String(c.goal_name ?? '').trim().toLowerCase() === targetGoalNameLower
+              )
+              .map((c) => Number(c.id));
+
+            const affectedCategoryIds = collectDescendantCategoryIds(directCategoryIds);
+            mockUserCategories = mockUserCategories.map((c) =>
+              affectedCategoryIds.has(Number(c.id))
+                ? { ...c, active: false, updated_at: now }
+                : c
+            );
+
+            error.mockData = {
+              status: 200,
+              data: {
+                success: true,
+                data: { code: 307, message: 'User goal removed successfully.' },
               },
             };
           }
@@ -829,6 +1038,41 @@ export const setupMockAdapter = (apiClient, { forceMock = false } = {}) => {
                 },
               };
             }
+          }
+        }
+      } else if (method === 'delete') {
+        const catId = Number(params.id);
+        if (!Number.isInteger(catId) || catId <= 0) {
+          error.mockData = {
+            status: 400,
+            data: { error: true, messages: ['Invalid category identifier.'], errors: 1 },
+          };
+        } else {
+          const catIndex = mockUserCategories.findIndex(
+            (c) => Number(c.id) === catId && c.active !== false
+          );
+          if (catIndex === -1) {
+            error.mockData = {
+              status: 404,
+              data: { error: true, messages: ['Category not found.'], errors: 1 },
+            };
+          } else {
+            const now = new Date().toISOString();
+            const affectedCategoryIds = collectDescendantCategoryIds([catId]);
+
+            mockUserCategories = mockUserCategories.map((c) =>
+              affectedCategoryIds.has(Number(c.id))
+                ? { ...c, active: false, updated_at: now }
+                : c
+            );
+
+            error.mockData = {
+              status: 200,
+              data: {
+                success: true,
+                data: { code: 314, message: 'User category removed successfully.' },
+              },
+            };
           }
         }
       }
@@ -1064,6 +1308,46 @@ export const setupMockAdapter = (apiClient, { forceMock = false } = {}) => {
                 data: { code: 200, message: 'Payment transaction updated successfully.' },
               },
             };
+          }
+        }
+      } else if (method === 'delete') {
+        const txId = String(params.id ?? '').trim();
+        if (!txId) {
+          error.mockData = {
+            status: 400,
+            data: { error: true, messages: ['Transaction identifier is required.'], errors: 1 },
+          };
+        } else {
+          const txIndex = mockPaymentTransactions.findIndex((t) => String(t.id) === txId);
+          if (txIndex === -1) {
+            error.mockData = {
+              status: 404,
+              data: { error: true, messages: ['Payment transaction not found.'], errors: 1 },
+            };
+          } else {
+            const currentTx = mockPaymentTransactions[txIndex];
+            const currentStatus = String(currentTx.status ?? '').trim().toLowerCase();
+            if (currentStatus === 'cancelado' || currentStatus === 'cancelled') {
+              error.mockData = {
+                status: 400,
+                data: {
+                  error: true,
+                  messages: ['Payment transaction is already cancelled.'],
+                  errors: 1,
+                },
+              };
+            } else {
+              mockPaymentTransactions = mockPaymentTransactions.map((t, idx) =>
+                idx === txIndex ? { ...t, status: 'Cancelado' } : t
+              );
+              error.mockData = {
+                status: 200,
+                data: {
+                  success: true,
+                  data: { code: 322, message: 'Payment transaction cancelled successfully.' },
+                },
+              };
+            }
           }
         }
       }

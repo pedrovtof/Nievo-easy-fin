@@ -8,8 +8,10 @@ import {
   isFutureCardDate,
   validateEditCardForm,
   buildPutUserCardPayload,
+  canDeleteUserCard,
+  buildDeleteUserCardParams,
 } from './helpers.js';
-import { setupMockAdapter } from '../../services/mockData.js';
+import { setupMockAdapter, resetMockState } from '../../services/mockData.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -95,4 +97,74 @@ test('Mock interceptor supports PUT /api/public/v1/User/bank-card and enforces f
   });
   assert.equal(pastRes.status, 400);
   assert.equal(pastRes.data.error, true);
+  resetMockState();
+});
+
+test('Cards API service exposes deleteUserCard calling DELETE /api/public/v1/User/bank-card with user_bank_card_id query param', () => {
+  const apiSource = fs.readFileSync(path.join(__dirname, 'api.js'), 'utf-8');
+  assert.match(apiSource, /export const deleteUserCard\s*=/);
+  assert.match(apiSource, /coreApi\.delete\(['"]\/api\/public\/v1\/User\/bank-card['"],\s*\{\s*params:\s*\{\s*user_bank_card_id:\s*Number\(userBankCardId\)\s*\},?\s*\}\)/);
+});
+
+test('Cards delete helpers restrict removal to active cards with valid IDs', () => {
+  assert.equal(canDeleteUserCard({ user_bank_card_id: 1, active: true }), true);
+  assert.equal(canDeleteUserCard({ user_bank_card_id: 2 }), true);
+  assert.equal(canDeleteUserCard({ user_bank_card_id: 2, active: false }), false);
+  assert.equal(canDeleteUserCard({ user_bank_card_id: 0, active: true }), false);
+  assert.deepEqual(buildDeleteUserCardParams({ user_bank_card_id: '2' }), { user_bank_card_id: 2 });
+});
+
+test('Cards View renders trash icon only for active cards and wires EntityDeleteModal', () => {
+  const viewSource = fs.readFileSync(path.join(__dirname, 'View.jsx'), 'utf-8');
+  assert.match(viewSource, /DeleteOutlineIcon/);
+  assert.match(viewSource, /canDeleteUserCard\(card\)/);
+  assert.match(viewSource, /onOpenDeleteModal\(card\)/);
+  assert.match(viewSource, /<EntityDeleteModal[\s\S]*?description=\{t\('Cards\.deleteDescription'\)\}/);
+});
+
+test('Mock interceptor supports DELETE /api/public/v1/User/bank-card and cancels linked transactions', async () => {
+  resetMockState();
+  const client = createMockClient();
+
+  const badReq = await client.request({
+    method: 'delete',
+    url: '/api/public/v1/User/bank-card',
+    params: { user_bank_card_id: 0 },
+  });
+  assert.equal(badReq.status, 400);
+
+  const deleteRes = await client.request({
+    method: 'delete',
+    url: '/api/public/v1/User/bank-card',
+    params: { user_bank_card_id: 2 },
+  });
+  assert.equal(deleteRes.status, 200);
+  assert.equal(deleteRes.data.success, true);
+  assert.equal(deleteRes.data.data.code, 300);
+  assert.equal(deleteRes.data.data.message, 'User bank card removed successfully.');
+
+  // Card 2 no longer appears in active wallet cards
+  const activeCards = await client.request({
+    method: 'get',
+    url: '/api/public/v1/User/bank-card',
+    params: { active: true },
+  });
+  assert.equal(activeCards.data.data.items.some((c) => c.user_bank_card_id === 2), false);
+  assert.equal(activeCards.data.data.items.some((c) => c.user_bank_card_id === 1), true);
+
+  // Transaction linked to card 2 is cancelled, while other transactions stay unchanged
+  const txRes = await client.request({ method: 'get', url: '/api/public/v1/Payment' });
+  const tx1 = txRes.data.data.items.find((t) => t.id === 'a1b2c3d4-0001-4000-8000-000000000001');
+  const tx3 = txRes.data.data.items.find((t) => t.id === 'a1b2c3d4-0003-4000-8000-000000000003');
+  assert.equal(tx3.status, 'Cancelado');
+  assert.equal(tx1.status, 'Completed');
+
+  // Re-deleting inactivated card returns 404
+  const notFound = await client.request({
+    method: 'delete',
+    url: '/api/public/v1/User/bank-card',
+    params: { user_bank_card_id: 2 },
+  });
+  assert.equal(notFound.status, 404);
+  resetMockState();
 });

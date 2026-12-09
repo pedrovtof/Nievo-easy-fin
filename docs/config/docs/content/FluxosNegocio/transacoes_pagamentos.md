@@ -129,6 +129,31 @@ flowchart TD
     check_rows_pt -->|"Sim"| end_ok_pt(["Fim: HTTP 200 OK - PatchPaymentTransactionResponse code 285"])
 ```
 
+### 2.3 Fluxo de Decisão — Cancelamento de Transação (`DELETE /api/public/v1/Payment`)
+
+Como a tabela `payment.transaction` não possui coluna `active` (decisão de modelagem para preservar histórico contábil sem migração adicional), a remoção lógica de uma transação é realizada alterando `transaction_status_id` para `5` (`EnumTransactionStatus.CANCELADO`) e atualizando `updated_at`. Transações já canceladas são bloqueadas com `400 Bad Request`, e `GET /api/public/v1/Payment` continua exibindo transações `Cancelado` com destaque visual.
+
+```mermaid
+flowchart TD
+    start_del_tx(["Início: Usuário solicita cancelamento de transação"]) --> input_del_tx[/"Recebe DELETE /api/public/v1/Payment?id=UUID com Token JWT"/]
+    input_del_tx --> val_del_tx{"Parâmetros válidos no DeletePaymentTransactionValidatorAsync? (email válido e id != Guid.Empty)"}
+    val_del_tx -->|"Não"| err_400_del_tx(["Fim: HTTP 400 Bad Request - Códigos 315..317"])
+    val_del_tx -->|"Sim"| check_user_dt{"Usuário existe em user_details.user?"}
+
+    check_user_dt -->|"Não"| err_404_user_dt(["Fim: HTTP 404 Not Found - 318 USER_NOT_FOUND"])
+    check_user_dt -->|"Sim"| check_tx_dt{"Transação encontrada via AsNoTracking() para id e user_id em payment.transaction?"}
+
+    check_tx_dt -->|"Não"| err_404_tx_dt(["Fim: HTTP 404 Not Found - 319 TRANSACTION_NOT_FOUND"])
+    check_tx_dt -->|"Sim"| check_already_can{"existingTransaction.TransactionStatusId == EnumTransactionStatus.CANCELADO (5)?"}
+
+    check_already_can -->|"Sim"| err_400_can(["Fim: HTTP 400 Bad Request - 320 ALREADY_CANCELLED"])
+    check_already_can -->|"Não"| exec_cancel[("Executa TransactionModel.CancelPaymentTransactionAsync em CoreOrigin (transaction_status_id = 5, updated_at)")]
+
+    exec_cancel --> check_rows_dt{"rowsAffected > 0?"}
+    check_rows_dt -->|"Não"| err_400_dt(["Fim: HTTP 400 Bad Request - 321 NOT_DELETED"])
+    check_rows_dt -->|"Sim"| end_ok_del_tx(["Fim: HTTP 200 OK - DeletePaymentTransactionResponse code 322 (visível no GET como Cancelado)"])
+```
+
 ---
 
 ## 🎯 3. Casos de Uso (Use Case Diagram — Módulo Payment)
@@ -144,6 +169,9 @@ flowchart LR
         uc_filter_situation(["Filtrar Transações por Situação (transaction_situation_id)"])
         uc_create_transaction(["Registrar Nova Transação Financeira"])
         uc_update_transaction(["Atualizar Transação Financeira (PATCH Parcial)"])
+        uc_delete_transaction(["Cancelar Transação Financeira"])
+        uc_block_double_cancel(["Bloquear Cancelamento Duplicado (Status Cancelado)"])
+        uc_keep_cancelled_history(["Preservar Transações Canceladas no Histórico GET"])
         uc_clear_card_scheduler(["Omitir ou Remover Vínculo de Cartão ou Recorrência (EnumSchedulerType.DEFAULT = 0)"])
         uc_validate_situation(["Validar Situação da Transação (payment.transaction_situation)"])
         uc_apply_sign(["Aplicar Sinal Contábil por Situação (+ Entrada / - Saída)"])
@@ -157,6 +185,8 @@ flowchart LR
         uc_create_transaction -.->|"<<include>>"| uc_list_metadata
         uc_update_transaction -.->|"<<include>>"| uc_validate_situation
         uc_update_transaction -.->|"<<include>>"| uc_apply_sign
+        uc_delete_transaction -.->|"<<include>>"| uc_block_double_cancel
+        uc_delete_transaction -.->|"<<include>>"| uc_keep_cancelled_history
     end
 
     actor_user --- uc_list_situations
@@ -164,6 +194,7 @@ flowchart LR
     actor_user --- uc_list_transactions
     actor_user --- uc_create_transaction
     actor_user --- uc_update_transaction
+    actor_user --- uc_delete_transaction
 ```
 
 ---
@@ -180,6 +211,7 @@ classDiagram
         -JsonWebTokenService _jsonWebTokenService
         +PostPaymentTransaction(authorization: string, request: PostPaymentTransactionRequest) Task~IActionResult~
         +PatchPaymentTransaction(authorization: string, request: PatchPaymentTransactionRequest) Task~IActionResult~
+        +DeletePaymentTransaction(authorization: string, request: DeletePaymentTransactionRequest) Task~IActionResult~
         +GetPaymentTransaction(authorization: string, request: GetPaymentTransactionRequest) Task~IActionResult~
         +GetPaymentTransactionStatus(authorization: string, request: GetPaymentTransactionStatusRequest) Task~IActionResult~
         +GetPaymentTransactionType(authorization: string, request: GetPaymentTransactionTypeRequest) Task~IActionResult~
@@ -191,6 +223,7 @@ classDiagram
         <<interface>>
         +PostPaymentTransaction(request: PostPaymentTransactionRequest) Task~IActionResult~
         +PatchPaymentTransaction(request: PatchPaymentTransactionRequest) Task~IActionResult~
+        +DeletePaymentTransaction(request: DeletePaymentTransactionRequest) Task~IActionResult~
         +GetPaymentTransaction(request: GetPaymentTransactionRequest) Task~IActionResult~
         +GetPaymentTransactionStatus(request: GetPaymentTransactionStatusRequest) Task~IActionResult~
         +GetPaymentTransactionType(request: GetPaymentTransactionTypeRequest) Task~IActionResult~
@@ -211,6 +244,7 @@ classDiagram
         -TransactionSituationModel _transactionSituationModel
         +PostPaymentTransaction(request: PostPaymentTransactionRequest) Task~IActionResult~
         +PatchPaymentTransaction(request: PatchPaymentTransactionRequest) Task~IActionResult~
+        +DeletePaymentTransaction(request: DeletePaymentTransactionRequest) Task~IActionResult~
         +GetPaymentTransaction(request: GetPaymentTransactionRequest) Task~IActionResult~
         +GetPaymentTransactionSituation(request: GetPaymentTransactionSituationRequest) Task~IActionResult~
     }
@@ -222,6 +256,9 @@ classDiagram
         +CreatePaymentTransaction(name: string, description: string, user_id: int, transaction_status: int, transaction_type: int, category: int, pay_date: DateTime, amount: decimal, card: int?, bank: int, scheduler: int?, transaction_situation: int) Task~TransactionEntity~
         +GetPaymentTransactionByIdAndUserIdAsync(id: Guid, userId: int) Task~TransactionEntity?~
         +UpdatePaymentTransactionAsync(id: Guid, userId: int, name: string, description: string?, transactionStatusId: int, transactionTypeId: int, categoryId: int?, payDate: DateTime, amount: decimal, cardId: int?, bankId: int?, schedulerId: int?, transactionSituationId: int) Task~bool~
+        +CancelPaymentTransactionAsync(id: Guid, userId: int) Task~bool~
+        +CancelTransactionsByUserAndCardIdAsync(userId: int, cardId: int) Task~int~
+        +CancelTransactionsByUserBankOrCardIdsAsync(userId: int, userBankIds: List~int~, userBankCardIds: List~int~) Task~int~
         +GetPaymentTransactionAsync(page: int, pageSize: int, userId: int, userBankCard: int?, scheduler: bool?, transactionStatus: EnumTransactionStatus?, transactionType: EnumTransactionType?, category: int?, payDateStart: DateTime?, payDateEnd: DateTime?, situationId: EnumTransactionSituation?) Task~Tuple~
     }
 
@@ -414,6 +451,22 @@ classDiagram
         +string Message
     }
 
+    class DeletePaymentTransactionRequest {
+        <<dto>>
+        +Guid Id
+    }
+
+    class DeletePaymentTransactionValidatorAsync {
+        <<validator>>
+        +ValidateAsync(request: DeletePaymentTransactionRequest) Task~ValidationResult~
+    }
+
+    class DeletePaymentTransactionResponse {
+        <<dto>>
+        +int Code
+        +string Message
+    }
+
     class EnumErrosApi {
         <<enumeration>>
         +POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_SCHEDULER = 165
@@ -421,6 +474,9 @@ classDiagram
         +PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_SCHEDULER = 267
         +PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_EMPTY_CATEGORY = 272
         +PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_200_UPDATED = 285
+        +DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_EMPTY_EMAIL = 315
+        +DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_ALREADY_CANCELLED = 320
+        +DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_200_DELETED = 322
     }
 
     PaymentController --> IPaymentService : delegates
@@ -443,6 +499,9 @@ classDiagram
     PaymentService ..> PatchPaymentTransactionRequest : receives
     PaymentService ..> PatchPaymentTransactionValidatorAsync : validates with
     PaymentService ..> PatchPaymentTransactionResponse : returns
+    PaymentService ..> DeletePaymentTransactionRequest : receives
+    PaymentService ..> DeletePaymentTransactionValidatorAsync : validates with
+    PaymentService ..> DeletePaymentTransactionResponse : returns
     PaymentService ..> GetPaymentTransactionSituationRequest : receives
     PaymentService ..> GetPaymentTransactionSituationValidatorAsync : validates with
     PaymentService ..> GetPaymentTransactionSituationAsyncResponse : returns

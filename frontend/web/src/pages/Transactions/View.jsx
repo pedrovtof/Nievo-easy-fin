@@ -23,9 +23,12 @@ import NorthEastIcon from '@mui/icons-material/NorthEast';
 import SouthWestIcon from '@mui/icons-material/SouthWest';
 import AutorenewIcon from '@mui/icons-material/Autorenew';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import EntityEditModal, { EntityEditFieldRow } from '../../components/EntityEditModal';
+import EntityDeleteModal from '../../components/EntityDeleteModal';
 import NotificationPopup from '../../components/NotificationPopup';
 import { useText } from '../../hooks/useText';
+import { isTransactionCancelled } from './helpers';
 import {
   TransactionsWrapper,
   FiltersBar,
@@ -85,6 +88,13 @@ const TransactionsView = ({
   onCloseEditModal,
   onEditFormChange,
   onEditSubmit,
+  deleteModalOpen,
+  deletingTransaction,
+  deleteSubmitting,
+  deleteFeedback,
+  onOpenDeleteModal,
+  onCloseDeleteModal,
+  onConfirmDelete,
   notification,
   onCloseNotification,
 }) => {
@@ -237,6 +247,7 @@ const TransactionsView = ({
               sitLower === 'income' ||
               (!sitLower &&
                 (tx.type?.toLowerCase() === 'income' || tx.type?.toLowerCase() === 'receita'));
+            const isCancelled = isTransactionCancelled(tx);
             const formattedDate = tx.pay_date
               ? new Date(tx.pay_date).toLocaleDateString('en-US', {
                   month: 'short',
@@ -293,9 +304,13 @@ const TransactionsView = ({
                     label={tx.status || 'Completed'}
                     size="small"
                     sx={{
-                      bgcolor: 'surface.highest',
-                      color: tx.status?.toLowerCase() === 'pending' ? 'tertiary.main' : 'text.secondary',
-                      fontWeight: 600,
+                      bgcolor: isCancelled ? 'error.container' : 'surface.highest',
+                      color: isCancelled
+                        ? 'error.main'
+                        : tx.status?.toLowerCase() === 'pending'
+                          ? 'tertiary.main'
+                          : 'text.secondary',
+                      fontWeight: isCancelled ? 700 : 600,
                     }}
                   />
                   {tx.cron_tab && (
@@ -309,11 +324,14 @@ const TransactionsView = ({
                 </Box>
 
                 <Box display="flex" alignItems="center" gap={1.5} ml="auto">
-                  <Box textAlign="right" minWidth={180}>
+                  <Box textAlign="right" minWidth={180} sx={{ opacity: isCancelled ? 0.72 : 1 }}>
                     <Typography
                       variant="h3"
-                      sx={{ fontSize: '1.25rem' }}
-                      color={isIncome ? 'success.main' : 'primary.main'}
+                      sx={{
+                        fontSize: '1.25rem',
+                        textDecoration: isCancelled ? 'line-through' : 'none',
+                      }}
+                      color={isCancelled ? 'text.secondary' : isIncome ? 'success.main' : 'primary.main'}
                     >
                       {isIncome ? '+' : '-'}R$ {formatTransactionAmount(tx.amount)}
                     </Typography>
@@ -322,22 +340,42 @@ const TransactionsView = ({
                       {tx.user_card_name ? ` • ${tx.user_card_name}` : ''} • {formattedDate}
                     </Typography>
                   </Box>
-                  <Tooltip title={t('Common.edit')}>
-                    <IconButton
-                      size="small"
-                      aria-label={`Edit ${tx.name}`}
-                      onClick={() => onOpenEditModal(tx)}
-                      sx={{
-                        color: 'text.secondary',
-                        '&:hover': {
-                          color: 'primary.main',
-                          bgcolor: 'surface.high',
-                        },
-                      }}
-                    >
-                      <EditOutlinedIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
+                  <Box display="flex" alignItems="center" gap={0.5}>
+                    <Tooltip title={t('Common.edit')}>
+                      <IconButton
+                        size="small"
+                        aria-label={`Edit ${tx.name}`}
+                        onClick={() => onOpenEditModal(tx)}
+                        sx={{
+                          color: 'text.secondary',
+                          '&:hover': {
+                            color: 'primary.main',
+                            bgcolor: 'surface.high',
+                          },
+                        }}
+                      >
+                        <EditOutlinedIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                    {!isCancelled && (
+                      <Tooltip title={t('Common.delete')}>
+                        <IconButton
+                          size="small"
+                          aria-label={`Cancel ${tx.name}`}
+                          onClick={() => onOpenDeleteModal(tx)}
+                          sx={{
+                            color: 'text.secondary',
+                            '&:hover': {
+                              color: 'error.main',
+                              bgcolor: 'error.container',
+                            },
+                          }}
+                        >
+                          <DeleteOutlineIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+                  </Box>
                 </Box>
               </TransactionRow>
             );
@@ -696,6 +734,28 @@ const TransactionsView = ({
           ))}
         </TextField>
       </EntityEditModal>
+
+      <EntityDeleteModal
+        open={deleteModalOpen}
+        onClose={onCloseDeleteModal}
+        onConfirm={onConfirmDelete}
+        title={t('Transactions.deleteTransaction')}
+        entityLabel="Transaction"
+        entityName={deletingTransaction?.name || ''}
+        entityMeta={
+          deletingTransaction
+            ? [
+                deletingTransaction.situation,
+                `R$ ${formatTransactionAmount(deletingTransaction.amount)}`,
+              ]
+                .filter(Boolean)
+                .join(' • ')
+            : ''
+        }
+        description={t('Transactions.deleteDescription')}
+        submitting={deleteSubmitting}
+        feedback={deleteFeedback}
+      />
     </TransactionsWrapper>
   );
 };

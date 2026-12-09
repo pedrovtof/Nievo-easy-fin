@@ -49,4 +49,10 @@ public interface IPaymentService
     /// </summary>
     /// <param name="request">PatchPaymentTransactionRequest</param>
     Task<IActionResult> PatchPaymentTransaction(PatchPaymentTransactionRequest request);
+
+    /// <summary>
+    /// Cancels an existing user payment transaction by updating its status to cancelled.
+    /// </summary>
+    /// <param name="request">DeletePaymentTransactionRequest</param>
+    Task<IActionResult> DeletePaymentTransaction(DeletePaymentTransactionRequest request);
 }

@@ -31,6 +31,18 @@ export const updatePaymentTransaction = (data) => {
 };
 
 /**
+ * Cancels an existing user payment transaction by UUID identifier, updating its status to 'Cancelado'.
+ *
+ * @param {string} id - UUID identifier of the payment transaction to cancel.
+ * @returns {Promise<Object>} Axios response containing cancellation confirmation code and message.
+ */
+export const deletePaymentTransaction = (id) => {
+  return coreApi.delete('/api/public/v1/Payment', {
+    params: { id },
+  });
+};
+
+/**
  * Fetches transaction status metadata options.
  *
  * @param {Object} params - Pagination parameters ({ page, page_size }).

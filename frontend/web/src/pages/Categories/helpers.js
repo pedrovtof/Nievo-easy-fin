@@ -132,3 +132,13 @@ export const validateEditCategoryForm = (originalCategory, editFormData, payload
 
   return null;
 };
+
+/**
+ * Builds the query parameter object for DELETE /api/public/v1/User/category.
+ *
+ * @param {Object} category - Category record selected for removal.
+ * @returns {{ id: number }} Normalized query parameter object.
+ */
+export const buildDeleteUserCategoryParams = (category) => ({
+  id: Number(category?.id),
+});

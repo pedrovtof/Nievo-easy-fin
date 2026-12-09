@@ -24,7 +24,9 @@ import CategoryIcon from '@mui/icons-material/Category';
 import SubdirectoryArrowRightIcon from '@mui/icons-material/SubdirectoryArrowRight';
 import FlagIcon from '@mui/icons-material/Flag';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import EntityEditModal from '../../components/EntityEditModal';
+import EntityDeleteModal from '../../components/EntityDeleteModal';
 import NotificationPopup from '../../components/NotificationPopup';
 import { useText } from '../../hooks/useText';
 import {
@@ -65,6 +67,13 @@ const CategoriesView = ({
   onCloseEditModal,
   onEditFormChange,
   onEditSubmit,
+  deleteModalOpen,
+  deletingCategory,
+  deleteSubmitting,
+  deleteFeedback,
+  onOpenDeleteModal,
+  onCloseDeleteModal,
+  onConfirmDelete,
   notification,
   onCloseNotification,
 }) => {
@@ -214,22 +223,40 @@ const CategoriesView = ({
                         }}
                       />
                     )}
-                    <Tooltip title={t('Common.edit')}>
-                      <IconButton
-                        size="small"
-                        aria-label={`Edit ${cat.name}`}
-                        onClick={() => onOpenEditModal(cat)}
-                        sx={{
-                          color: 'text.secondary',
-                          '&:hover': {
-                            color: 'primary.main',
-                            bgcolor: 'surface.high',
-                          },
-                        }}
-                      >
-                        <EditOutlinedIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
+                    <Box display="flex" alignItems="center" gap={0.5}>
+                      <Tooltip title={t('Common.edit')}>
+                        <IconButton
+                          size="small"
+                          aria-label={`Edit ${cat.name}`}
+                          onClick={() => onOpenEditModal(cat)}
+                          sx={{
+                            color: 'text.secondary',
+                            '&:hover': {
+                              color: 'primary.main',
+                              bgcolor: 'surface.high',
+                            },
+                          }}
+                        >
+                          <EditOutlinedIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title={t('Common.delete')}>
+                        <IconButton
+                          size="small"
+                          aria-label={`Remove ${cat.name}`}
+                          onClick={() => onOpenDeleteModal(cat)}
+                          sx={{
+                            color: 'text.secondary',
+                            '&:hover': {
+                              color: 'error.main',
+                              bgcolor: 'error.container',
+                            },
+                          }}
+                        >
+                          <DeleteOutlineIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    </Box>
                   </Box>
                 </CategoryRow>
               );
@@ -413,6 +440,25 @@ const CategoriesView = ({
           </TextField>
         )}
       </EntityEditModal>
+
+      <EntityDeleteModal
+        open={deleteModalOpen}
+        onClose={onCloseDeleteModal}
+        onConfirm={onConfirmDelete}
+        title={t('Categories.deleteCategory')}
+        entityLabel="Category"
+        entityName={deletingCategory?.name || ''}
+        entityMeta={
+          deletingCategory?.goal_name
+            ? `Goal: ${deletingCategory.goal_name}`
+            : deletingCategory?.parent_category
+              ? `Parent Category #${deletingCategory.parent_category}`
+              : ''
+        }
+        description={t('Categories.deleteDescription')}
+        submitting={deleteSubmitting}
+        feedback={deleteFeedback}
+      />
     </CategoriesWrapper>
   );
 };

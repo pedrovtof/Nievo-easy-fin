@@ -1,12 +1,13 @@
 /* eslint-disable react-refresh/only-export-components */
 import React, { useState, useEffect, useCallback } from 'react';
 import BudgetView from './View';
-import { getUserGoals, createUserGoal, updateUserGoal } from './api';
+import { getUserGoals, createUserGoal, updateUserGoal, deleteUserGoal } from './api';
 import {
   formatGoalDateForInput,
   isFutureGoalDate,
   buildPatchUserGoalPayload,
   validateEditGoalForm,
+  buildDeleteUserGoalParams,
 } from './helpers';
 
 export {
@@ -14,6 +15,7 @@ export {
   isFutureGoalDate,
   buildPatchUserGoalPayload,
   validateEditGoalForm,
+  buildDeleteUserGoalParams,
 };
 
 /**
@@ -80,6 +82,10 @@ const Budget = () => {
   });
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [editFeedback, setEditFeedback] = useState(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deletingGoal, setDeletingGoal] = useState(null);
+  const [deleteSubmitting, setDeleteSubmitting] = useState(false);
+  const [deleteFeedback, setDeleteFeedback] = useState(null);
   const [notification, setNotification] = useState({
     open: false,
     severity: 'success',
@@ -172,6 +178,55 @@ const Budget = () => {
     setNotification((prev) => ({ ...prev, open: false }));
   };
 
+  const handleOpenDeleteModal = (goal) => {
+    setDeletingGoal(goal);
+    setDeleteFeedback(null);
+    setDeleteModalOpen(true);
+  };
+
+  const handleCloseDeleteModal = () => {
+    if (deleteSubmitting) return;
+    setDeleteModalOpen(false);
+    setDeletingGoal(null);
+    setDeleteFeedback(null);
+  };
+
+  const handleConfirmDelete = async () => {
+    const { id } = buildDeleteUserGoalParams(deletingGoal);
+    if (!Number.isInteger(id) || id <= 0) {
+      setDeleteFeedback({
+        type: 'error',
+        message: 'Unable to resolve the identifier for this financial goal.',
+      });
+      return;
+    }
+
+    try {
+      setDeleteSubmitting(true);
+      setDeleteFeedback(null);
+      const response = await deleteUserGoal(id);
+      if (response?.status >= 400 || response?.data?.error || response?.data?.success === false) {
+        const msg = response?.data?.messages?.[0] || 'Failed to remove financial goal.';
+        setDeleteFeedback({ type: 'error', message: msg });
+        return;
+      }
+      const successMsg = extractSuccessMessage(response, 'User goal removed successfully.');
+      setDeleteModalOpen(false);
+      setDeletingGoal(null);
+      setNotification({
+        open: true,
+        severity: 'success',
+        message: successMsg,
+      });
+      await fetchGoals();
+    } catch (err) {
+      const msg = err.response?.data?.messages?.[0] || 'Failed to remove financial goal.';
+      setDeleteFeedback({ type: 'error', message: msg });
+    } finally {
+      setDeleteSubmitting(false);
+    }
+  };
+
   const handleEditSubmit = async () => {
     const payload = buildPatchUserGoalPayload(editingGoal, editFormData);
     const validationError = validateEditGoalForm(editingGoal, editFormData, payload);
@@ -233,6 +288,13 @@ const Budget = () => {
       onCloseEditModal={handleCloseEditModal}
       onEditFormChange={handleEditFormChange}
       onEditSubmit={handleEditSubmit}
+      deleteModalOpen={deleteModalOpen}
+      deletingGoal={deletingGoal}
+      deleteSubmitting={deleteSubmitting}
+      deleteFeedback={deleteFeedback}
+      onOpenDeleteModal={handleOpenDeleteModal}
+      onCloseDeleteModal={handleCloseDeleteModal}
+      onConfirmDelete={handleConfirmDelete}
       notification={notification}
       onCloseNotification={handleCloseNotification}
     />

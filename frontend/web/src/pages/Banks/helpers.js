@@ -49,3 +49,27 @@ export const buildPutUserBankPayload = (editingBank, editFormData, catalogBanks 
   bank_id: resolveUserBankId(editingBank, catalogBanks),
   nickname: String(editFormData?.nickname ?? '').trim(),
 });
+
+/**
+ * Resolves the bank_name query parameter expected by DELETE /api/public/v1/User/banks.
+ * Prefers `bank.nick_name` because the backend looks up accounts by user_bank.nick_name,
+ * falling back safely to `bank.name` when no nickname is present.
+ *
+ * @param {Object} userBank - Linked bank account record selected for removal.
+ * @returns {string} Trimmed bank nickname (or institution name fallback).
+ */
+export const resolveDeleteBankName = (userBank) => {
+  const nickname = String(userBank?.nick_name ?? '').trim();
+  if (nickname) return nickname;
+  return String(userBank?.name ?? '').trim();
+};
+
+/**
+ * Builds the query parameter object for DELETE /api/public/v1/User/banks.
+ *
+ * @param {Object} userBank - Linked bank account record selected for removal.
+ * @returns {{ bank_name: string }} Normalized query parameter object.
+ */
+export const buildDeleteUserBankParams = (userBank) => ({
+  bank_name: resolveDeleteBankName(userBank),
+});

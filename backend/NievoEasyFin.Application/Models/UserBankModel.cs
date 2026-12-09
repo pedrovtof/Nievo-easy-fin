@@ -116,5 +116,40 @@ namespace NievoEasyFin.Application.Models
 
             return rowsAffected > 0;
         }
+
+        /// <summary>
+        /// Retrieves all active user bank accounts matching the owning user and nickname.
+        /// </summary>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <param name="nickName">User bank account nickname.</param>
+        /// <returns>List of matching active <see cref="UserBankEntity"/> records.</returns>
+        public async Task<List<UserBankEntity>> GetActiveUserBanksByUserAndNickNameAsync(int userId, string nickName)
+            => await _CoreReplicaNodeDatabase.UserBank
+                .AsNoTracking()
+                .Where(x => x.UserId == userId && x.NickName == nickName && x.Active == true)
+                .ToListAsync();
+
+        /// <summary>
+        /// Inactivates the specified active user bank account records for the owning user.
+        /// </summary>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <param name="userBankIds">Identifiers of user bank records to inactivate.</param>
+        /// <returns>True when at least one active record is inactivated; otherwise false.</returns>
+        public async Task<bool> InactivateUserBanksByIdsAsync(int userId, List<int> userBankIds)
+        {
+            if (userBankIds.Count == 0)
+                return false;
+
+            DateTime now = DateTime.Now;
+
+            int rowsAffected = await _CoreMainNodeDatabase.UserBank
+                .Where(x => x.UserId == userId && userBankIds.Contains(x.Id) && x.Active == true)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.Active, false)
+                    .SetProperty(x => x.UpdatedAt, now)
+                );
+
+            return rowsAffected > 0;
+        }
     }
 }

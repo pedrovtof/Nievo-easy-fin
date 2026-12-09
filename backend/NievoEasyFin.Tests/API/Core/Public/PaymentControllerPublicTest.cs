@@ -206,4 +206,72 @@ public class PaymentControllerPublicTest
 
         _output.WriteLine($"[PASS] {nameof(PatchPaymentTransaction_NotFound_ForwardsNotFound)} | Status={expected.StatusCode} | Content={JsonSerializer.Serialize(expected.Value)}");
     }
+
+    [Fact(DisplayName = "DeletePaymentTransaction extracts JWT email claim, calls IPaymentService, and returns Ok")]
+    public async Task DeletePaymentTransaction_ValidRequest_CallsServiceAndReturnsResult()
+    {
+        // Arrange
+        var payload = new DeletePaymentTransactionResponse(EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_200_DELETED);
+        var expected = new OkObjectResult(new ResponseApiSucess(payload));
+        _mockPaymentService.DeletePaymentTransaction(Arg.Any<DeletePaymentTransactionRequest>())
+            .Returns(Task.FromResult<IActionResult>(expected));
+
+        var request = new DeletePaymentTransactionRequestBuilder().WithEmail("");
+        var token = new JwtSecurityToken(claims: new[] { new Claim("email", "paydelete@nievo.com") });
+        var bearer = $"Bearer {new JwtSecurityTokenHandler().WriteToken(token)}";
+
+        // Act
+        var result = await _controller.DeletePaymentTransaction(bearer, request);
+
+        // Assert
+        result.Should().BeSameAs(expected);
+        request.GetEmail().Should().Be("paydelete@nievo.com");
+        await _mockPaymentService.Received(1).DeletePaymentTransaction(request);
+
+        _output.WriteLine($"[PASS] {nameof(DeletePaymentTransaction_ValidRequest_CallsServiceAndReturnsResult)} | Status={expected.StatusCode} | Content={JsonSerializer.Serialize(expected.Value)}");
+    }
+
+    [Fact(DisplayName = "DeletePaymentTransaction forwards BadRequest from IPaymentService")]
+    public async Task DeletePaymentTransaction_AlreadyCancelledOrInvalid_ForwardsBadRequest()
+    {
+        // Arrange
+        var expected = new BadRequestObjectResult(new ResponseApiError(
+            new List<string> { EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_ALREADY_CANCELLED.GetDescription() }
+        ));
+        _mockPaymentService.DeletePaymentTransaction(Arg.Any<DeletePaymentTransactionRequest>())
+            .Returns(Task.FromResult<IActionResult>(expected));
+
+        var request = new DeletePaymentTransactionRequestBuilder();
+
+        // Act
+        var result = await _controller.DeletePaymentTransaction("fake-token", request);
+
+        // Assert
+        result.Should().BeSameAs(expected);
+        await _mockPaymentService.Received(1).DeletePaymentTransaction(request);
+
+        _output.WriteLine($"[PASS] {nameof(DeletePaymentTransaction_AlreadyCancelledOrInvalid_ForwardsBadRequest)} | Status={expected.StatusCode} | Content={JsonSerializer.Serialize(expected.Value)}");
+    }
+
+    [Fact(DisplayName = "DeletePaymentTransaction forwards NotFound from IPaymentService")]
+    public async Task DeletePaymentTransaction_NotFound_ForwardsNotFound()
+    {
+        // Arrange
+        var expected = new NotFoundObjectResult(new ResponseApiError(
+            new List<string> { EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_NOT_FOUND.GetDescription() }
+        ));
+        _mockPaymentService.DeletePaymentTransaction(Arg.Any<DeletePaymentTransactionRequest>())
+            .Returns(Task.FromResult<IActionResult>(expected));
+
+        var request = new DeletePaymentTransactionRequestBuilder();
+
+        // Act
+        var result = await _controller.DeletePaymentTransaction("fake-token", request);
+
+        // Assert
+        result.Should().BeSameAs(expected);
+        await _mockPaymentService.Received(1).DeletePaymentTransaction(request);
+
+        _output.WriteLine($"[PASS] {nameof(DeletePaymentTransaction_NotFound_ForwardsNotFound)} | Status={expected.StatusCode} | Content={JsonSerializer.Serialize(expected.Value)}");
+    }
 }

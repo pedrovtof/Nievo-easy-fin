@@ -5,6 +5,7 @@ import {
   getUserCategories,
   createUserCategory,
   updateUserCategory,
+  deleteUserCategory,
   getUserGoals,
 } from './api';
 import {
@@ -12,6 +13,7 @@ import {
   mapCategoryToEditForm,
   buildPatchUserCategoryPayload,
   validateEditCategoryForm,
+  buildDeleteUserCategoryParams,
 } from './helpers';
 
 export {
@@ -19,6 +21,7 @@ export {
   mapCategoryToEditForm,
   buildPatchUserCategoryPayload,
   validateEditCategoryForm,
+  buildDeleteUserCategoryParams,
 };
 
 /**
@@ -87,6 +90,10 @@ const Categories = () => {
   });
   const [editSubmitting, setEditSubmitting] = useState(false);
   const [editFeedback, setEditFeedback] = useState(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deletingCategory, setDeletingCategory] = useState(null);
+  const [deleteSubmitting, setDeleteSubmitting] = useState(false);
+  const [deleteFeedback, setDeleteFeedback] = useState(null);
   const [notification, setNotification] = useState({
     open: false,
     severity: 'success',
@@ -178,6 +185,55 @@ const Categories = () => {
     setNotification((prev) => ({ ...prev, open: false }));
   };
 
+  const handleOpenDeleteModal = (category) => {
+    setDeletingCategory(category);
+    setDeleteFeedback(null);
+    setDeleteModalOpen(true);
+  };
+
+  const handleCloseDeleteModal = () => {
+    if (deleteSubmitting) return;
+    setDeleteModalOpen(false);
+    setDeletingCategory(null);
+    setDeleteFeedback(null);
+  };
+
+  const handleConfirmDelete = async () => {
+    const { id } = buildDeleteUserCategoryParams(deletingCategory);
+    if (!Number.isInteger(id) || id <= 0) {
+      setDeleteFeedback({
+        type: 'error',
+        message: 'Unable to resolve the identifier for this category.',
+      });
+      return;
+    }
+
+    try {
+      setDeleteSubmitting(true);
+      setDeleteFeedback(null);
+      const response = await deleteUserCategory(id);
+      if (response?.status >= 400 || response?.data?.error || response?.data?.success === false) {
+        const msg = response?.data?.messages?.[0] || 'Failed to remove category.';
+        setDeleteFeedback({ type: 'error', message: msg });
+        return;
+      }
+      const successMsg = extractSuccessMessage(response, 'User category removed successfully.');
+      setDeleteModalOpen(false);
+      setDeletingCategory(null);
+      setNotification({
+        open: true,
+        severity: 'success',
+        message: successMsg,
+      });
+      await fetchAll();
+    } catch (err) {
+      const msg = err.response?.data?.messages?.[0] || 'Failed to remove category.';
+      setDeleteFeedback({ type: 'error', message: msg });
+    } finally {
+      setDeleteSubmitting(false);
+    }
+  };
+
   const handleEditSubmit = async () => {
     const payload = buildPatchUserCategoryPayload(editingCategory, editFormData, goals);
     const validationError = validateEditCategoryForm(editingCategory, editFormData, payload);
@@ -235,6 +291,13 @@ const Categories = () => {
       onCloseEditModal={handleCloseEditModal}
       onEditFormChange={handleEditFormChange}
       onEditSubmit={handleEditSubmit}
+      deleteModalOpen={deleteModalOpen}
+      deletingCategory={deletingCategory}
+      deleteSubmitting={deleteSubmitting}
+      deleteFeedback={deleteFeedback}
+      onOpenDeleteModal={handleOpenDeleteModal}
+      onCloseDeleteModal={handleCloseDeleteModal}
+      onConfirmDelete={handleConfirmDelete}
       notification={notification}
       onCloseNotification={handleCloseNotification}
     />

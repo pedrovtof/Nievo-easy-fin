@@ -1728,4 +1728,246 @@ public enum EnumErrosApi
     PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_200_UPDATED,
 
     #endregion
+
+    #region DeleteUserBanks
+
+    /// <summary>
+    /// Empty email.
+    /// </summary>
+    [Description("Email must not be empty.")]
+    DELETEUSERBANKSASYNC_CORESERVICE_400_EMPTY_EMAIL,
+
+    /// <summary>
+    /// Invalid email.
+    /// </summary>
+    [Description("Email is invalid.")]
+    DELETEUSERBANKSASYNC_CORESERVICE_400_INVALID_EMAIL,
+
+    /// <summary>
+    /// Empty bank name.
+    /// </summary>
+    [Description("Bank name must not be empty.")]
+    DELETEUSERBANKSASYNC_CORESERVICE_400_EMPTY_BANK_NAME,
+
+    /// <summary>
+    /// Invalid bank name length.
+    /// </summary>
+    [Description("Bank name must be at most 150 characters.")]
+    DELETEUSERBANKSASYNC_CORESERVICE_400_INVALID_BANK_NAME,
+
+    /// <summary>
+    /// User not found.
+    /// </summary>
+    [Description("There isn't any user with that email, try again with another one.")]
+    DELETEUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND,
+
+    /// <summary>
+    /// Active user bank account not found.
+    /// </summary>
+    [Description("Not found an active bank account for this user with the provided bank name.")]
+    DELETEUSERBANKSASYNC_CORESERVICE_404_USER_BANK_NOT_FOUND,
+
+    /// <summary>
+    /// Failed to remove user bank account.
+    /// </summary>
+    [Description("There was an error while removing the user bank account.")]
+    DELETEUSERBANKSASYNC_CORESERVICE_400_NOT_DELETED,
+
+    /// <summary>
+    /// User bank account removed successfully.
+    /// </summary>
+    [Description("User bank account removed successfully.")]
+    DELETEUSERBANKSASYNC_CORESERVICE_200_DELETED,
+
+    #endregion
+
+    #region DeleteUserCard
+
+    /// <summary>
+    /// Empty email.
+    /// </summary>
+    [Description("Email must not be empty.")]
+    DELETEUSERCARDASYNC_CORESERVICE_400_EMPTY_EMAIL,
+
+    /// <summary>
+    /// Invalid email.
+    /// </summary>
+    [Description("Email is invalid.")]
+    DELETEUSERCARDASYNC_CORESERVICE_400_INVALID_EMAIL,
+
+    /// <summary>
+    /// Invalid user bank card identifier.
+    /// </summary>
+    [Description("User bank card identifier must be greater than zero.")]
+    DELETEUSERCARDASYNC_CORESERVICE_400_INVALID_ID,
+
+    /// <summary>
+    /// User not found.
+    /// </summary>
+    [Description("There isn't any user with that email, try again with another one.")]
+    DELETEUSERCARDASYNC_CORESERVICE_404_USER_NOT_FOUND,
+
+    /// <summary>
+    /// Active user bank card not found.
+    /// </summary>
+    [Description("Not found an active card for this user with the provided identifier.")]
+    DELETEUSERCARDASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND,
+
+    /// <summary>
+    /// Failed to remove user bank card.
+    /// </summary>
+    [Description("There was an error while removing the user bank card.")]
+    DELETEUSERCARDASYNC_CORESERVICE_400_NOT_DELETED,
+
+    /// <summary>
+    /// User bank card removed successfully.
+    /// </summary>
+    [Description("User bank card removed successfully.")]
+    DELETEUSERCARDASYNC_CORESERVICE_200_DELETED,
+
+    #endregion
+
+    #region DeleteUserGoal
+
+    /// <summary>
+    /// Empty email.
+    /// </summary>
+    [Description("Email must not be empty.")]
+    DELETEUSERGOALASYNC_CORESERVICE_400_EMPTY_EMAIL,
+
+    /// <summary>
+    /// Invalid email.
+    /// </summary>
+    [Description("Email is invalid.")]
+    DELETEUSERGOALASYNC_CORESERVICE_400_INVALID_EMAIL,
+
+    /// <summary>
+    /// Invalid goal identifier.
+    /// </summary>
+    [Description("Goal identifier must be greater than zero.")]
+    DELETEUSERGOALASYNC_CORESERVICE_400_INVALID_ID,
+
+    /// <summary>
+    /// User not found.
+    /// </summary>
+    [Description("There isn't any user with that email, try again with another one.")]
+    DELETEUSERGOALASYNC_CORESERVICE_404_USER_NOT_FOUND,
+
+    /// <summary>
+    /// Active user goal not found.
+    /// </summary>
+    [Description("Not found an active goal for this user with the provided identifier.")]
+    DELETEUSERGOALASYNC_CORESERVICE_404_GOAL_NOT_FOUND,
+
+    /// <summary>
+    /// Failed to remove user goal.
+    /// </summary>
+    [Description("There was an error while removing the user goal.")]
+    DELETEUSERGOALASYNC_CORESERVICE_400_NOT_DELETED,
+
+    /// <summary>
+    /// User goal removed successfully.
+    /// </summary>
+    [Description("User goal removed successfully.")]
+    DELETEUSERGOALASYNC_CORESERVICE_200_DELETED,
+
+    #endregion
+
+    #region DeleteUserCategory
+
+    /// <summary>
+    /// Empty email.
+    /// </summary>
+    [Description("Email must not be empty.")]
+    DELETEUSERCATEGORYASYNC_CORESERVICE_400_EMPTY_EMAIL,
+
+    /// <summary>
+    /// Invalid email.
+    /// </summary>
+    [Description("Email is invalid.")]
+    DELETEUSERCATEGORYASYNC_CORESERVICE_400_INVALID_EMAIL,
+
+    /// <summary>
+    /// Invalid category identifier.
+    /// </summary>
+    [Description("Category identifier must be greater than zero.")]
+    DELETEUSERCATEGORYASYNC_CORESERVICE_400_INVALID_ID,
+
+    /// <summary>
+    /// User not found.
+    /// </summary>
+    [Description("There isn't any user with that email, try again with another one.")]
+    DELETEUSERCATEGORYASYNC_CORESERVICE_404_USER_NOT_FOUND,
+
+    /// <summary>
+    /// Active user category not found.
+    /// </summary>
+    [Description("Not found an active category for this user with the provided identifier.")]
+    DELETEUSERCATEGORYASYNC_CORESERVICE_404_CATEGORY_NOT_FOUND,
+
+    /// <summary>
+    /// Failed to remove user category.
+    /// </summary>
+    [Description("There was an error while removing the user category.")]
+    DELETEUSERCATEGORYASYNC_CORESERVICE_400_NOT_DELETED,
+
+    /// <summary>
+    /// User category removed successfully.
+    /// </summary>
+    [Description("User category removed successfully.")]
+    DELETEUSERCATEGORYASYNC_CORESERVICE_200_DELETED,
+
+    #endregion
+
+    #region DeletePaymentTransaction
+
+    /// <summary>
+    /// Empty email.
+    /// </summary>
+    [Description("Email must not be empty.")]
+    DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_EMPTY_EMAIL,
+
+    /// <summary>
+    /// Invalid email.
+    /// </summary>
+    [Description("Email is invalid.")]
+    DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_EMAIL,
+
+    /// <summary>
+    /// Invalid transaction UUID identifier.
+    /// </summary>
+    [Description("Transaction identifier must be a valid non-empty UUID.")]
+    DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_ID,
+
+    /// <summary>
+    /// User not found.
+    /// </summary>
+    [Description("Not found a valid user.")]
+    DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_NOT_FOUND,
+
+    /// <summary>
+    /// Payment transaction not found for user.
+    /// </summary>
+    [Description("Not found a payment transaction for this user with the provided identifier.")]
+    DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_NOT_FOUND,
+
+    /// <summary>
+    /// Payment transaction is already cancelled.
+    /// </summary>
+    [Description("This payment transaction is already cancelled.")]
+    DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_ALREADY_CANCELLED,
+
+    /// <summary>
+    /// Failed to cancel payment transaction.
+    /// </summary>
+    [Description("There was an error while cancelling the payment transaction.")]
+    DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NOT_DELETED,
+
+    /// <summary>
+    /// Payment transaction cancelled successfully.
+    /// </summary>
+    [Description("Payment transaction cancelled successfully.")]
+    DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_200_DELETED,
+
+    #endregion
 }

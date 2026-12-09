@@ -31,6 +31,18 @@ export const updateUserCard = (data) => {
 };
 
 /**
+ * Removes (inactivates) an active user bank card by identifier and cancels related transactions.
+ *
+ * @param {number|string} userBankCardId - Identifier of the user bank card to remove.
+ * @returns {Promise<Object>} Axios response containing removal confirmation code and message.
+ */
+export const deleteUserCard = (userBankCardId) => {
+  return coreApi.delete('/api/public/v1/User/bank-card', {
+    params: { user_bank_card_id: Number(userBankCardId) },
+  });
+};
+
+/**
  * Fetches the public catalog of available bank card products.
  *
  * @param {Object} params - Query parameters ({ page, page_size, bank, card_type, flag }).

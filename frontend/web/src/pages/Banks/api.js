@@ -38,3 +38,16 @@ export const createUserBank = (data) => {
 export const updateUserBank = (data) => {
   return coreApi.put('/api/public/v1/User/banks', data);
 };
+
+/**
+ * Removes (inactivates) an active user bank account by nickname, cascading inactivation
+ * to linked cards and cancelling related payment transactions.
+ *
+ * @param {string} bankName - Nickname of the user bank account to remove.
+ * @returns {Promise<Object>} Axios response containing removal confirmation code and message.
+ */
+export const deleteUserBank = (bankName) => {
+  return coreApi.delete('/api/public/v1/User/banks', {
+    params: { bank_name: bankName },
+  });
+};

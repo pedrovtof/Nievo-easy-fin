@@ -261,4 +261,80 @@ public class UserController : Controller
         );
         return await _userService.PatchUserCategory(request);
     }
+
+    /// <summary>
+    /// Removes an active user bank account by nickname, cascading inactivation to linked cards and cancelling related transactions.
+    /// </summary>
+    /// <param name="authorization">Token JWT</param>
+    /// <param name="request">DeleteUserBanksRequest</param>
+    /// <returns>IActionResult</returns>
+    [HttpDelete("banks")]
+    [Authorize]
+    [ProducesResponseType(typeof(ResponseApiSucess), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ResponseApiError), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ResponseApiError), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteUserBanks([FromHeader] string authorization, [FromQuery] DeleteUserBanksRequest request)
+    {
+        request.SetEmail(
+            await _jsonWebTokenService.GetClaimValue(authorization, "email")
+        );
+        return await _userService.DeleteUserBanks(request);
+    }
+
+    /// <summary>
+    /// Removes an active user bank card by identifier and cancels related payment transactions.
+    /// </summary>
+    /// <param name="authorization">Token JWT</param>
+    /// <param name="request">DeleteUserCardRequest</param>
+    /// <returns>IActionResult</returns>
+    [HttpDelete("bank-card")]
+    [Authorize]
+    [ProducesResponseType(typeof(ResponseApiSucess), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ResponseApiError), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ResponseApiError), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteUserCard([FromHeader] string authorization, [FromQuery] DeleteUserCardRequest request)
+    {
+        request.SetEmail(
+            await _jsonWebTokenService.GetClaimValue(authorization, "email")
+        );
+        return await _userService.DeleteUserCard(request);
+    }
+
+    /// <summary>
+    /// Removes an active financial goal for the authenticated user and cascades inactivation to linked categories and subcategories.
+    /// </summary>
+    /// <param name="authorization">Token JWT</param>
+    /// <param name="request">DeleteUserGoalRequest</param>
+    /// <returns>IActionResult</returns>
+    [HttpDelete("goal")]
+    [Authorize]
+    [ProducesResponseType(typeof(ResponseApiSucess), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ResponseApiError), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ResponseApiError), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteUserGoal([FromHeader] string authorization, [FromQuery] DeleteUserGoalRequest request)
+    {
+        request.SetEmail(
+            await _jsonWebTokenService.GetClaimValue(authorization, "email")
+        );
+        return await _userService.DeleteUserGoal(request);
+    }
+
+    /// <summary>
+    /// Removes an active category for the authenticated user and cascades inactivation to all active descendant subcategories.
+    /// </summary>
+    /// <param name="authorization">Token JWT</param>
+    /// <param name="request">DeleteUserCategoryRequest</param>
+    /// <returns>IActionResult</returns>
+    [HttpDelete("category")]
+    [Authorize]
+    [ProducesResponseType(typeof(ResponseApiSucess), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ResponseApiError), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ResponseApiError), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteUserCategory([FromHeader] string authorization, [FromQuery] DeleteUserCategoryRequest request)
+    {
+        request.SetEmail(
+            await _jsonWebTokenService.GetClaimValue(authorization, "email")
+        );
+        return await _userService.DeleteUserCategory(request);
+    }
 }

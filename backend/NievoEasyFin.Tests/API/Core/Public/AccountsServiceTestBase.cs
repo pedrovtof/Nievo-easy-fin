@@ -322,6 +322,7 @@ public abstract class AccountsServiceTestBase : IDisposable
         var categoryModel = new CategoryModel(origin, replica);
         var bankModel = new BankModel(origin, replica);
         var bankCardModel = new BankCardModel(origin, replica);
+        var transactionModel = new TransactionModel(origin, replica);
 
         var dbMock = new Mock<IDatabase>();
         dbMock.Setup(d => d.StringGetAsync(It.IsAny<RedisKey>(), It.IsAny<CommandFlags>()))
@@ -339,7 +340,8 @@ public abstract class AccountsServiceTestBase : IDisposable
             categoryModel,
             bankModel,
             cacheService,
-            bankCardModel
+            bankCardModel,
+            transactionModel
         );
     }
 

@@ -85,6 +85,26 @@ namespace NievoEasyFin.Application.Models
         }
 
         /// <summary>
+        /// Inactivates an active financial goal for the owning user.
+        /// </summary>
+        /// <param name="goalId">Goal identifier.</param>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <returns>True when the active goal record is inactivated; otherwise false.</returns>
+        public async Task<bool> InactivateGoalAsync(int goalId, int userId)
+        {
+            DateTime now = DateTime.Now;
+
+            int rowsAffected = await _CoreMainNodeDatabase.Goal
+                .Where(x => x.Id == goalId && x.UserId == userId && x.Active == true)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(x => x.Active, false)
+                    .SetProperty(x => x.UpdatedAt, now)
+                );
+
+            return rowsAffected > 0;
+        }
+
+        /// <summary>
         /// Create new goal for a user
         /// </summary>
         /// <param name="name">Name</param>

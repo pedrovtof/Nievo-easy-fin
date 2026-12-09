@@ -21,11 +21,13 @@ import AddIcon from '@mui/icons-material/Add';
 import FlagIcon from '@mui/icons-material/Flag';
 import EventAvailableIcon from '@mui/icons-material/EventAvailable';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import PercentIcon from '@mui/icons-material/Percent';
 import EntityEditModal, {
   EntityEditFieldRow,
   EntityEditToggleCard,
 } from '../../components/EntityEditModal';
+import EntityDeleteModal from '../../components/EntityDeleteModal';
 import NotificationPopup from '../../components/NotificationPopup';
 import { useText } from '../../hooks/useText';
 import {
@@ -66,6 +68,13 @@ const BudgetView = ({
   onCloseEditModal,
   onEditFormChange,
   onEditSubmit,
+  deleteModalOpen,
+  deletingGoal,
+  deleteSubmitting,
+  deleteFeedback,
+  onOpenDeleteModal,
+  onCloseDeleteModal,
+  onConfirmDelete,
   notification,
   onCloseNotification,
 }) => {
@@ -208,6 +217,22 @@ const BudgetView = ({
                           }}
                         >
                           <EditOutlinedIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title={t('Common.delete')}>
+                        <IconButton
+                          size="small"
+                          aria-label={`Remove ${goal.name}`}
+                          onClick={() => onOpenDeleteModal(goal)}
+                          sx={{
+                            color: 'text.secondary',
+                            '&:hover': {
+                              color: 'error.main',
+                              bgcolor: 'error.container',
+                            },
+                          }}
+                        >
+                          <DeleteOutlineIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>
                     </Box>
@@ -386,6 +411,25 @@ const BudgetView = ({
           ariaLabel="Define target as percentage"
         />
       </EntityEditModal>
+
+      <EntityDeleteModal
+        open={deleteModalOpen}
+        onClose={onCloseDeleteModal}
+        onConfirm={onConfirmDelete}
+        title={t('Budget.deleteGoal')}
+        entityLabel="Goal"
+        entityName={deletingGoal?.name || ''}
+        entityMeta={
+          deletingGoal
+            ? deletingGoal.is_percent
+              ? `${deletingGoal.amount}%`
+              : `R$ ${Number(deletingGoal.amount).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}`
+            : ''
+        }
+        description={t('Budget.deleteDescription')}
+        submitting={deleteSubmitting}
+        feedback={deleteFeedback}
+      />
     </BudgetContainer>
   );
 };

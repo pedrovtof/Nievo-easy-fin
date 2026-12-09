@@ -25,6 +25,7 @@ public class CoreUserService : Controller, ICoreUserService
     private readonly BankModel _bankModel;
     private readonly AuthDbCacheService _authDbCacheService;
     private readonly BankCardModel _bankCardModel;
+    private readonly TransactionModel _transactionModel;
 
     /// <summary>
     /// Initializes a new instance of <see cref="CoreUserService"/> with required models and cache services.
@@ -37,7 +38,8 @@ public class CoreUserService : Controller, ICoreUserService
         CategoryModel categoryModel,
         BankModel bankModel,
         AuthDbCacheService authDbCacheService,
-        BankCardModel bankCardModel)
+        BankCardModel bankCardModel,
+        TransactionModel transactionModel)
     {
         _userModel = userModel;
         _userBankModel = userBankModel;
@@ -47,6 +49,7 @@ public class CoreUserService : Controller, ICoreUserService
         _bankModel = bankModel;
         _authDbCacheService = authDbCacheService;
         _bankCardModel = bankCardModel;
+        _transactionModel = transactionModel;
     }
 
     /// <summary>
@@ -765,5 +768,229 @@ public class CoreUserService : Controller, ICoreUserService
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Inactivates an active user bank account and cascades inactivation to linked cards and cancellation to related transactions.
+    /// </summary>
+    /// <param name="request">DeleteUserBanksRequest</param>
+    /// <returns>An <see cref="IActionResult"/> representing the removal outcome.</returns>
+    public async Task<IActionResult> DeleteUserBanks(DeleteUserBanksRequest request)
+    {
+        var validatorResult = await new DeleteUserBanksValidatorAsync().ValidateAsync(request);
+        if (!validatorResult.IsValid)
+            return BadRequest(
+                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
+            );
+
+        var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
+        if (user == null)
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
+            ));
+
+        string trimmedBankName = request.BankName.Trim();
+        var existingUserBanks = await _userBankModel.GetActiveUserBanksByUserAndNickNameAsync(user.Id, trimmedBankName);
+        if (!existingUserBanks.Any())
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_404_USER_BANK_NOT_FOUND.GetDescription() }
+            ));
+
+        var userBankIds = existingUserBanks.Select(x => x.Id).Distinct().ToList();
+        var bankIds = existingUserBanks.Select(x => x.BankId).Distinct().ToList();
+
+        bool deleted = await _userBankModel.InactivateUserBanksByIdsAsync(user.Id, userBankIds);
+        if (!deleted)
+            return BadRequest(new ResponseApiError(
+                new List<string>() { EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_400_NOT_DELETED.GetDescription() }
+            ));
+
+        var inactivatedCardIds = await _userBankCardModel.GetActiveUserBankCardIdsByUserAndBankIdsAsync(user.Id, bankIds);
+        if (inactivatedCardIds.Any())
+        {
+            await _userBankCardModel.InactivateUserBankCardsByIdsAsync(user.Id, inactivatedCardIds);
+        }
+
+        await _transactionModel.CancelTransactionsByUserBankOrCardIdsAsync(user.Id, userBankIds, inactivatedCardIds);
+
+        return Ok(new ResponseApiSucess(
+            new DeleteUserBanksResponse(EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_200_DELETED)
+        ));
+    }
+
+    /// <summary>
+    /// Inactivates an active user bank card and cancels related payment transactions.
+    /// </summary>
+    /// <param name="request">DeleteUserCardRequest</param>
+    /// <returns>An <see cref="IActionResult"/> representing the removal outcome.</returns>
+    public async Task<IActionResult> DeleteUserCard(DeleteUserCardRequest request)
+    {
+        var validatorResult = await new DeleteUserCardValidatorAsync().ValidateAsync(request);
+        if (!validatorResult.IsValid)
+            return BadRequest(
+                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
+            );
+
+        var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
+        if (user == null)
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.DELETEUSERCARDASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
+            ));
+
+        var existingCard = await _userBankCardModel.GetUserBankCardByIdAndUserIdAsync(request.UserBankCardId, user.Id);
+        if (existingCard == null)
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.DELETEUSERCARDASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND.GetDescription() }
+            ));
+
+        bool deleted = await _userBankCardModel.InactivateUserBankCardAsync(existingCard.Id, user.Id);
+        if (!deleted)
+            return BadRequest(new ResponseApiError(
+                new List<string>() { EnumErrosApi.DELETEUSERCARDASYNC_CORESERVICE_400_NOT_DELETED.GetDescription() }
+            ));
+
+        await _transactionModel.CancelTransactionsByUserAndCardIdAsync(user.Id, existingCard.Id);
+
+        return Ok(new ResponseApiSucess(
+            new DeleteUserCardResponse(EnumErrosApi.DELETEUSERCARDASYNC_CORESERVICE_200_DELETED)
+        ));
+    }
+
+    /// <summary>
+    /// Inactivates an active financial goal and cascades inactivation to all linked categories and subcategories without altering transactions.
+    /// </summary>
+    /// <param name="request">DeleteUserGoalRequest</param>
+    /// <returns>An <see cref="IActionResult"/> representing the removal outcome.</returns>
+    public async Task<IActionResult> DeleteUserGoal(DeleteUserGoalRequest request)
+    {
+        var validatorResult = await new DeleteUserGoalValidatorAsync().ValidateAsync(request);
+        if (!validatorResult.IsValid)
+            return BadRequest(
+                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
+            );
+
+        var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
+        if (user == null)
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.DELETEUSERGOALASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
+            ));
+
+        var existingGoal = await _goalModel.GetGoalValidByIdAndUserIdAsync(request.Id, user.Id);
+        if (existingGoal == null)
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.DELETEUSERGOALASYNC_CORESERVICE_404_GOAL_NOT_FOUND.GetDescription() }
+            ));
+
+        bool deleted = await _goalModel.InactivateGoalAsync(existingGoal.Id, user.Id);
+        if (!deleted)
+            return BadRequest(new ResponseApiError(
+                new List<string>() { EnumErrosApi.DELETEUSERGOALASYNC_CORESERVICE_400_NOT_DELETED.GetDescription() }
+            ));
+
+        var activeCategories = await _categoryModel.GetActiveCategoryHierarchyNodesByUserIdAsync(user.Id);
+        var rootCategoryIds = activeCategories
+            .Where(x => x.GoalId == existingGoal.Id)
+            .Select(x => x.Id)
+            .ToList();
+
+        if (rootCategoryIds.Any())
+        {
+            var categoryIdsToInactivate = CollectCategorySubtreeIds(rootCategoryIds, activeCategories);
+            await _categoryModel.InactivateCategoriesByIdsAsync(user.Id, categoryIdsToInactivate);
+        }
+
+        return Ok(new ResponseApiSucess(
+            new DeleteUserGoalResponse(EnumErrosApi.DELETEUSERGOALASYNC_CORESERVICE_200_DELETED)
+        ));
+    }
+
+    /// <summary>
+    /// Inactivates an active category and cascades inactivation to all active descendant subcategories without altering transactions.
+    /// </summary>
+    /// <param name="request">DeleteUserCategoryRequest</param>
+    /// <returns>An <see cref="IActionResult"/> representing the removal outcome.</returns>
+    public async Task<IActionResult> DeleteUserCategory(DeleteUserCategoryRequest request)
+    {
+        var validatorResult = await new DeleteUserCategoryValidatorAsync().ValidateAsync(request);
+        if (!validatorResult.IsValid)
+            return BadRequest(
+                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
+            );
+
+        var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
+        if (user == null)
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.DELETEUSERCATEGORYASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
+            ));
+
+        var existingCategory = await _categoryModel.GetCategoryValidByIdAndUserIdAsync(request.Id, user.Id);
+        if (existingCategory == null)
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.DELETEUSERCATEGORYASYNC_CORESERVICE_404_CATEGORY_NOT_FOUND.GetDescription() }
+            ));
+
+        var activeCategories = await _categoryModel.GetActiveCategoryHierarchyNodesByUserIdAsync(user.Id);
+        var categoryIdsToInactivate = CollectCategorySubtreeIds(new[] { existingCategory.Id }, activeCategories);
+
+        int rowsAffected = await _categoryModel.InactivateCategoriesByIdsAsync(user.Id, categoryIdsToInactivate);
+        if (rowsAffected <= 0)
+            return BadRequest(new ResponseApiError(
+                new List<string>() { EnumErrosApi.DELETEUSERCATEGORYASYNC_CORESERVICE_400_NOT_DELETED.GetDescription() }
+            ));
+
+        return Ok(new ResponseApiSucess(
+            new DeleteUserCategoryResponse(EnumErrosApi.DELETEUSERCATEGORYASYNC_CORESERVICE_200_DELETED)
+        ));
+    }
+
+    /// <summary>
+    /// Collects the specified root category identifiers and all active descendant category identifiers using cycle-safe traversal.
+    /// </summary>
+    /// <param name="rootCategoryIds">Starting category identifiers.</param>
+    /// <param name="activeCategories">All active category hierarchy nodes belonging to the user.</param>
+    /// <returns>Distinct list of category identifiers in the target subtree.</returns>
+    private static List<int> CollectCategorySubtreeIds(
+        IEnumerable<int> rootCategoryIds,
+        List<(int Id, int? GoalId, int? ParentCategory)> activeCategories
+    )
+    {
+        Dictionary<int, List<int>> childrenByParent = new();
+        foreach (var node in activeCategories)
+        {
+            if (!node.ParentCategory.HasValue)
+                continue;
+
+            if (!childrenByParent.TryGetValue(node.ParentCategory.Value, out var children))
+            {
+                children = new List<int>();
+                childrenByParent[node.ParentCategory.Value] = children;
+            }
+
+            children.Add(node.Id);
+        }
+
+        HashSet<int> visited = new();
+        Queue<int> queue = new();
+
+        foreach (int rootId in rootCategoryIds)
+        {
+            if (visited.Add(rootId))
+                queue.Enqueue(rootId);
+        }
+
+        while (queue.Count > 0)
+        {
+            int currentId = queue.Dequeue();
+            if (!childrenByParent.TryGetValue(currentId, out var children))
+                continue;
+
+            foreach (int childId in children)
+            {
+                if (visited.Add(childId))
+                    queue.Enqueue(childId);
+            }
+        }
+
+        return visited.ToList();
     }
 }

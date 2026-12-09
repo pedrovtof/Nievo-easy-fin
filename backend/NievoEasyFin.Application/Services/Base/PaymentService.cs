@@ -512,4 +512,45 @@ public class PaymentService : Controller, IPaymentService
             new PatchPaymentTransactionResponse(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_200_UPDATED)
         ));
     }
+
+    /// <summary>
+    /// Cancels an existing user payment transaction by setting its status to cancelled.
+    /// </summary>
+    /// <param name="request">DeletePaymentTransactionRequest</param>
+    /// <returns>An <see cref="IActionResult"/> representing the cancellation outcome.</returns>
+    public async Task<IActionResult> DeletePaymentTransaction(DeletePaymentTransactionRequest request)
+    {
+        var validatorResult = await new DeletePaymentTransactionValidatorAsync().ValidateAsync(request);
+        if (!validatorResult.IsValid)
+            return BadRequest(
+                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
+            );
+
+        var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
+        if (user == null)
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
+            ));
+
+        var existingTransaction = await _transactionModel.GetPaymentTransactionByIdAndUserIdAsync(request.Id, user.Id);
+        if (existingTransaction == null)
+            return NotFound(new ResponseApiError(
+                new List<string>() { EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_NOT_FOUND.GetDescription() }
+            ));
+
+        if (existingTransaction.TransactionStatusId == (int)EnumTransactionStatus.CANCELADO)
+            return BadRequest(new ResponseApiError(
+                new List<string>() { EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_ALREADY_CANCELLED.GetDescription() }
+            ));
+
+        bool cancelled = await _transactionModel.CancelPaymentTransactionAsync(existingTransaction.Id, user.Id);
+        if (!cancelled)
+            return BadRequest(new ResponseApiError(
+                new List<string>() { EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NOT_DELETED.GetDescription() }
+            ));
+
+        return Ok(new ResponseApiSucess(
+            new DeletePaymentTransactionResponse(EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_200_DELETED)
+        ));
+    }
 }

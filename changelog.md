@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-09 - [NEW] - Add delete endpoints and frontend removal flows for Core entities (#78)
+
+Detalhes:
+
+- Implement DELETE /api/public/v1/User/banks, DELETE /api/public/v1/User/bank-card, DELETE /api/public/v1/User/goal, DELETE /api/public/v1/User/category, and DELETE /api/public/v1/Payment in NievoEasyFin.Core/Application using JWT email claim with cascading soft inactivation, BFS recursive subcategory inactivation, Cancelado status cancellation via EnumTransactionStatus, updated_at updates, request/response contracts, FluentValidation validators, EnumErrosApi codes (286-322), EF Core model methods, and xUnit tests; create reusable EntityDeleteModal MVC component with impact details above CANCEL/CONFIRM actions and integrate trash-icon removal workflows across Banks, Cards, Budget, Categories, and Transactions pages, mockData, locales, lint rules, and frontend tests; update README, MkDocs documentation, Mermaid/DBML diagrams, and Postman LOCAL collection - pedrovotf - 2026-12-09 - #78 - PENDING
+
 2026-12-08 - [FIX] - Refine entity enum validators, add DEFAULT scheduler sentinel, align xUnit tests, and update documentation (#58)
 
 Detalhes:

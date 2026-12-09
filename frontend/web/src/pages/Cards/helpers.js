@@ -60,3 +60,24 @@ export const buildPutUserCardPayload = (editingCard, editFormData) => ({
   nickname: String(editFormData?.nickname ?? '').trim(),
   expire_at: new Date(`${editFormData.expire_at}T23:59:59Z`).toISOString(),
 });
+
+/**
+ * Checks whether a user bank card is active and eligible for removal.
+ *
+ * @param {Object} card - Wallet card record returned by GET /api/public/v1/User/bank-card.
+ * @returns {boolean} True when the card is active and has a positive user_bank_card_id.
+ */
+export const canDeleteUserCard = (card) => {
+  const cardId = Number(card?.user_bank_card_id);
+  return Boolean(card && card.active !== false && Number.isInteger(cardId) && cardId > 0);
+};
+
+/**
+ * Builds the query parameter object for DELETE /api/public/v1/User/bank-card.
+ *
+ * @param {Object} card - Selected wallet card record.
+ * @returns {{ user_bank_card_id: number }} Normalized query parameter object.
+ */
+export const buildDeleteUserCardParams = (card) => ({
+  user_bank_card_id: Number(card?.user_bank_card_id),
+});
