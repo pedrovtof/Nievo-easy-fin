@@ -13,12 +13,12 @@ public class PostValidateEmailValidator : AbstractValidator<PostValidateEmailReq
     {
         RuleFor(x => x.Email)
             .NotEmpty()
-                .WithErrorCode(EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_400_EMPTY_EMAIL.ToString())
+                .WithErrorCode(((int)EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_400_EMPTY_EMAIL).ToString())
             .EmailAddress()
-                .WithErrorCode(EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_400_INVALID_EMAIL.ToString());
+                .WithErrorCode(((int)EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_400_INVALID_EMAIL).ToString());
 
         RuleFor(x => x.PinToken)
             .Must(x => x > 0)
-                .WithErrorCode(EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_400_INVALID_TOKEN.ToString());
+                .WithErrorCode(((int)EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_400_INVALID_TOKEN).ToString());
     }
 }

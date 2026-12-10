@@ -1,6 +1,7 @@
 using NievoEasyFin.Tests.Mocks.Helpers;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
+using NievoEasyFin.Application.Interfaces.Enum;
 using NievoEasyFin.Application.Interfaces.Response;
 using NievoEasyFin.Tests.Mocks.Database;
 using NievoEasyFin.Tests.Mocks.Fakers;
@@ -73,7 +74,10 @@ public class PostLoginUserSsoAsyncTest : AuthenticatorServiceTestBase
             var error = (ResponseApiError)badRequest.Value!;
             throw new Exception($"Login SSO failed with: {string.Join(", ", error.Messages)}");
         }
-        result.Should().BeOfType<OkObjectResult>();
+        var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
+        var successResponse = okResult.Value.Should().BeOfType<ResponseApiSucess>().Subject;
+        successResponse.Code.Should().Equal((int)EnumErrosApi.POSTLOGINUSERSSOASYNC_AUTHSERVICE_200_SUCCESS);
+        LogTestResult(nameof(PostLoginUserSsoAsync_WhenUserExists_ReturnsOkWithToken), result, passed: true);
     }
     #endregion
 }

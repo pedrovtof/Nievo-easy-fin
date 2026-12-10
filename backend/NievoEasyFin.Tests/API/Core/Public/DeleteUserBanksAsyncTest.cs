@@ -33,6 +33,8 @@ public class DeleteUserBanksAsyncTest : AccountsServiceTestBase
         var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
         var response = badRequest.Value.Should().BeOfType<ResponseApiError>().Subject;
         response.Messages.Should().Contain(EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_400_EMPTY_EMAIL.GetDescription());
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_400_EMPTY_EMAIL);
         LogTestResult(nameof(DeleteUserBanks_WhenEmailIsEmpty_ReturnsBadRequest), result, passed: true);
     }
 
@@ -49,6 +51,8 @@ public class DeleteUserBanksAsyncTest : AccountsServiceTestBase
         var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
         var response = badRequest.Value.Should().BeOfType<ResponseApiError>().Subject;
         response.Messages.Should().Contain(EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_400_INVALID_EMAIL.GetDescription());
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_400_INVALID_EMAIL);
         LogTestResult(nameof(DeleteUserBanks_WhenEmailIsInvalid_ReturnsBadRequest), result, passed: true);
     }
 
@@ -65,6 +69,8 @@ public class DeleteUserBanksAsyncTest : AccountsServiceTestBase
         var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
         var response = badRequest.Value.Should().BeOfType<ResponseApiError>().Subject;
         response.Messages.Should().Contain(EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_400_EMPTY_BANK_NAME.GetDescription());
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_400_EMPTY_BANK_NAME);
         LogTestResult(nameof(DeleteUserBanks_WhenBankNameIsEmpty_ReturnsBadRequest), result, passed: true);
     }
 
@@ -81,6 +87,8 @@ public class DeleteUserBanksAsyncTest : AccountsServiceTestBase
         var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
         var response = badRequest.Value.Should().BeOfType<ResponseApiError>().Subject;
         response.Messages.Should().Contain(EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_400_INVALID_BANK_NAME.GetDescription());
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_400_INVALID_BANK_NAME);
         LogTestResult(nameof(DeleteUserBanks_WhenBankNameTooLong_ReturnsBadRequest), result, passed: true);
     }
 
@@ -101,6 +109,8 @@ public class DeleteUserBanksAsyncTest : AccountsServiceTestBase
         var notFound = result.Should().BeOfType<NotFoundObjectResult>().Subject;
         var response = notFound.Value.Should().BeOfType<ResponseApiError>().Subject;
         response.Messages.Should().Contain(EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription());
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND);
         LogTestResult(nameof(DeleteUserBanks_WhenUserNotFound_ReturnsNotFound), result, passed: true);
     }
 
@@ -352,6 +362,7 @@ public class DeleteUserBanksAsyncTest : AccountsServiceTestBase
 
         var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
         var apiSuccess = okResult.Value.Should().BeOfType<ResponseApiSucess>().Subject;
+        apiSuccess.Code.Should().Equal((int)EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_200_DELETED);
         var payload = apiSuccess.Data.Should().BeOfType<DeleteUserBanksResponse>().Subject;
         payload.Code.Should().Be((int)EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_200_DELETED);
         payload.Message.Should().Be(EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_200_DELETED.GetDescription());

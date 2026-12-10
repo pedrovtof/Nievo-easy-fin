@@ -16,9 +16,9 @@ namespace NievoEasyFin.Application.Interfaces.Validator
         {
             RuleFor(x => x.GetEmail())
                .NotEmpty()
-                   .WithErrorCode(EnumErrosApi.GETUSERDETAILSYASYNC_CORESERVICE_400_EMPTY_EMAIL.ToString())
+                   .WithErrorCode(((int)EnumErrosApi.GETUSERDETAILSYASYNC_CORESERVICE_400_EMPTY_EMAIL).ToString())
                .EmailAddress()
-                   .WithErrorCode(EnumErrosApi.GETUSERDETAILSYASYNC_CORESERVICE_400_INVALID_EMAIL.ToString());
+                   .WithErrorCode(((int)EnumErrosApi.GETUSERDETAILSYASYNC_CORESERVICE_400_INVALID_EMAIL).ToString());
         }
     }
 }

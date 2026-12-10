@@ -16,29 +16,29 @@ public class GetBankCardValidatorAsync : AbstractValidator<GetBankCardRequest>
     {
         RuleFor(x => x.Page)
             .Must(x => x > 0)
-                .WithErrorCode(EnumErrosApi.GETBANKCARDASYNC_CORESERVICE_400_INVALID_PAGE.ToString());
+                .WithErrorCode(((int)EnumErrosApi.GETBANKCARDASYNC_CORESERVICE_400_INVALID_PAGE).ToString());
 
         RuleFor(x => x.PageSize)
             .Must(x => x > 0 && x <= 100)
-                .WithErrorCode(EnumErrosApi.GETBANKCARDASYNC_CORESERVICE_400_INVALID_PAGE.ToString());
+                .WithErrorCode(((int)EnumErrosApi.GETBANKCARDASYNC_CORESERVICE_400_INVALID_PAGE_SIZE).ToString());
 
         RuleFor(x => x.GetEmail())
             .NotEmpty()
-                .WithErrorCode(EnumErrosApi.GETBANKCARDASYNC_CORESERVICE_400_EMPTY_EMAIL.ToString())
+                .WithErrorCode(((int)EnumErrosApi.GETBANKCARDASYNC_CORESERVICE_400_EMPTY_EMAIL).ToString())
             .EmailAddress()
-                .WithErrorCode(EnumErrosApi.GETBANKCARDASYNC_CORESERVICE_400_INVALID_EMAIL.ToString());
+                .WithErrorCode(((int)EnumErrosApi.GETBANKCARDASYNC_CORESERVICE_400_INVALID_EMAIL).ToString());
 
         RuleFor(x => x.BankId)
             .Must(x => Valid(x))
-                .WithErrorCode(EnumErrosApi.GETBANKCARDASYNC_CORESERVICE_400_INVALID_BANK_ID.ToString());
+                .WithErrorCode(((int)EnumErrosApi.GETBANKCARDASYNC_CORESERVICE_400_INVALID_BANK_ID).ToString());
 
         RuleFor(x => x.CardType)
             .Must(x => Valid((int?)x))
-                .WithErrorCode(EnumErrosApi.GETBANKCARDASYNC_CORESERVICE_400_INVALID_CARD_TYPE.ToString());
+                .WithErrorCode(((int)EnumErrosApi.GETBANKCARDASYNC_CORESERVICE_400_INVALID_CARD_TYPE).ToString());
 
         RuleFor(x => x.Flag)
             .Must(x => Valid(x))
-                .WithErrorCode(EnumErrosApi.GETBANKCARDASYNC_CORESERVICE_400_INVALID_CARD_FLAG.ToString());
+                .WithErrorCode(((int)EnumErrosApi.GETBANKCARDASYNC_CORESERVICE_400_INVALID_CARD_FLAG).ToString());
     }
 
     /// <summary>

@@ -61,6 +61,7 @@ flowchart TD
   - Autenticação e verificação de senhas com hashing seguro PBKDF2.
   - Recuperação de senha por e-mail via PIN temporário (armazenado em cache Redis).
   - Gestão de termos de uso e auditoria de aceites (`journey.accept_terms` e `journey.users_accepted_terms`).
+  - Pipeline HTTP padronizado via `ApiResponsePipelineExtensions` (`Startup.cs`), garantindo envelopes `ResponseApiSucess` e `ResponseApiError` com `code: [<enumId>]` em todos os endpoints públicos, `HealthCheck` (`343..350`) e interceptadores globais (`356..360`).
 
 ### 2. Monólito Core (`NievoEasyFin.Core`)
 - **Tecnologia:** C# / .NET 10 (Arquitetura orientada a objetos com injeção de dependência).
@@ -68,6 +69,7 @@ flowchart TD
   - Regras do domínio de contas e cartões no schema `accounts` (`accounts.bank`, `accounts.bank_type`, `accounts.user_bank`, `accounts.bank_card`, `accounts.bank_card_type`, `accounts.bank_card_flag`, `accounts.user_bank_card`).
   - Planejamento financeiro, metas de economia e categorização no schema `goals` (`goals.goals` e `goals.category`), implementados via `GoalModel` e `CategoryModel` com suporte a listagens paginadas via Dapper.
   - Lançamentos e transações de pagamento no schema `payment`.
+  - Pipeline HTTP padronizado via `ApiResponsePipelineExtensions` (`Startup.cs`), garantindo envelopes `ResponseApiSucess` e `ResponseApiError` com `code: [<enumId>]` em todos os endpoints públicos, privados, `HealthCheck` (`351..355`) e interceptadores globais (`356..360`).
 
 ### 3. Microsserviço de Análise e Inteligência (`Data Service`)
 - **Tecnologia:** Python / Flask.

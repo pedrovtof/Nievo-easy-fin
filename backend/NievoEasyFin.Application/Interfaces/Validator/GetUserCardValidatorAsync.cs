@@ -11,20 +11,21 @@ namespace NievoEasyFin.Application.Interfaces.Services
         {
             RuleFor(x => x.Page)
                 .Must(x => x > 0)
-                .WithErrorCode(EnumErrosApi.GETUSERCARDASYNC_CORESERVICE_400_INVALID_PAGE.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.GETUSERCARDASYNC_CORESERVICE_400_INVALID_PAGE).ToString());
 
             RuleFor(x => x.PageSize)
                 .Must(x => x > 0 && x < 101)
-                .WithErrorCode(EnumErrosApi.GETUSERCARDASYNC_CORESERVICE_400_INVALID_PAGE_SIZE.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.GETUSERCARDASYNC_CORESERVICE_400_INVALID_PAGE_SIZE).ToString());
 
             RuleFor(x => x.BankId)
                 .Must(x => Valid(x))
+                    .WithErrorCode(((int)EnumErrosApi.GETUSERCARDASYNC_CORESERVICE_400_INVALID_BANK_ID).ToString())
                 .GreaterThan(0)
-                    .WithErrorCode(EnumErrosApi.GETUSERCARDASYNC_CORESERVICE_400_INVALID_BANK_ID.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.GETUSERCARDASYNC_CORESERVICE_400_INVALID_BANK_ID).ToString());
 
             RuleFor(x => x.Flag)
                 .Must(x => Valid(x))
-                    .WithErrorCode(EnumErrosApi.GETUSERCARDASYNC_CORESERVICE_400_INVALID_FLAG.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.GETUSERCARDASYNC_CORESERVICE_400_INVALID_FLAG).ToString());
         }
 
         /// <summary>

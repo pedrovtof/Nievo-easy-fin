@@ -55,7 +55,8 @@ public class PostCreateUserAsyncTest : UsersServiceTestBase
         result.Should().BeOfType<ObjectResult>();
         var objectResult = (ObjectResult)result;
         objectResult.StatusCode.Should().Be(201);
-        objectResult.Value.Should().BeOfType<ResponseApiSucess>();
+        var successResponse = objectResult.Value.Should().BeOfType<ResponseApiSucess>().Subject;
+        successResponse.Code.Should().Equal((int)EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_201_CREATED);
 
         var userInDb = await authReplica.Users.FirstOrDefaultAsync(u => u.Email == request.Email);
         userInDb.Should().NotBeNull();
@@ -65,7 +66,7 @@ public class PostCreateUserAsyncTest : UsersServiceTestBase
         smtpMock.WasSingUpUserTokenMailCalled.Should().BeTrue();
         smtpMock.LastEmailSentTo.Should().Be(request.Email);
 
-        Output.WriteLine("User successfully verified in database");
+        LogTestResult(nameof(PostCreateUserAsync_WithValidRequest_ReturnsCreated), result, passed: true);
     }
 
     #endregion
@@ -98,8 +99,10 @@ public class PostCreateUserAsyncTest : UsersServiceTestBase
         var badRequest = (BadRequestObjectResult)result;
         var response = (ResponseApiError)badRequest.Value!;
         response.Messages.Should().Contain(e => e.Contains("already exists"));
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_EMAIL_ALREADY_EXISTS);
 
-        Output.WriteLine("Validation passed: returned BadRequest for existing email");
+        LogTestResult(nameof(PostCreateUserAsync_WhenEmailExistsWithActiveStatus_ReturnsBadRequest), result, passed: true);
     }
 
     [Fact(DisplayName = "PostCreateUserAsync: When email exists with invalid status returns BadRequest")]
@@ -128,8 +131,10 @@ public class PostCreateUserAsyncTest : UsersServiceTestBase
         var badRequest = (BadRequestObjectResult)result;
         var response = (ResponseApiError)badRequest.Value!;
         response.Messages.Should().Contain(e => e.Contains("not valid") || e.Contains("validate it again"));
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_EMAIL_NOT_VALIDATED);
 
-        Output.WriteLine("Validation passed: returned BadRequest for invalid existing email");
+        LogTestResult(nameof(PostCreateUserAsync_WhenEmailExistsWithInvalidStatus_ReturnsBadRequest), result, passed: true);
     }
 
     [Fact(DisplayName = "PostCreateUserAsync: When terms not accepted returns BadRequest")]
@@ -152,8 +157,10 @@ public class PostCreateUserAsyncTest : UsersServiceTestBase
         var badRequest = (BadRequestObjectResult)result;
         var response = (ResponseApiError)badRequest.Value!;
         response.Messages.Should().NotBeEmpty();
+        response.Errors.Should().Be(response.Messages.Count);
+        response.Code.Should().Equal((int)EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_TERMS_NOT_ACCEPTED);
 
-        Output.WriteLine("Validation passed: terms not accepted returned BadRequest");
+        LogTestResult(nameof(PostCreateUserAsync_WhenTermsNotAccepted_ReturnsBadRequest), result, passed: true);
     }
 
     [Fact(DisplayName = "PostCreateUserAsync: When host is empty returns BadRequest")]
@@ -172,8 +179,11 @@ public class PostCreateUserAsyncTest : UsersServiceTestBase
         var result = await service.PostCreateUserAsync(request);
 
         // Assert
-        result.Should().BeOfType<BadRequestObjectResult>();
-        Output.WriteLine("Validation passed: empty host returned BadRequest");
+        var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
+        var response = badRequest.Value.Should().BeOfType<ResponseApiError>().Subject;
+        response.Errors.Should().Be(response.Messages.Count);
+        response.Code.Should().Equal((int)EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_HOST_NULL_OR_EMPTY);
+        LogTestResult(nameof(PostCreateUserAsync_WhenHostIsEmpty_ReturnsBadRequest), result, passed: true);
     }
 
     [Fact(DisplayName = "PostCreateUserAsync: When UserAgent is empty returns BadRequest")]
@@ -192,8 +202,11 @@ public class PostCreateUserAsyncTest : UsersServiceTestBase
         var result = await service.PostCreateUserAsync(request);
 
         // Assert
-        result.Should().BeOfType<BadRequestObjectResult>();
-        Output.WriteLine("Validation passed: empty UserAgent returned BadRequest");
+        var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
+        var response = badRequest.Value.Should().BeOfType<ResponseApiError>().Subject;
+        response.Errors.Should().Be(response.Messages.Count);
+        response.Code.Should().Equal((int)EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_USER_AGENT_NULL_OR_EMPTY);
+        LogTestResult(nameof(PostCreateUserAsync_WhenUserAgentIsEmpty_ReturnsBadRequest), result, passed: true);
     }
 
     #endregion

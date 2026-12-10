@@ -26,9 +26,10 @@ O objetivo principal desta documentação é apresentar detalhadamente toda a es
 - **[Arquitetura e Componentes](content/Frontend/intro.md):** Aplicação React 19 + Vite 7 + MUI (Material UI), padrão MVC (`index`, `View`, `styles`, `api`, `helpers`), modal reutilizável `EntityEditModal` (`Ethos Clarity` Light & `Nocturnal Calm` Dark) sem botão de inativação, rotas protegidas/públicas e suporte completo a dados simulados (`mockData`).
 
 ### 🔌 4. APIs e Integrações
-- **[Visão Geral e Kong Gateway](content/ApiIntegracoes/intro.md):** Padrões RESTful, headers obrigatórios (`Host`, `User-Agent`, `Authorization`), controle de versão de API e respostas padronizadas (`ResponseApiSucess`, `ResponseApiError`).
-- **[Endpoints de Autenticação (Auth)](content/ApiIntegracoes/auth_endpoints.md):** Especificação completa das rotas públicas e administrativas do microsserviço de autenticação.
-- **[Endpoints de Contas, Cartões, Metas, Categorias e Pagamentos (Core)](content/ApiIntegracoes/core_endpoints.md):** Especificação completa das rotas públicas (`GET`, `POST`, `PUT`, `PATCH`) e privadas do microsserviço Core.
+- **[Visão Geral e Kong Gateway](content/ApiIntegracoes/intro.md):** Padrões RESTful, headers obrigatórios (`Host`, `User-Agent`, `Authorization`), controle de versão de API e visão geral dos envelopes JSON (`ResponseApiSucess`, `ResponseApiError`).
+- **[Envelopes de Resposta e Pipeline Global (Enum ID)](content/ApiIntegracoes/padrao_respostas_enum_id.md):** Contrato padronizado do campo `code: [<enumId>]`, catálogo completo dos códigos `EnumErrosApi` (`326..360`), pipeline global (`ApiResponsePipelineExtensions` para HTTP `400`/`401`/`403`/`500`) e diagramas de classes, sequência e fluxo de decisão.
+- **[Endpoints de Autenticação (Auth)](content/ApiIntegracoes/auth_endpoints.md):** Especificação completa das rotas públicas e administrativas (`HealthCheck`) do microsserviço de autenticação com códigos `EnumErrosApi`.
+- **[Endpoints de Contas, Cartões, Metas, Categorias e Pagamentos (Core)](content/ApiIntegracoes/core_endpoints.md):** Especificação completa das rotas públicas (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`), privadas e administrativas (`HealthCheck`) do microsserviço Core com códigos `EnumErrosApi`.
 
 ### 🛠️ 5. Procedimentos Operacionais
 - **[Ambiente e Desenvolvimento](content/ProcedimentosOperacionais/intro.md):** Requisitos, configuração de variáveis de ambiente (`.env`), comandos do `Makefile` e pipeline automatizada de testes em CI/CD (GitHub Actions).

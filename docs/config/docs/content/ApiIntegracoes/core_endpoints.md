@@ -10,6 +10,8 @@ Seguindo os princípios **SOLID** (em especial o Princípio da Responsabilidade 
 - **`BankController` (Privado)** (`/api/private/v1/Bank`): Consome `IPrivateBankService` para operações administrativas de cadastro de bancos e cartões no catálogo global.
 - **`HealthCheckController`** (`/api/admin/v1/HealthCheck`): Verificações de integridade de nós de banco de dados e serviço.
 
+> **Padronização de Envelopes e `EnumErrosApi`:** Todos os endpoints do Core retornam `ResponseApiSucess` (`{ "success": true, "data": ..., "code": [<enumId>] }`) ou `ResponseApiError` (`{ "error": true, "messages": [...], "errors": N, "code": [<enumId>, ...] }`). Falhas de model binding (`356`), validação sem código mapeado (`357`), JWT (`358`/`359`) e exceções internas (`360`) são interceptadas por `ApiResponsePipelineExtensions` (consulte [Envelopes de Resposta e Pipeline Global](padrao_respostas_enum_id.md)).
+
 ---
 
 ## 🔢 0. Enumeradores Tipados de Domínio (`NievoEasyFin.Application.Interfaces.Enum`)
@@ -131,7 +133,7 @@ Retorna a lista paginada de contas bancárias vinculadas ao usuário logado.
   - `page`: Número da página (padrão: 1).
   - `page_size`: Quantidade de itens por página (padrão: 10).
 - **Respostas:**
-  - `200 OK`: Retorna `ResponsePaginationBase<GetUserBanksResponse>`.
+  - `200 OK`: Retorna `ResponseApiSucess` com `ResponsePaginationBase<GetUserBanksResponse>` e `code: [333]` (`GETUSERBANKSASYNC_CORESERVICE_200_SUCCESS`).
 
 ---
 
@@ -246,7 +248,7 @@ Retorna os cartões bancários cadastrados na carteira do usuário logado.
   - `active`: Filtro por estado ativo/inativo (opcional).
   - `flag`: Filtro por bandeira do cartão (opcional).
 - **Respostas:**
-  - `200 OK`: Retorna `ResponsePaginationBase<GetUserBankCardResponse>`.
+  - `200 OK`: Retorna `ResponseApiSucess` com `ResponsePaginationBase<GetUserBankCardResponse>` e `code: [334]` (`GETUSERCARDASYNC_CORESERVICE_200_SUCCESS`).
 
 ---
 
@@ -285,7 +287,7 @@ Retorna a lista paginada de metas financeiras do usuário logado.
   - `page` (`int`, opcional, padrão: `1`): Número da página.
   - `page_size` (`int`, opcional, padrão: `10`): Quantidade de itens por página.
 - **Respostas:**
-  - `200 OK`: Retorna `ResponsePaginationBase<UserGoalView>` contendo itens com `id`, `name`, `description`, `active`, `amount`, `is_percent`, `expire_at`, `created_at`, `updated_at`.
+  - `200 OK`: Retorna `ResponseApiSucess` com `ResponsePaginationBase<UserGoalView>` contendo itens com `id`, `name`, `description`, `active`, `amount`, `is_percent`, `expire_at`, `created_at`, `updated_at` e `code: [335]` (`GETUSERGOALASYNC_CORESERVICE_200_SUCCESS`).
   - `400 Bad Request`: Paginação inválida.
   - `404 Not Found`: Usuário não encontrado.
 
@@ -325,7 +327,7 @@ Retorna a lista paginada de categorias do usuário logado, incluindo o nome e de
   - `page` (`int`, opcional, padrão: `1`): Número da página.
   - `page_size` (`int`, opcional, padrão: `10`): Quantidade de itens por página.
 - **Respostas:**
-  - `200 OK`: Retorna `ResponsePaginationBase<UserCategoryView>` contendo itens com `id`, `name`, `description`, `active`, `parent_category`, `goal_name`, `goal_description`, `created_at`, `updated_at`.
+  - `200 OK`: Retorna `ResponseApiSucess` com `ResponsePaginationBase<UserCategoryView>` contendo itens com `id`, `name`, `description`, `active`, `parent_category`, `goal_name`, `goal_description`, `created_at`, `updated_at` e `code: [336]` (`GETUSERCATEGORYASYNC_CORESERVICE_200_SUCCESS`).
   - `400 Bad Request`: Paginação inválida.
   - `404 Not Found`: Usuário não encontrado.
 
@@ -341,17 +343,18 @@ Retorna os dados cadastrais e o status atual do usuário autenticado (`user_deta
 - **Exemplo de Resposta (`200 OK` - `GetUserDetailsResponse`):**
   ```json
   {
-    "sucess": true,
+    "success": true,
     "data": {
       "email": "demo@nievo.com",
       "name": "Mock User",
       "phone": 11987654321,
       "status": "ACTIVE"
-    }
+    },
+    "code": [337]
   }
   ```
 - **Respostas:**
-  - `200 OK`: Retorna `ResponseApiSucess` contendo `GetUserDetailsResponse` (`email`, `name`, `phone`, `status`).
+  - `200 OK`: Retorna `ResponseApiSucess` contendo `GetUserDetailsResponse` (`email`, `name`, `phone`, `status`) e `code: [337]` (`GETUSERDETAILSASYNC_CORESERVICE_200_SUCCESS`).
   - `400 Bad Request`: E-mail ausente ou inválido na claim (`GETUSERDETAILSYASYNC_CORESERVICE_400_EMPTY_EMAIL`, `GETUSERDETAILSYASYNC_CORESERVICE_400_INVALID_EMAIL`).
   - `404 Not Found`: Usuário não encontrado ou inativo (`GETUSERDETAILSYASYNC_CORESERVICE_404_USER_NOT_FOUND` — `"Please validate the user."`).
 
@@ -582,7 +585,8 @@ Atualiza o apelido (`nick_name`) de uma conta bancária ativa vinculada ao usuá
     "data": {
       "code": 213,
       "message": "User bank account updated successfully."
-    }
+    },
+    "code": [213]
   }
   ```
 - **Respostas:**
@@ -679,7 +683,8 @@ Atualiza o apelido (`name`) e a data de expiração (`expired_at`) de um cartão
     "data": {
       "code": 223,
       "message": "User bank card updated successfully."
-    }
+    },
+    "code": [223]
   }
   ```
 - **Respostas:**
@@ -783,7 +788,8 @@ Atualiza parcialmente uma meta financeira ativa do usuário na tabela `goals.goa
     "data": {
       "code": 238,
       "message": "User goal updated successfully."
-    }
+    },
+    "code": [238]
   }
   ```
 - **Respostas:**
@@ -902,7 +908,8 @@ Atualiza parcialmente uma categoria ativa do usuário na tabela `goals.category`
     "data": {
       "code": 257,
       "message": "User category updated successfully."
-    }
+    },
+    "code": [257]
   }
   ```
 - **Respostas:**
@@ -1030,7 +1037,8 @@ Inativa (remoção lógica com `active = false` e `updated_at = DateTime.Now`) *
     "data": {
       "code": 293,
       "message": "User bank account removed successfully."
-    }
+    },
+    "code": [293]
   }
   ```
 - **Respostas:**
@@ -1149,7 +1157,8 @@ Inativa (remoção lógica com `active = false` e `updated_at = DateTime.Now`) u
     "data": {
       "code": 300,
       "message": "User bank card removed successfully."
-    }
+    },
+    "code": [300]
   }
   ```
 - **Respostas:**
@@ -1244,7 +1253,8 @@ Inativa (remoção lógica com `active = false` e `updated_at = DateTime.Now`) u
     "data": {
       "code": 307,
       "message": "User goal removed successfully."
-    }
+    },
+    "code": [307]
   }
   ```
 - **Respostas:**
@@ -1348,7 +1358,8 @@ Inativa (remoção lógica com `active = false` e `updated_at = DateTime.Now`) u
     "data": {
       "code": 314,
       "message": "User category removed successfully."
-    }
+    },
+    "code": [314]
   }
   ```
 - **Respostas:**
@@ -1440,7 +1451,7 @@ Retorna uma lista paginada de instituições financeiras cadastradas no sistema 
   - `page`: Número da página (padrão: 1).
   - `page_size`: Quantidade de itens por página (padrão: 10).
 - **Respostas:**
-  - `200 OK`: Retorna `ResponsePaginationBase<GetBanksResponse>`.
+  - `200 OK`: Retorna `ResponseApiSucess` com `ResponsePaginationBase<GetBanksResponse>` e `code: [329]` (`GETBANKSASYNC_CORESERVICE_200_SUCCESS`).
 
 ---
 
@@ -1455,7 +1466,7 @@ Consulta o catálogo paginado de cartões de banco filtrado por parâmetros opci
   - `card_type` (`EnumBankCardType?`, opcional): Tipo de cartão (`1=CREDITO`, `2=DEBITO`, `3=MULTIPLO`, `4=PRE_PAGO`, `5=BENEFICIOS`; validado em `GetBankCardValidatorAsync` via `Valid((int?)x)` aceitando `null` ou `> 0`).
   - `flag` (`string?`, opcional): Nome da bandeira do cartão (não vazio quando informado).
 - **Respostas:**
-  - `200 OK`: Retorna `GetBankCardResponse` / `ResponsePaginationBase<BankCardView>` (lista vazia quando não há registros).
+  - `200 OK`: Retorna `ResponseApiSucess` com `GetBankCardResponse` / `ResponsePaginationBase<BankCardView>` (lista vazia quando não há registros) e `code: [330]` (`GETBANKCARDASYNC_CORESERVICE_200_SUCCESS`).
   - `400 Bad Request`: Erro de validação (`108` `INVALID_PAGE`, `110` `EMPTY_EMAIL`, `111` `INVALID_EMAIL`, `112` `INVALID_BANK_ID`, `113` `INVALID_CARD_TYPE`, `114` `INVALID_CARD_FLAG`).
 
 ```mermaid
@@ -1505,7 +1516,7 @@ Retorna os tipos de cartão cadastrados no sistema (`Crédito`, `Débito`, `Múl
 - **Headers:** `Authorization: Bearer <token_jwt>`
 - **Parâmetros de Consulta:** `page`, `page_size`.
 - **Respostas:**
-  - `200 OK`: Retorna `ResponsePaginationBase<GetCardTypeResponse>`.
+  - `200 OK`: Retorna `ResponseApiSucess` com `ResponsePaginationBase<GetCardTypeResponse>` e `code: [331]` (`GETCARDTYPEASYNC_CORESERVICE_200_SUCCESS`).
 
 ---
 
@@ -1515,7 +1526,7 @@ Retorna as bandeiras de cartão cadastradas (`Visa`, `Mastercard`, `Elo`, `Amex`
 - **Headers:** `Authorization: Bearer <token_jwt>`
 - **Parâmetros de Consulta:** `page`, `page_size`.
 - **Respostas:**
-  - `200 OK`: Retorna `ResponsePaginationBase<GetCardFlagResponse>`.
+  - `200 OK`: Retorna `ResponseApiSucess` com `ResponsePaginationBase<GetCardFlagResponse>` e `code: [332]` (`GETCARDFLAGASYNC_CORESERVICE_200_SUCCESS`).
 
 ---
 
@@ -1668,14 +1679,21 @@ sequenceDiagram
 
 ## 🛠️ 5. Endpoints de Infraestrutura (`/api/admin/v1/HealthCheck`)
 
-Verifica a saúde do serviço Core e a conectividade com os nós do cluster de banco de dados.
+Verifica a saúde do serviço Core e a conectividade com os nós do cluster de banco de dados, retornando os envelopes padronizados `ResponseApiSucess` e `ResponseApiError` com os códigos da região `#region HealthCheck` (`351..355`).
 
 ### 15. `GET /api/admin/v1/HealthCheck`
 Verifica se o servidor Core está ativo e respondendo.
 
 - **Autorização:** Acesso livre (`[AllowAnonymous]`).
 - **Respostas:**
-  - `200 OK`: Retorna `{"message": "Alive"}`.
+  - `200 OK`: Retorna `ResponseApiSucess` com `code: [351]` (`HEALTHCHECK_CORESERVICE_200_ALIVE`).
+    ```json
+    {
+      "success": true,
+      "data": { "message": "Alive" },
+      "code": [351]
+    }
+    ```
 
 ---
 
@@ -1684,8 +1702,9 @@ Valida conectividade com o nó Master do PostgreSQL (`CoreOrigin`).
 
 - **Headers:** `Authorization: Bearer <token_jwt>`
 - **Respostas:**
-  - `200 OK`: Retorna resultado da consulta `select 1 as test_mainNode`.
-  - `400 Bad Request`: Falha na comunicação com o banco primário.
+  - `200 OK`: Retorna `ResponseApiSucess` com resultado da consulta `select 1 as test_mainNode` e `code: [352]` (`HEALTHCHECK_CORESERVICE_200_PGSQL_MAIN_NODE_OK`).
+  - `400 Bad Request`: Falha na comunicação com o banco primário (`ResponseApiError` com `code: [353]` — `HEALTHCHECK_CORESERVICE_400_PGSQL_MAIN_NODE_UNAVAILABLE`).
+  - `401 Unauthorized` / `403 Forbidden`: Falha JWT (`358` / `359`).
 
 ---
 
@@ -1694,8 +1713,56 @@ Valida conectividade com o nó Réplica do PostgreSQL (`CoreReplica`).
 
 - **Headers:** `Authorization: Bearer <token_jwt>`
 - **Respostas:**
-  - `200 OK`: Retorna resultado da consulta `select 1 as test_replicaNode`.
-  - `400 Bad Request`: Falha na comunicação com a réplica de leitura.
+  - `200 OK`: Retorna `ResponseApiSucess` com resultado da consulta `select 1 as test_replicaNode` e `code: [354]` (`HEALTHCHECK_CORESERVICE_200_PGSQL_REPLICA_NODE_OK`).
+  - `400 Bad Request`: Falha na comunicação com a réplica de leitura (`ResponseApiError` com `code: [355]` — `HEALTHCHECK_CORESERVICE_400_PGSQL_REPLICA_NODE_UNAVAILABLE`).
+  - `401 Unauthorized` / `403 Forbidden`: Falha JWT (`358` / `359`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Ops as Operador / Monitoramento
+    box ASP.NET Core Pipeline (Core)
+        participant JwtMw as JwtBearer Middleware
+        participant Controller as HealthCheckController (Core)
+    end
+    box Infraestrutura Core
+        participant PGMain as PostgreSQL (CoreOrigin)
+        participant PGReplica as PostgreSQL (CoreReplica)
+    end
+
+    alt GET /api/admin/v1/HealthCheck (AllowAnonymous)
+        Ops ->>+ Controller: GET /api/admin/v1/HealthCheck
+        Controller -->>- Ops: 200 OK (ResponseApiSucess code [351])
+    else Rotas Protegidas (Authorize)
+        Ops ->>+ JwtMw: GET /pgsql:main-node ou /pgsql:replica-node (Bearer JWT)
+        alt Token Ausente ou Inválido
+            JwtMw -->> Ops: 401 Unauthorized (ResponseApiError code [358])
+        else Acesso Negado
+            JwtMw -->> Ops: 403 Forbidden (ResponseApiError code [359])
+        else Token Válido
+            JwtMw ->>+ Controller: Encaminha requisição administrativa
+            alt Consulta Nó Principal (CoreOrigin)
+                Controller ->>+ PGMain: SELECT 1 as test_mainNode (Dapper)
+                PGMain -->>- Controller: dataFrame ou null
+                alt Nó Principal Disponível
+                    Controller -->> Ops: 200 OK (ResponseApiSucess code [352])
+                else Nó Principal Indisponível
+                    Controller -->> Ops: 400 Bad Request (ResponseApiError code [353])
+                end
+            else Consulta Nó Réplica (CoreReplica)
+                Controller ->>+ PGReplica: SELECT 1 as test_replicaNode (Dapper)
+                PGReplica -->>- Controller: dataFrame ou null
+                alt Nó Réplica Disponível
+                    Controller -->> Ops: 200 OK (ResponseApiSucess code [354])
+                else Nó Réplica Indisponível
+                    Controller -->> Ops: 400 Bad Request (ResponseApiError code [355])
+                end
+            end
+            deactivate Controller
+        end
+        deactivate JwtMw
+    end
+```
 
 ---
 
@@ -1837,7 +1904,7 @@ Retorna a lista paginada de transações financeiras do usuário autenticado com
   - `pay_date_start` (`DateTime?`, opcional): Data inicial (`t.pay_date >= @payDateStart`).
   - `pay_date_end` (`DateTime?`, opcional): Data final (`t.pay_date <= @payDateEnd`).
 - **Respostas:**
-  - `200 OK`: Retorna `ResponsePaginationBase<GetPaymentTransactionAsyncResponse>` contendo `id`, `name`, `description`, `amount`, `cron_tab`, `status`, `type`, `category`, `pay_date`, `user_card_name`, `user_bank_nick_name`, `bank_name`, `situation`, `created_at`. Transações canceladas (`status = "Cancelado"`, `transaction_status_id = 5`) continuam sendo retornadas normalmente para histórico e auditoria.
+  - `200 OK`: Retorna `ResponseApiSucess` com `ResponsePaginationBase<GetPaymentTransactionAsyncResponse>` contendo `id`, `name`, `description`, `amount`, `cron_tab`, `status`, `type`, `category`, `pay_date`, `user_card_name`, `user_bank_nick_name`, `bank_name`, `situation`, `created_at` e `code: [341]` (`GETPAYMENTTRANSACTION_CORESERVICE_200_SUCCESS`). Transações canceladas (`status = "Cancelado"`, `transaction_status_id = 5`) continuam sendo retornadas normalmente para histórico e auditoria.
   - `400 Bad Request`: Paginação inválida (`191`, `192`).
   - `404 Not Found`: Usuário não encontrado (`193` — `GETPAYMENTTRANSACTION_CORESERVICE_404_USER_NOT_FOUND`).
 
@@ -1894,13 +1961,11 @@ Retorna a lista paginada de situações de transação (`Entrada`, `Saida`) cada
 
 - **Headers:** `Authorization: Bearer <token_jwt>`
 - **Parâmetros de Consulta (Query Params):**
-  - `page` (`int`, padrão: `1`): Número da página (`> 0`).
-  - `page_size` (`int`, padrão: `10`): Quantidade de itens por página (`1..100`).
-  - `active` (`bool`, padrão: `true`): Filtra situações ativas ou inativas.
+  - `page` (`int`, padrão: `1`): Número da página (`> 0`; `194` — `GETPAYMENTTRANSACTIONSITUATION_CORESERVICE_400_INVALID_PAGE`).
+  - `page_size` (`int`, padrão: `10`): Quantidade de itens por página (`1..50`; `195` — `GETPAYMENTTRANSACTIONSITUATION_CORESERVICE_400_INVALID_PAGESIZE`).
 - **Respostas:**
-  - `200 OK`: Retorna `ResponsePaginationBase<GetPaymentTransactionSituationAsyncResponse>` (`GETPAYMENTTRANSACTIONSITUATION_CORESERVICE_200_SUCESS`).
-  - `400 Bad Request`: Parâmetros de paginação inválidos (`GETPAYMENTTRANSACTIONSITUATION_CORESERVICE_400_INVALID_REQUEST`).
-  - `404 Not Found`: Nenhuma situação encontrada (`GETPAYMENTTRANSACTIONSITUATION_CORESERVICE_404_SITUATIONS_NOT_FOUND`).
+  - `200 OK`: Retorna `ResponseApiSucess` com `ResponsePaginationBase<GetPaymentTransactionSituationAsyncResponse>` (inclusive lista vazia quando sem registros) e `code: [342]` (`GETPAYMENTTRANSACTIONSITUATION_CORESERVICE_200_SUCCESS`).
+  - `400 Bad Request`: Parâmetros de paginação inválidos (`194`, `195`).
 
 ```mermaid
 sequenceDiagram
@@ -1916,37 +1981,31 @@ sequenceDiagram
         participant DB as PostgreSQL (CoreReplica - payment)
     end
 
-    Client ->>+ Controller: GET /api/public/v1/Payment/situation?page=1&page_size=10&active=true
+    Client ->>+ Controller: GET /api/public/v1/Payment/situation?page=1&page_size=10
     Controller ->>+ Service: GetPaymentTransactionSituation(request)
     Service ->>+ Validator: ValidateAsync(request)
     Validator -->>- Service: ValidationResult
 
-    alt Paginação Inválida
-        Service -->> Controller: 400 BadRequest (INVALID_REQUEST)
+    alt Paginação Inválida (194, 195)
+        Service -->> Controller: 400 BadRequest (ResponseApiError)
         Controller -->> Client: 400 BadRequest
     else Paginação Válida
-        Service ->>+ SituationModel: GetTransactionSituationAsync(page, pageSize, active)
+        Service ->>+ SituationModel: GetTransactionSituationAsync(page, pageSize)
         SituationModel ->>+ DB: SELECT id, name, description, active, count(*) over() FROM payment.transaction_situation
-        DB -->>- SituationModel: List<TransactionSituationView>
+        DB -->>- SituationModel: List~TransactionSituationView~
         SituationModel -->>- Service: Tuple(items, totalRecords)
-
-        alt Nenhum Registro Encontrado (totalRecords == 0)
-            Service -->> Controller: 404 NotFound (SITUATIONS_NOT_FOUND)
-            Controller -->> Client: 404 NotFound
-        else Registros Encontrados
-            Service -->>- Controller: 200 OK (ResponsePaginationBase)
-            Controller -->>- Client: 200 OK (ResponseApiSucess)
-        end
+        Service -->>- Controller: 200 OK (ResponsePaginationBase + code [342])
+        Controller -->>- Client: 200 OK (ResponseApiSucess)
     end
 ```
 
 ---
 
 ### 21. `GET /api/public/v1/Payment/status`, `/type` e `/scheduler`
-Endpoints auxiliares de metadados de transações:
-- **`GET /api/public/v1/Payment/status`**: Lista paginada de status (`payment.transaction_status`).
-- **`GET /api/public/v1/Payment/type`**: Lista paginada de tipos (`payment.transaction_type`).
-- **`GET /api/public/v1/Payment/scheduler`**: Lista paginada de agendadores (`payment.scheduler_type`).
+Endpoints auxiliares de metadados de transações (todos retornam `ResponseApiSucess` com `ResponsePaginationBase` e seu respectivo código `EnumErrosApi`):
+- **`GET /api/public/v1/Payment/status`**: Lista paginada de status (`payment.transaction_status`) — `code: [338]` (`GETPAYMENTTRANSACTIONSTATUS_CORESERVICE_200_SUCCESS`).
+- **`GET /api/public/v1/Payment/type`**: Lista paginada de tipos (`payment.transaction_type`) — `code: [339]` (`GETPAYMENTTRANSACTIONTYPE_CORESERVICE_200_SUCCESS`).
+- **`GET /api/public/v1/Payment/scheduler`**: Lista paginada de agendadores (`payment.scheduler_type`) — `code: [340]` (`GETPAYMENTSCHEDULER_CORESERVICE_200_SUCCESS`).
 
 ---
 
@@ -1993,7 +2052,8 @@ Atualiza parcialmente uma transação financeira existente do usuário autentica
     "data": {
       "code": 285,
       "message": "Payment transaction updated successfully."
-    }
+    },
+    "code": [285]
   }
   ```
 - **Respostas:**
@@ -2125,7 +2185,8 @@ Cancela uma transação financeira existente do usuário autenticado na tabela `
     "data": {
       "code": 322,
       "message": "Payment transaction cancelled successfully."
-    }
+    },
+    "code": [322]
   }
   ```
 - **Respostas:**

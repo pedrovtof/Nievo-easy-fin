@@ -29,10 +29,15 @@ Todo o design de contratos e controllers deve respeitar rigorosamente os princí
   - Preferir `/api/public/v1/User/goal` e `/api/public/v1/User/category` em vez de rotas com dois pontos (`user:goal`, `user:category`).
   - Manter verbos HTTP semânticos: `GET` para consultas idempotentes, `POST` para criação de recursos, `PATCH` para alterações parciais de estado.
 
-### 🧩 Separação em Camadas e Injeção de Dependências
+### 🧩 Separação em Camadas, Padronização de Respostas (`EnumErrosApi`) e Injeção de Dependências
 - **Interfaces (`NievoEasyFin.Application/Interfaces`):** Todos os serviços, repositórios e clientes externos devem ser expostos via interfaces em `Interfaces/Services`.
-- **DTOs de Requisição e Resposta:** Controllers devem aceitar estritamente objetos Request DTO (`PostCreateUserRequest`, `PostUserBanksRequest`, etc.) e retornar DTOs padronizados (`ResponseApiSucess`, `ResponseApiError`). Entidades do banco de dados (EF Core) nunca devem ser expostas na camada externa da API.
-- **FluentValidation:** Todas as validações de DTOs de entrada devem ser isoladas em validadores assíncronos que implementam `AbstractValidator<T>` (ex: `PostCreateUserValidator`, `PostUserBanksValidatorAsync`, `PostUserGoalValidatorAsync`).
+- **DTOs de Requisição e Envelopes Padronizados (`ResponseApiSucess` / `ResponseApiError`):** Controllers devem aceitar estritamente objetos Request DTO (`PostCreateUserRequest`, `PostUserBanksRequest`, etc.) e retornar exclusivamente envelopes padronizados com o array numérico `code` preenchido por `EnumErrosApi`:
+  - `ResponseApiSucess`: `{ "success": true, "data": ..., "code": [ <enumId> ] }`
+  - `ResponseApiError`: `{ "error": true, "messages": [ ... ], "errors": N, "code": [ <enumId1>, ... ] }` (com `messages` e `code` estritamente alinhados por índice).
+  - Entidades do banco de dados (EF Core) nunca devem ser expostas diretamente na camada externa da API.
+- **Estabilidade Numérica de `EnumErrosApi`:** Todos os códigos existentes (`0..325`) devem permanecer em suas posições originais. Novos códigos (como `#region EndpointSuccessCodes` `326..342`, `#region HealthCheck` `343..355` e `#region GlobalApiPipeline` `356..360`) devem ser adicionados estritamente ao final do enumerador.
+- **FluentValidation com Códigos Numéricos:** Todas as validações de DTOs de entrada devem ser isoladas em validadores que herdam de `AbstractValidator<T>` anexando `.WithErrorCode(((int)EnumErrosApi.<MEMBER>).ToString())` em cada regra. Os serviços devem construir o erro passando diretamente `new ResponseApiError(validationResult.Errors)`, cujo resolvedor `ResolveValidationErrorCode` aceita código numérico, nome exato do membro do enum ou aplica o fallback seguro `API_400_VALIDATION_ERROR` (`357`).
+- **Pipeline HTTP Global (`ApiResponsePipelineExtensions`):** Todo serviço ASP.NET Core (`Auth/Startup.cs` e `Core/Startup.cs`) deve registrar `InvalidModelStateResponseFactory = ApiResponsePipelineExtensions.BuildInvalidModelStateResult` (`356`), `JwtBearerEvents = ApiResponsePipelineExtensions.CreateStandardizedJwtBearerEvents()` (`358` / `359`) e `app.UseStandardizedApiExceptionHandler()` (`360`), garantindo envelopes uniformes mesmo fora dos controllers.
 
 ---
 

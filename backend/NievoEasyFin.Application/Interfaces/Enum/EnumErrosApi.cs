@@ -1992,4 +1992,226 @@ public enum EnumErrosApi
     PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK,
 
     #endregion
+
+    #region EndpointSuccessCodes
+
+    /// <summary>
+    /// Standard user login succeeded.
+    /// </summary>
+    [Description("User authenticated successfully.")]
+    POSTLOGINUSERASYNC_AUTHSERVICE_200_SUCCESS,
+
+    /// <summary>
+    /// SSO user login succeeded.
+    /// </summary>
+    [Description("User authenticated via SSO successfully.")]
+    POSTLOGINUSERSSOASYNC_AUTHSERVICE_200_SUCCESS,
+
+    /// <summary>
+    /// Signup terms retrieved successfully.
+    /// </summary>
+    [Description("Signup terms retrieved successfully.")]
+    GETACCEPTTERMSASYNC_AUTHSERVICE_200_SUCCESS,
+
+    /// <summary>
+    /// Banks retrieved successfully.
+    /// </summary>
+    [Description("Banks retrieved successfully.")]
+    GETBANKSASYNC_CORESERVICE_200_SUCCESS,
+
+    /// <summary>
+    /// Bank cards retrieved successfully.
+    /// </summary>
+    [Description("Bank cards retrieved successfully.")]
+    GETBANKCARDASYNC_CORESERVICE_200_SUCCESS,
+
+    /// <summary>
+    /// Card types retrieved successfully.
+    /// </summary>
+    [Description("Card types retrieved successfully.")]
+    GETCARDTYPEASYNC_CORESERVICE_200_SUCCESS,
+
+    /// <summary>
+    /// Card flags retrieved successfully.
+    /// </summary>
+    [Description("Card flags retrieved successfully.")]
+    GETCARDFLAGASYNC_CORESERVICE_200_SUCCESS,
+
+    /// <summary>
+    /// User bank accounts retrieved successfully.
+    /// </summary>
+    [Description("User bank accounts retrieved successfully.")]
+    GETUSERBANKSASYNC_CORESERVICE_200_SUCCESS,
+
+    /// <summary>
+    /// User bank cards retrieved successfully.
+    /// </summary>
+    [Description("User bank cards retrieved successfully.")]
+    GETUSERCARDASYNC_CORESERVICE_200_SUCCESS,
+
+    /// <summary>
+    /// User goals retrieved successfully.
+    /// </summary>
+    [Description("User goals retrieved successfully.")]
+    GETUSERGOALASYNC_CORESERVICE_200_SUCCESS,
+
+    /// <summary>
+    /// User categories retrieved successfully.
+    /// </summary>
+    [Description("User categories retrieved successfully.")]
+    GETUSERCATEGORYASYNC_CORESERVICE_200_SUCCESS,
+
+    /// <summary>
+    /// User details retrieved successfully.
+    /// </summary>
+    [Description("User details retrieved successfully.")]
+    GETUSERDETAILSASYNC_CORESERVICE_200_SUCCESS,
+
+    /// <summary>
+    /// Payment transaction statuses retrieved successfully.
+    /// </summary>
+    [Description("Payment transaction statuses retrieved successfully.")]
+    GETPAYMENTTRANSACTIONSTATUS_CORESERVICE_200_SUCCESS,
+
+    /// <summary>
+    /// Payment transaction types retrieved successfully.
+    /// </summary>
+    [Description("Payment transaction types retrieved successfully.")]
+    GETPAYMENTTRANSACTIONTYPE_CORESERVICE_200_SUCCESS,
+
+    /// <summary>
+    /// Payment scheduler types retrieved successfully.
+    /// </summary>
+    [Description("Payment scheduler types retrieved successfully.")]
+    GETPAYMENTSCHEDULER_CORESERVICE_200_SUCCESS,
+
+    /// <summary>
+    /// Payment transactions retrieved successfully.
+    /// </summary>
+    [Description("Payment transactions retrieved successfully.")]
+    GETPAYMENTTRANSACTION_CORESERVICE_200_SUCCESS,
+
+    /// <summary>
+    /// Payment transaction situations retrieved successfully.
+    /// </summary>
+    [Description("Payment transaction situations retrieved successfully.")]
+    GETPAYMENTTRANSACTIONSITUATION_CORESERVICE_200_SUCCESS,
+
+    #endregion
+
+    #region HealthCheck
+
+    /// <summary>
+    /// Auth service health check succeeded.
+    /// </summary>
+    [Description("Auth service is alive.")]
+    HEALTHCHECK_AUTHSERVICE_200_ALIVE,
+
+    /// <summary>
+    /// Auth PostgreSQL main node health check succeeded.
+    /// </summary>
+    [Description("Auth PostgreSQL main node is healthy.")]
+    HEALTHCHECK_AUTHSERVICE_200_PGSQL_MAIN_NODE_OK,
+
+    /// <summary>
+    /// Auth PostgreSQL main node health check failed.
+    /// </summary>
+    [Description("Auth PostgreSQL main node is unavailable.")]
+    HEALTHCHECK_AUTHSERVICE_400_PGSQL_MAIN_NODE_UNAVAILABLE,
+
+    /// <summary>
+    /// Auth PostgreSQL replica node health check succeeded.
+    /// </summary>
+    [Description("Auth PostgreSQL replica node is healthy.")]
+    HEALTHCHECK_AUTHSERVICE_200_PGSQL_REPLICA_NODE_OK,
+
+    /// <summary>
+    /// Auth PostgreSQL replica node health check failed.
+    /// </summary>
+    [Description("Auth PostgreSQL replica node is unavailable.")]
+    HEALTHCHECK_AUTHSERVICE_400_PGSQL_REPLICA_NODE_UNAVAILABLE,
+
+    /// <summary>
+    /// Auth Redis cache main node health check succeeded.
+    /// </summary>
+    [Description("Auth Redis cache main node is healthy.")]
+    HEALTHCHECK_AUTHSERVICE_200_CACHE_MAIN_NODE_OK,
+
+    /// <summary>
+    /// Auth Redis cache main node health check failed.
+    /// </summary>
+    [Description("Auth Redis cache main node is unavailable.")]
+    HEALTHCHECK_AUTHSERVICE_400_CACHE_MAIN_NODE_UNAVAILABLE,
+
+    /// <summary>
+    /// Auth SMTP test email sent successfully.
+    /// </summary>
+    [Description("Test email sent successfully.")]
+    HEALTHCHECK_AUTHSERVICE_200_SMTP_SENT,
+
+    /// <summary>
+    /// Core service health check succeeded.
+    /// </summary>
+    [Description("Core service is alive.")]
+    HEALTHCHECK_CORESERVICE_200_ALIVE,
+
+    /// <summary>
+    /// Core PostgreSQL main node health check succeeded.
+    /// </summary>
+    [Description("Core PostgreSQL main node is healthy.")]
+    HEALTHCHECK_CORESERVICE_200_PGSQL_MAIN_NODE_OK,
+
+    /// <summary>
+    /// Core PostgreSQL main node health check failed.
+    /// </summary>
+    [Description("Core PostgreSQL main node is unavailable.")]
+    HEALTHCHECK_CORESERVICE_400_PGSQL_MAIN_NODE_UNAVAILABLE,
+
+    /// <summary>
+    /// Core PostgreSQL replica node health check succeeded.
+    /// </summary>
+    [Description("Core PostgreSQL replica node is healthy.")]
+    HEALTHCHECK_CORESERVICE_200_PGSQL_REPLICA_NODE_OK,
+
+    /// <summary>
+    /// Core PostgreSQL replica node health check failed.
+    /// </summary>
+    [Description("Core PostgreSQL replica node is unavailable.")]
+    HEALTHCHECK_CORESERVICE_400_PGSQL_REPLICA_NODE_UNAVAILABLE,
+
+    #endregion
+
+    #region GlobalApiPipeline
+
+    /// <summary>
+    /// Request payload or query parameter model binding failed.
+    /// </summary>
+    [Description("The request payload or query parameters are invalid.")]
+    API_400_INVALID_REQUEST_MODEL,
+
+    /// <summary>
+    /// Fallback validation error when a validator failure has no mapped enum error code.
+    /// </summary>
+    [Description("One or more validation errors occurred.")]
+    API_400_VALIDATION_ERROR,
+
+    /// <summary>
+    /// Authentication is required or the provided bearer token is invalid.
+    /// </summary>
+    [Description("Authentication is required or the provided token is invalid.")]
+    API_401_UNAUTHORIZED,
+
+    /// <summary>
+    /// Authenticated caller does not have permission to access the requested resource.
+    /// </summary>
+    [Description("You do not have permission to access this resource.")]
+    API_403_FORBIDDEN,
+
+    /// <summary>
+    /// An unhandled server error occurred while processing the request.
+    /// </summary>
+    [Description("An unexpected internal error occurred. Please try again later.")]
+    API_500_INTERNAL_SERVER_ERROR,
+
+    #endregion
 }

@@ -10,25 +10,27 @@ namespace NievoEasyFin.Application.Interfaces.Validator
         {
             RuleFor(x => x.GetEmail())
                 .NotEmpty()
-                    .WithErrorCode(EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_400_EMPTY_EMAIL.ToString())
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_400_EMPTY_EMAIL).ToString())
                 .EmailAddress()
-                    .WithErrorCode(EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_400_INVALID_EMAIL.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_400_INVALID_EMAIL).ToString());
 
             RuleFor(x => x.Name)
                 .NotEmpty()
-                    .WithErrorCode(EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_400_EMPTY_NAME.ToString())
-                .Must(x => x.Length > 1 && x.Length < 100)
-                    .WithErrorCode(EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_400_INVALID_NAME.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_400_EMPTY_NAME).ToString())
+                .Must(x => x != null && x.Length > 1 && x.Length < 100)
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_400_INVALID_NAME).ToString());
 
             RuleFor(x => x.Amount)
                 .GreaterThan(0)
-                    .WithErrorCode(EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_400_INVALID_AMOUNT.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_400_INVALID_AMOUNT).ToString());
 
             RuleFor(x => x.ExpireAt)
                 .NotEmpty()
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_400_INVALID_EXPIRED_AT).ToString())
                 .NotNull()
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_400_INVALID_EXPIRED_AT).ToString())
                 .Must(x => ValidateExpiredAt(x))
-                    .WithErrorCode(EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_400_INVALID_EXPIRED_AT.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_400_INVALID_EXPIRED_AT).ToString());
         }
 
         /// <summary>

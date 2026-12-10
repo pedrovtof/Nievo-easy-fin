@@ -16,10 +16,10 @@ public class PostLoginUserSsoValidatorAsync : AbstractValidator<PostLogiPostLogi
     {
         RuleFor(x => x.Provider)
             .NotEmpty()
-                .WithErrorCode(EnumErrosApi.POSTLOGINUSERSSOASYNC_AUTHSERVICE_400_PROVIDER_NULL_OR_EMPTY.ToString());
+                .WithErrorCode(((int)EnumErrosApi.POSTLOGINUSERSSOASYNC_AUTHSERVICE_400_PROVIDER_NULL_OR_EMPTY).ToString());
 
         RuleFor(x => x.ProviderAccessToken)
             .NotEmpty()
-                .WithErrorCode(EnumErrosApi.POSTLOGINUSERSSOASYNC_AUTHSERVICE_400_PROVIDER_ACCESS_TOKEN_ID_NULL_OR_EMPTY.ToString());
+                .WithErrorCode(((int)EnumErrosApi.POSTLOGINUSERSSOASYNC_AUTHSERVICE_400_PROVIDER_ACCESS_TOKEN_ID_NULL_OR_EMPTY).ToString());
     }
 }

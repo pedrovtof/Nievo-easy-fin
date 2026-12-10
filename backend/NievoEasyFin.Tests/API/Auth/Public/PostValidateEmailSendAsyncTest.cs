@@ -41,6 +41,9 @@ public class PostValidateEmailSendAsyncTest : AuthenticatorServiceTestBase
         var badRequest = (BadRequestObjectResult)result;
         var response = (ResponseApiError)badRequest.Value!;
         response.Messages.Should().NotBeEmpty();
+        response.Errors.Should().Be(response.Messages.Count);
+        response.Code.Should().Contain((int)EnumErrosApi.POSTVALIDATEEMAILSENDASYNC_AUTHSERVICE_400_EMPTY_EMAIL);
+        LogTestResult(nameof(PostValidateEmailSendAsync_WhenEmailEmpty_ReturnsBadRequest), result, passed: true);
     }
 
     [Fact(DisplayName = "PostValidateEmailSendAsync: When user not found, returns NotFound")]
@@ -62,6 +65,9 @@ public class PostValidateEmailSendAsyncTest : AuthenticatorServiceTestBase
         var notFound = (NotFoundObjectResult)result;
         var response = (ResponseApiError)notFound.Value!;
         response.Messages.Should().Contain(e => e.Contains("not have an account") || e.Contains("email is incorrect"));
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.POSTVALIDATEEMAILSENDASYNC_AUTHSERVICE_404_USER_NOT_FOUND);
+        LogTestResult(nameof(PostValidateEmailSendAsync_WhenUserNotFound_ReturnsNotFound), result, passed: true);
     }
 
     [Fact(DisplayName = "PostValidateEmailSendAsync: When user already active, returns BadRequest")]
@@ -88,6 +94,9 @@ public class PostValidateEmailSendAsyncTest : AuthenticatorServiceTestBase
         var badRequest = (BadRequestObjectResult)result;
         var response = (ResponseApiError)badRequest.Value!;
         response.Messages.Should().Contain(e => e.Contains("already been validated") || e.Contains("blocked"));
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.POSTVALIDATEEMAILSENDASYNC_AUTHSERVICE_404_USER_BLOCKED_OR_VALIDATED);
+        LogTestResult(nameof(PostValidateEmailSendAsync_WhenUserAlreadyActive_ReturnsBadRequest), result, passed: true);
     }
 
     [Fact(DisplayName = "PostValidateEmailSendAsync: When token already exists in cache, returns BadRequest")]
@@ -122,6 +131,9 @@ public class PostValidateEmailSendAsyncTest : AuthenticatorServiceTestBase
         var badRequest = (BadRequestObjectResult)result;
         var response = (ResponseApiError)badRequest.Value!;
         response.Messages.Should().Contain(e => e.Contains("already exists") || e.Contains("wait"));
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.POSTVALIDATEEMAILSENDASYNC_AUTHSERVICE_400_TOKEN_FOUND_IN_CACHE);
+        LogTestResult(nameof(PostValidateEmailSendAsync_WhenTokenAlreadyExistsInCache_ReturnsBadRequest), result, passed: true);
     }
     #endregion
 
@@ -163,10 +175,12 @@ public class PostValidateEmailSendAsyncTest : AuthenticatorServiceTestBase
 
         result.Should().BeOfType<OkObjectResult>();
         var okResult = (OkObjectResult)result;
-        okResult.Value.Should().BeOfType<ResponseApiSucess>();
+        var successResponse = okResult.Value.Should().BeOfType<ResponseApiSucess>().Subject;
+        successResponse.Code.Should().Equal((int)EnumErrosApi.POSTVALIDATEEMAILSENDASYNC_AUTHSERVICE_200_TOKEN_CREATED);
 
         smtpMock.WasSingUpUserTokenMailCalled.Should().BeTrue();
         smtpMock.LastEmailSentTo.Should().Be(user.Email);
+        LogTestResult(nameof(PostValidateEmailSendAsync_WithValidRequest_ReturnsOk), result, passed: true);
     }
     #endregion
 }

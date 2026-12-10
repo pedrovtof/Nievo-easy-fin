@@ -97,6 +97,7 @@ Estrutura composta por
 * Dois microserviços
     Python, como serviço de dados
     C#, como serviço de login
+* Padronização de envelopes e códigos `EnumErrosApi` (`0..360`) em todos os 49 endpoints de Auth e Core (incluindo `HealthCheckController`): todas as respostas retornam `ResponseApiSucess` (`{ "success": true, "data": ..., "code": [<enumId>] }`) ou `ResponseApiError` (`{ "error": true, "messages": [...], "errors": N, "code": [<enumId>, ...] }`, com `messages` e `code` alinhados 1:1 via FluentValidation com fallback `API_400_VALIDATION_ERROR = 357`), preservando integralmente os códigos `0..325`, adicionando `326..360` (`EndpointSuccessCodes`, `HealthCheck` e `GlobalApiPipeline`) e interceptando falhas globais no pipeline ASP.NET Core via `ApiResponsePipelineExtensions` (`InvalidModelStateResponseFactory = 356`, `JwtBearerEvents` `401 = 358` / `403 = 359` e `UseStandardizedApiExceptionHandler = 360`).
 
 Os serviços não devem ter comunicação aberta totalmente, é possível comunicação interna entre os serviços com endpoints privados, esse isolamento é parte da arquitetura de microserviços, o unico meio externo de comunicação entre eles deverá ser as chamadas do front-end para KongAPI com uso dos endpoints publicos.
 
@@ -243,6 +244,7 @@ Structure composed of:
 * Two microservices:
     Python, as a data service
     C#, as a login service
+* Standardized response envelopes and `EnumErrosApi` (`0..360`) codes across all 49 Auth and Core endpoints (including Admin `HealthCheckController`s): every endpoint returns `ResponseApiSucess` (`{ "success": true, "data": ..., "code": [<enumId>] }`) or `ResponseApiError` (`{ "error": true, "messages": [...], "errors": N, "code": [<enumId>, ...] }`, keeping `messages` and `code` strictly aligned via FluentValidation with safe fallback `API_400_VALIDATION_ERROR = 357`), preserving all pre-existing codes (`0..325`), appending `326..360` (`EndpointSuccessCodes`, `HealthCheck`, and `GlobalApiPipeline`), and standardizing global ASP.NET Core pipeline errors via `ApiResponsePipelineExtensions` (`InvalidModelStateResponseFactory = 356`, `JwtBearerEvents` `401 = 358` / `403 = 359`, and `UseStandardizedApiExceptionHandler = 360`).
 
 Services should not have fully open communication; internal communication between services is possible with private endpoints. This isolation is part of the microservices architecture. The only external means of communication between them should be frontend calls to KongAPI using public endpoints.
 

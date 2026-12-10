@@ -19,34 +19,34 @@ public class PostCreateUserValidator : AbstractValidator<PostCreateUserRequest>
     {
         RuleFor(x => x.Name)
             .NotEmpty()
-                .WithErrorCode(EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_NAME_EMPTY_NULL.ToString())
+                .WithErrorCode(((int)EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_NAME_EMPTY_NULL).ToString())
             .Length(2, 100)
-                .WithErrorCode(EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_NAME_WITH_WRONG_LENGHT.ToString());
+                .WithErrorCode(((int)EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_NAME_WITH_WRONG_LENGHT).ToString());
 
         RuleFor(x => x.Password)
             .NotEmpty()
-                .WithErrorCode(EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_PASSWORD_EMPTY_NULL.ToString())
+                .WithErrorCode(((int)EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_PASSWORD_EMPTY_NULL).ToString())
             .Length(6, 12)
-                .WithErrorCode(EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_PASSWORD_WITH_WRONG_LENGHT.ToString())
-            .Must((x) => _passwordValidatorHelper.ValidatePasswordRegex(x))
-                .WithErrorCode(EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_PASSWORD_WRONG_FORMAT.ToString());
+                .WithErrorCode(((int)EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_PASSWORD_WITH_WRONG_LENGHT).ToString())
+            .Must(x => x != null && _passwordValidatorHelper.ValidatePasswordRegex(x))
+                .WithErrorCode(((int)EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_PASSWORD_WRONG_FORMAT).ToString());
 
         RuleFor(x => x.Email)
             .NotEmpty()
-                .WithErrorCode(EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_EMAIL_EMPTY_NULL.ToString())
+                .WithErrorCode(((int)EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_EMAIL_EMPTY_NULL).ToString())
             .EmailAddress()
-                .WithErrorCode(EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_EMAIL_INVALID.ToString());
+                .WithErrorCode(((int)EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_EMAIL_INVALID).ToString());
 
         RuleFor(x => x.GetHost())
             .NotEmpty()
-                .WithErrorCode(EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_HOST_NULL_OR_EMPTY.ToString());
+                .WithErrorCode(((int)EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_HOST_NULL_OR_EMPTY).ToString());
 
         RuleFor(x => x.GetUserAgent())
             .NotEmpty()
-                .WithErrorCode(EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_USER_AGENT_NULL_OR_EMPTY.ToString());
+                .WithErrorCode(((int)EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_USER_AGENT_NULL_OR_EMPTY).ToString());
 
         RuleFor(x => x.AcceptTerms)
             .Must(x => x == true)
-                .WithErrorCode(EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_TERMS_NOT_ACCEPTED.GetDescription());
+                .WithErrorCode(((int)EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_TERMS_NOT_ACCEPTED).ToString());
     }
 }

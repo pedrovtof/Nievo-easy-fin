@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
 using NievoEasyFin.Application.Data.Views;
+using NievoEasyFin.Application.Interfaces.Enum;
 using NievoEasyFin.Application.Interfaces.Request;
 using NievoEasyFin.Application.Interfaces.Response;
 using NievoEasyFin.Application.Interfaces.Services;
@@ -33,21 +34,20 @@ public class CardService : Controller, ICardService
     {
         var validatorResult = await new GetCardTypeValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var (cardTypes, itemsCount) = await _bankCardTypeModel.GetBankCardTypesAsync(request.Page, request.PageSize);
         if (!cardTypes.Any())
         {
-            return Ok(
-                new ResponseApiSucess(new ResponsePaginationBase<BankCardTypeView>(
+            return Ok(new ResponseApiSucess(
+                new ResponsePaginationBase<BankCardTypeView>(
                     request.Page,
                     request.PageSize,
                     0,
                     new()
-                ))
-            );
+                ),
+                EnumErrosApi.GETCARDTYPEASYNC_CORESERVICE_200_SUCCESS
+            ));
         }
 
         var cardTypeView = cardTypes.Select(x => new BankCardTypeView(x)).ToList();
@@ -59,7 +59,7 @@ public class CardService : Controller, ICardService
             cardTypeView
         );
 
-        return Ok(new ResponseApiSucess(response));
+        return Ok(new ResponseApiSucess(response, EnumErrosApi.GETCARDTYPEASYNC_CORESERVICE_200_SUCCESS));
     }
 
     /// <summary>
@@ -71,21 +71,20 @@ public class CardService : Controller, ICardService
     {
         var validatorResult = await new GetCardFlagValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var (cardFlag, itemsCount) = await _bankCardFlagModel.GetBankCardFlagAsync(request.Page, request.PageSize);
         if (!cardFlag.Any())
         {
-            return Ok(
-                new ResponseApiSucess(new ResponsePaginationBase<BankCardFlagView>(
+            return Ok(new ResponseApiSucess(
+                new ResponsePaginationBase<BankCardFlagView>(
                     request.Page,
                     request.PageSize,
                     0,
                     new()
-                ))
-            );
+                ),
+                EnumErrosApi.GETCARDFLAGASYNC_CORESERVICE_200_SUCCESS
+            ));
         }
 
         var cardFlagView = cardFlag.Select(x => new BankCardFlagView(x)).ToList();
@@ -97,6 +96,6 @@ public class CardService : Controller, ICardService
             cardFlagView
         );
 
-        return Ok(new ResponseApiSucess(response));
+        return Ok(new ResponseApiSucess(response, EnumErrosApi.GETCARDFLAGASYNC_CORESERVICE_200_SUCCESS));
     }
 }

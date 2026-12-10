@@ -1,5 +1,6 @@
 using System.Reflection;
 using NievoEasyFin.Application.Data.Context.Database;
+using NievoEasyFin.Application.Extensions;
 using NievoEasyFin.Application.Services.Cache;
 using NievoEasyFin.Application.Models;
 using NievoEasyFin.Application.Interfaces.Services;
@@ -41,7 +42,11 @@ public class Startup
         });
 
         Console.WriteLine("Add controllers and endpoints");
-        services.AddControllers();
+        services.AddControllers()
+            .ConfigureApiBehaviorOptions(options =>
+            {
+                options.InvalidModelStateResponseFactory = ApiResponsePipelineExtensions.BuildInvalidModelStateResult;
+            });
         services.AddEndpointsApiExplorer();
 
         ConfigureSwagger(services);
@@ -68,6 +73,7 @@ public class Startup
                 ValidAudience = jwtAudience,
                 ClockSkew = TimeSpan.FromMinutes(5)
             };
+            options.Events = ApiResponsePipelineExtensions.CreateStandardizedJwtBearerEvents();
         });
 
         services.AddAuthorization();
@@ -121,7 +127,8 @@ public class Startup
     // Use this method to configure the HTTP request pipeline.
     public void Configure(WebApplication app, IWebHostEnvironment env)
     {
-        Console.WriteLine("Configuring the app to use Cors, Authentication, Authorization and MapControllers");
+        Console.WriteLine("Configuring the app to use ExceptionHandler, Cors, Authentication, Authorization and MapControllers");
+        app.UseStandardizedApiExceptionHandler();
         app.UseCors();
         app.UseAuthentication();
         app.UseAuthorization();

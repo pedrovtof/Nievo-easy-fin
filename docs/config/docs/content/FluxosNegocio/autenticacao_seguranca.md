@@ -8,30 +8,38 @@ A camada de autenticação e segurança do **Nievo EasyFin** é centralizada no 
 
 ```mermaid
 sequenceDiagram
-    participant Frontend as Frontend (React / Vite)
-    participant Auth as AuthService (C#)
+    autonumber
+    actor Frontend as Frontend (React / Vite)
+    participant Auth as AuthenticatorService (C#)
+    participant Validator as PostLoginUserValidatorAsync
     participant Crypto as CryptoPasswordService
     participant DB as Postgres (user_details.user)
     participant JWT as JsonWebTokenService
 
-    Frontend->>Auth: POST /api/public/v1/Authenticator/singin (email, password)
-    Auth->>DB: GetUserByEmailAsync(email, statusId = 2)
-    alt Usuário não encontrado ou status != 2 (ACTIVE)
-        DB-->>Auth: Retorna null
-        Auth-->>Frontend: HTTP 400 Bad Request (Credenciais inválidas / E-mail não validado)
-    else Usuário ativo encontrado
-        DB-->>Auth: Retorna UserEntity (com hash de senha)
-        Auth->>Crypto: HashPasswordAsync(password) e compara
-        alt Senha incorreta
-            Crypto-->>Auth: Retorna false
-            Auth-->>Frontend: HTTP 400 Bad Request (Credenciais inválidas)
-        else Senha correta
-            Crypto-->>Auth: Retorna true
-            Auth->>JWT: GenerateToken(email, sub, exp, kid)
-            JWT-->>Auth: Retorna string JWT Token
-            Auth-->>Frontend: HTTP 200 OK (Token JWT + Expiração)
+    Frontend ->>+ Auth: POST /api/public/v1/Authenticator/singin (email, password)
+    Auth ->>+ Validator: ValidateAsync(request)
+    Validator -->>- Auth: ValidationResult
+
+    alt Payload Inválido (26, 27)
+        Auth -->> Frontend: HTTP 400 Bad Request (ResponseApiError code [26, 27])
+    else Payload Válido
+        Auth ->>+ DB: GetUserByEmailAsync(email, statusId = 2)
+        DB -->>- Auth: UserEntity ou null
+        alt Usuário não encontrado ou status != 2 (ACTIVE)
+            Auth -->> Frontend: HTTP 404 Not Found (ResponseApiError multi-código [28, 29])
+        else Usuário ativo encontrado
+            Auth ->>+ Crypto: HashValidateAsync(password, user.Password)
+            Crypto -->>- Auth: true ou false
+            alt Senha incorreta
+                Auth -->> Frontend: HTTP 400 Bad Request (ResponseApiError code [30])
+            else Senha correta
+                Auth ->>+ JWT: GenerateTokenAsync(user.Email)
+                JWT -->>- Auth: string JWT Token
+                Auth -->> Frontend: HTTP 200 OK (ResponseApiSucess data.token + code [326])
+            end
         end
     end
+    deactivate Auth
 ```
 
 ---
@@ -40,21 +48,38 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-    participant Frontend as Frontend
-    participant Auth as AuthService (C#)
+    autonumber
+    actor Frontend as Frontend (React / Vite)
+    participant Auth as AuthenticatorService (C#)
+    participant Validator as PostLoginUserSsoValidatorAsync
     participant Google as Google OAuth2 API
-    participant DB as Postgres (user_details & journey)
+    participant DB as Postgres (user_details e journey)
+    participant JWT as JsonWebTokenService
 
-    Frontend->>Auth: POST /api/public/v1/Authenticator/singin-sso (provider: "google", provider_access_token)
-    Auth->>Google: ValidateProviderAsync (valida token e aud = GOOGLE_ID_CLIENT)
-    Google-->>Auth: Retorna payload (email, sub, name)
-    Auth->>DB: GetUserByProviderSubAndIdAsync (JOIN user_details.user + journey.user_provider_sso)
-    alt Vínculo SSO já existe
-        DB-->>Auth: Retorna UserEntity
-    else Vínculo não existe
-        Auth->>DB: CreateUserAsync (status ACTIVE = 2) + CreateUserProviderSsoEntityAsync
+    Frontend ->>+ Auth: POST /api/public/v1/Authenticator/singin-sso (provider, provider_access_token)
+    Auth ->>+ Validator: ValidateAsync(request)
+    Validator -->>- Auth: ValidationResult
+
+    alt Payload Inválido (37, 38)
+        Auth -->> Frontend: HTTP 400 Bad Request (ResponseApiError code [37, 38])
+    else Payload Válido
+        Auth ->>+ Google: ValidateProviderAsync (valida token e aud = GOOGLE_ID_CLIENT)
+        Google -->>- Auth: Payload (email, sub, name) ou Error
+        alt Provedor ou Token Inválido (34, 35, 36)
+            Auth -->> Frontend: HTTP 400 Bad Request (ResponseApiError)
+        else Token Válido
+            Auth ->>+ DB: GetUserProviderSsoBySubAndProviderAsync e GetUserByProviderSubAndIdAsync
+            DB -->>- Auth: UserEntity ou null
+            alt Vínculo SSO ou Usuário Ausente/Bloqueado (31 ou [32, 33])
+                Auth -->> Frontend: HTTP 400 Bad Request (ResponseApiError)
+            else Usuário Ativo Localizado
+                Auth ->>+ JWT: GenerateTokenAsync(user.Email)
+                JWT -->>- Auth: string JWT Token
+                Auth -->> Frontend: HTTP 200 OK (ResponseApiSucess data.token + code [327])
+            end
+        end
     end
-    Auth-->>Frontend: Retorna Token JWT assinado (HS256)
+    deactivate Auth
 ```
 
 ---

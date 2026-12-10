@@ -1,6 +1,7 @@
 using NievoEasyFin.Tests.Mocks.Helpers;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
+using NievoEasyFin.Application.Interfaces.Enum;
 using NievoEasyFin.Application.Interfaces.Response;
 using NievoEasyFin.Tests.Mocks.Database;
 using NievoEasyFin.Tests.Mocks.Fakers;
@@ -47,7 +48,9 @@ public class PostLoginUserAsyncTest : AuthenticatorServiceTestBase
         Output.WriteLine("Validating result.");
         result.Should().BeOfType<OkObjectResult>();
         var okResult = (OkObjectResult)result;
-        okResult.Value.Should().BeOfType<ResponseApiSucess>();
+        var successResponse = okResult.Value.Should().BeOfType<ResponseApiSucess>().Subject;
+        successResponse.Code.Should().Equal((int)EnumErrosApi.POSTLOGINUSERASYNC_AUTHSERVICE_200_SUCCESS);
+        LogTestResult(nameof(PostLoginUserAsync_WithValidCredentials_ReturnsOkWithToken), result, passed: true);
     }
     #endregion
 }

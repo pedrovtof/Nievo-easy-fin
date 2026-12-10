@@ -13,8 +13,8 @@ public class PostValidateEmailSendValidator : AbstractValidator<PostValidateEmai
     {
         RuleFor(x => x.Email)
             .NotEmpty()
-                .WithErrorCode(EnumErrosApi.POSTVALIDATEEMAILSENDASYNC_AUTHSERVICE_400_EMPTY_EMAIL.ToString())
+                .WithErrorCode(((int)EnumErrosApi.POSTVALIDATEEMAILSENDASYNC_AUTHSERVICE_400_EMPTY_EMAIL).ToString())
             .EmailAddress()
-                .WithErrorCode(EnumErrosApi.POSTVALIDATEEMAILSENDASYNC_AUTHSERVICE_400_INVALID_EMAIL.ToString());
+                .WithErrorCode(((int)EnumErrosApi.POSTVALIDATEEMAILSENDASYNC_AUTHSERVICE_400_INVALID_EMAIL).ToString());
     }
 }

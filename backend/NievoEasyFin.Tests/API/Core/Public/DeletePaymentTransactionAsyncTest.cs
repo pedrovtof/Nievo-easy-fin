@@ -33,6 +33,8 @@ public class DeletePaymentTransactionAsyncTest : AccountsServiceTestBase
         var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
         var response = badRequest.Value.Should().BeOfType<ResponseApiError>().Subject;
         response.Messages.Should().Contain(EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_EMPTY_EMAIL.GetDescription());
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_EMPTY_EMAIL);
         LogTestResult(nameof(DeletePaymentTransaction_WhenEmailIsEmpty_ReturnsBadRequest), result, passed: true);
     }
 
@@ -49,6 +51,8 @@ public class DeletePaymentTransactionAsyncTest : AccountsServiceTestBase
         var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
         var response = badRequest.Value.Should().BeOfType<ResponseApiError>().Subject;
         response.Messages.Should().Contain(EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_EMAIL.GetDescription());
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_EMAIL);
         LogTestResult(nameof(DeletePaymentTransaction_WhenEmailIsInvalid_ReturnsBadRequest), result, passed: true);
     }
 
@@ -65,6 +69,8 @@ public class DeletePaymentTransactionAsyncTest : AccountsServiceTestBase
         var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
         var response = badRequest.Value.Should().BeOfType<ResponseApiError>().Subject;
         response.Messages.Should().Contain(EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_ID.GetDescription());
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_ID);
         LogTestResult(nameof(DeletePaymentTransaction_WhenIdIsEmpty_ReturnsBadRequest), result, passed: true);
     }
 
@@ -97,6 +103,8 @@ public class DeletePaymentTransactionAsyncTest : AccountsServiceTestBase
         var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
         var response = badRequest.Value.Should().BeOfType<ResponseApiError>().Subject;
         response.Messages.Should().Contain(EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_ALREADY_CANCELLED.GetDescription());
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_ALREADY_CANCELLED);
 
         var unchanged = await origin.Transaction.AsNoTracking().FirstAsync(x => x.Id == tx.Id);
         unchanged.TransactionStatusId.Should().Be((int)EnumTransactionStatus.CANCELADO);
@@ -121,6 +129,8 @@ public class DeletePaymentTransactionAsyncTest : AccountsServiceTestBase
         var notFound = result.Should().BeOfType<NotFoundObjectResult>().Subject;
         var response = notFound.Value.Should().BeOfType<ResponseApiError>().Subject;
         response.Messages.Should().Contain(EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription());
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_NOT_FOUND);
         LogTestResult(nameof(DeletePaymentTransaction_WhenUserNotFound_ReturnsNotFound), result, passed: true);
     }
 
@@ -144,6 +154,8 @@ public class DeletePaymentTransactionAsyncTest : AccountsServiceTestBase
         var notFound = result.Should().BeOfType<NotFoundObjectResult>().Subject;
         var response = notFound.Value.Should().BeOfType<ResponseApiError>().Subject;
         response.Messages.Should().Contain(EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_NOT_FOUND.GetDescription());
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_NOT_FOUND);
         LogTestResult(nameof(DeletePaymentTransaction_WhenTransactionNotFound_ReturnsNotFound), result, passed: true);
     }
 
@@ -173,6 +185,8 @@ public class DeletePaymentTransactionAsyncTest : AccountsServiceTestBase
         var notFound = result.Should().BeOfType<NotFoundObjectResult>().Subject;
         var response = notFound.Value.Should().BeOfType<ResponseApiError>().Subject;
         response.Messages.Should().Contain(EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_NOT_FOUND.GetDescription());
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_NOT_FOUND);
         LogTestResult(nameof(DeletePaymentTransaction_WhenTransactionOwnedByAnotherUser_ReturnsNotFound), result, passed: true);
     }
 
@@ -216,6 +230,7 @@ public class DeletePaymentTransactionAsyncTest : AccountsServiceTestBase
 
         var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
         var apiSuccess = okResult.Value.Should().BeOfType<ResponseApiSucess>().Subject;
+        apiSuccess.Code.Should().Equal((int)EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_200_DELETED);
         var payload = apiSuccess.Data.Should().BeOfType<DeletePaymentTransactionResponse>().Subject;
         payload.Code.Should().Be((int)EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_200_DELETED);
         payload.Message.Should().Be(EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_200_DELETED.GetDescription());
@@ -274,6 +289,7 @@ public class DeletePaymentTransactionAsyncTest : AccountsServiceTestBase
 
         var okGet = getResult.Should().BeOfType<OkObjectResult>().Subject;
         var successGet = okGet.Value.Should().BeOfType<ResponseApiSucess>().Subject;
+        successGet.Code.Should().Equal((int)EnumErrosApi.GETPAYMENTTRANSACTION_CORESERVICE_200_SUCCESS);
         var pagination = successGet.Data.Should().BeOfType<ResponsePaginationBase<GetPaymentTransactionAsyncResponse>>().Subject;
         pagination.Items.Should().ContainSingle(item => item.Id == tx.Id && item.Status == EnumTransactionStatus.CANCELADO.GetDescription());
 

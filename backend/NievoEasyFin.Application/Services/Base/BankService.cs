@@ -88,27 +88,22 @@ public class BankService : Controller, IBankService
     {
         var validatorResult = await new PostAccountsBanksValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var bank = await GetBankByNameAndTypeAsync(request.Name, (int)request.BankType);
         if (bank != null)
-            return BadRequest(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTACCOUNTSBANKS_CORESERVICE_400_BANK_ALREADY_EXISTS.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.POSTACCOUNTSBANKS_CORESERVICE_400_BANK_ALREADY_EXISTS));
 
         var bankType = await GetBankTypeByIdAsync((int)request.BankType);
         if (bankType == null)
-            return BadRequest(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTACCOUNTSBANKS_CORESERVICE_400_BANKTYPE_INVALID.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.POSTACCOUNTSBANKS_CORESERVICE_400_BANKTYPE_INVALID));
 
         BankEntity bankEntity = await _bankModel.CreateBankAsync(request.Name, (int)request.BankType);
 
-        return Ok(
-            new ResponseApiSucess(EnumErrosApi.POSTACCOUNTSBANKS_CORESERVICE_200_CREATED.GetDescription())
-        );
+        return Ok(new ResponseApiSucess(
+            EnumErrosApi.POSTACCOUNTSBANKS_CORESERVICE_200_CREATED.GetDescription(),
+            EnumErrosApi.POSTACCOUNTSBANKS_CORESERVICE_200_CREATED
+        ));
     }
 
     /// <summary>
@@ -120,9 +115,7 @@ public class BankService : Controller, IBankService
     {
         var validatorResult = await new GetBanksValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var (banks, records) = await _bankModel.GetBanksAsync(request.Page, request.PageSize);
 
@@ -130,14 +123,15 @@ public class BankService : Controller, IBankService
 
         if (!banks.Any())
         {
-            return Ok(
-                new ResponseApiSucess(new ResponsePaginationBase<GetBanksResponse>(
-                request.Page,
-                request.PageSize,
-                0,
-                items
-                ))
-            );
+            return Ok(new ResponseApiSucess(
+                new ResponsePaginationBase<GetBanksResponse>(
+                    request.Page,
+                    request.PageSize,
+                    0,
+                    items
+                ),
+                EnumErrosApi.GETBANKSASYNC_CORESERVICE_200_SUCCESS
+            ));
         }
 
         var response = new ResponsePaginationBase<GetBanksResponse>(
@@ -147,7 +141,7 @@ public class BankService : Controller, IBankService
             banks.Select(x => new GetBanksResponse(x)).ToList()
         );
 
-        return Ok(new ResponseApiSucess(response));
+        return Ok(new ResponseApiSucess(response, EnumErrosApi.GETBANKSASYNC_CORESERVICE_200_SUCCESS));
     }
 
     /// <summary>
@@ -158,38 +152,29 @@ public class BankService : Controller, IBankService
     {
         var validatorResult = await new PostBankCardValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-           );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var bank = await _bankModel.GetBankByIdAsync(request.BankId);
         if (bank == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTBANKCARDASYNC_CORESERVICE_404_BANK_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.POSTBANKCARDASYNC_CORESERVICE_404_BANK_NOT_FOUND));
 
         var cardType = await _bankCardTypeModel.GetBankCardTypeByIdOrNameAsync((int)request.CardType, request.Name);
         if (cardType == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTBANKCARDASYNC_CORESERVICE_404_CARD_TYPE_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.POSTBANKCARDASYNC_CORESERVICE_404_CARD_TYPE_NOT_FOUND));
 
         var card = await _bankCardModel.GetBankCardByBankIdAndCardTypeAndNameAsync(request.BankId, (int)request.CardType, request.Name);
         if (card != null)
-            return BadRequest(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTBANKCARDASYNC_CORESERVICE_400_CARD_ALREADY_EXISTS.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.POSTBANKCARDASYNC_CORESERVICE_400_CARD_ALREADY_EXISTS));
 
         var flag = await _bankCardFlagModel.GetBankCardFlagByName(request.Flag);
         if (flag == null)
-            return NotFound(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.POSTBANKCARDASYNC_CORESERVICE_404_FLAG_NOT_FOUND.GetDescription() }
-                ));
+            return NotFound(new ResponseApiError(EnumErrosApi.POSTBANKCARDASYNC_CORESERVICE_404_FLAG_NOT_FOUND));
 
         var newCard = await _bankCardModel.CreateBankCardAsync(request.BankId, (int)request.CardType, request.Name, flag.Id);
 
         return Ok(new ResponseApiSucess(
-            EnumErrosApi.POSTBANKCARDASYNC_CORESERVICE_200_CARD_CREATED.GetDescription()
+            EnumErrosApi.POSTBANKCARDASYNC_CORESERVICE_200_CARD_CREATED.GetDescription(),
+            EnumErrosApi.POSTBANKCARDASYNC_CORESERVICE_200_CARD_CREATED
         ));
     }
 
@@ -201,21 +186,20 @@ public class BankService : Controller, IBankService
     {
         var validatorResult = await new GetBankCardValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var (items, itemsCount) = await _bankCardModel.GetBankCardsAsync(request.Page, request.PageSize, request.BankId, request.CardType, request.Flag);
         if (!items.Any())
         {
-            return Ok(
-                new ResponseApiSucess(new ResponsePaginationBase<BankCardView>(
+            return Ok(new ResponseApiSucess(
+                new ResponsePaginationBase<BankCardView>(
                     request.Page,
                     request.PageSize,
                     0,
                     new()
-                ))
-            );
+                ),
+                EnumErrosApi.GETBANKCARDASYNC_CORESERVICE_200_SUCCESS
+            ));
         }
 
         GetBankCardResponse response = new(
@@ -225,6 +209,6 @@ public class BankService : Controller, IBankService
             items
         );
 
-        return Ok(new ResponseApiSucess(response));
+        return Ok(new ResponseApiSucess(response, EnumErrosApi.GETBANKCARDASYNC_CORESERVICE_200_SUCCESS));
     }
 }

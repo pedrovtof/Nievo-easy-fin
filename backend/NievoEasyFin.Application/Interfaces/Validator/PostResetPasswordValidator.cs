@@ -16,8 +16,8 @@ public class PostResetPasswordValidator : AbstractValidator<PostResetPasswordReq
     {
         RuleFor(x => x.Email)
             .NotEmpty()
-                .WithErrorCode(EnumErrosApi.POSTRESETPASSWORDASYNC_AUTHSERVICE_400_INVALID_EMAIL.ToString())
+                .WithErrorCode(((int)EnumErrosApi.POSTRESETPASSWORDASYNC_AUTHSERVICE_400_EMAIL_NULL_OR_EMPTY).ToString())
             .EmailAddress()
-                .WithErrorCode(EnumErrosApi.POSTRESETPASSWORDASYNC_AUTHSERVICE_400_EMAIL_NULL_OR_EMPTY.ToString());
+                .WithErrorCode(((int)EnumErrosApi.POSTRESETPASSWORDASYNC_AUTHSERVICE_400_INVALID_EMAIL).ToString());
     }
 }

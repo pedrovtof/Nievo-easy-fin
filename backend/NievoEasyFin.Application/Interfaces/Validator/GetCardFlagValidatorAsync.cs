@@ -13,11 +13,11 @@ namespace NievoEasyFin.Application.Interfaces.Validator
         {
             RuleFor(x => x.Page)
                 .Must(x => x > 0)
-                    .WithErrorCode(EnumErrosApi.GETCARDFLAGPEASYNC_CORESERVICE_400_INVALID_PAGE.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.GETCARDFLAGPEASYNC_CORESERVICE_400_INVALID_PAGE).ToString());
 
             RuleFor(x => x.PageSize)
                 .Must(x => x > 0 && x <= 50)
-                    .WithErrorCode(EnumErrosApi.GETCARDFLAGPEASYNC_CORESERVICE_400_INVALID_PAGE_SIZE.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.GETCARDFLAGPEASYNC_CORESERVICE_400_INVALID_PAGE_SIZE).ToString());
         }
     }
 }

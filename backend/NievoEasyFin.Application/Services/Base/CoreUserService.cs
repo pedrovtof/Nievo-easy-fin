@@ -81,33 +81,26 @@ public class CoreUserService : Controller, ICoreUserService
     {
         var validatorResult = await new PostUserBanksValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-               new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-           );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.POSTUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND));
 
         var bank = await GetBankByNameAndTypeAsync(request.BankName, (int)request.BankType);
         if (bank == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTUSERBANKSASYNC_CORESERVICE_400_BANK_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.POSTUSERBANKSASYNC_CORESERVICE_400_BANK_NOT_FOUND));
 
         var userBank = await _userBankModel.GetUserBankByUserAndBankAsync(user.Id, bank.Id);
         if (userBank != null)
-            return BadRequest(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTUSERBANKSASYNC_CORESERVICE_400_ALREADY_EXISTS_USER_BANK.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.POSTUSERBANKSASYNC_CORESERVICE_400_ALREADY_EXISTS_USER_BANK));
 
         UserBankEntity newUserBank = await _userBankModel.CreateUserBankAsync(user.Id, request.NickName, bank.Id);
 
-        return Ok(
-            new ResponseApiSucess(EnumErrosApi.POSTUSERBANKSASYNC_CORESERVICE_200_CREATED.GetDescription())
-        );
+        return Ok(new ResponseApiSucess(
+            EnumErrosApi.POSTUSERBANKSASYNC_CORESERVICE_200_CREATED.GetDescription(),
+            EnumErrosApi.POSTUSERBANKSASYNC_CORESERVICE_200_CREATED
+        ));
     }
 
     /// <summary>
@@ -119,25 +112,19 @@ public class CoreUserService : Controller, ICoreUserService
     {
         var validatorResult = await new GetUserBanksValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-               new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-           );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.GETUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.GETUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND));
 
         var userBank = await _userBankModel.GetUserBankByUserAsync(user.Id);
         if (!userBank.Any())
-            return Ok(
-                new ResponseApiSucess(userBank)
-            );
+            return Ok(new ResponseApiSucess(userBank, EnumErrosApi.GETUSERBANKSASYNC_CORESERVICE_200_SUCCESS));
 
         var response = userBank.Select(x => new GetUserBanksResponse(x)).ToList();
 
-        return Ok(new ResponseApiSucess(response));
+        return Ok(new ResponseApiSucess(response, EnumErrosApi.GETUSERBANKSASYNC_CORESERVICE_200_SUCCESS));
     }
 
     /// <summary>
@@ -148,27 +135,24 @@ public class CoreUserService : Controller, ICoreUserService
     {
         var validatorResult = await new GetUserCardValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.GETUSERCARDASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.GETUSERCARDASYNC_CORESERVICE_404_USER_NOT_FOUND));
 
         var (items, records) = await _userBankCardModel.GetUserBankCard(request.Page, request.PageSize, request.BankId, user.Id, request.Active, request.Flag);
         if (!items.Any())
         {
-            return Ok(
-                new ResponseApiSucess(new ResponsePaginationBase<UserBankCardView>(
+            return Ok(new ResponseApiSucess(
+                new ResponsePaginationBase<UserBankCardView>(
                     request.Page,
                     request.PageSize,
                     0,
                     new()
-                ))
-            );
+                ),
+                EnumErrosApi.GETUSERCARDASYNC_CORESERVICE_200_SUCCESS
+            ));
         }
 
         GetUserBankCardResponse response = new(
@@ -178,7 +162,7 @@ public class CoreUserService : Controller, ICoreUserService
            items
        );
 
-        return Ok(new ResponseApiSucess(response));
+        return Ok(new ResponseApiSucess(response, EnumErrosApi.GETUSERCARDASYNC_CORESERVICE_200_SUCCESS));
     }
 
     /// <summary>
@@ -190,42 +174,31 @@ public class CoreUserService : Controller, ICoreUserService
     {
         var validatorResult = await new PostUserCardValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var bank = await _bankModel.GetBankByIdAsync(request.BankId);
         if (bank == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_404_BANK_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_404_BANK_NOT_FOUND));
 
         var card = await _bankCardModel.GetBankCardByBankIdAndCardId(request.BankId, request.CardId);
         if (card == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_404_BANKCARD_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_404_BANKCARD_NOT_FOUND));
 
         var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_404_USER_NOT_FOUND));
 
         UserBankCardEntity? userCard = await _userBankCardModel.GetUserBankCardByCardIdAndUserId(card.Id, user.Id);
         if (userCard != null)
-            return BadRequest(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_USER_CARD_ALREADY_EXISTS.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_USER_CARD_ALREADY_EXISTS));
 
         userCard = await _userBankCardModel.CreateUserBankCard(bank.Id, card.Id, user.Id, request.CardUserName, request.ExpireAt);
         if (userCard == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_CARD_NOT_CREATED.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_CARD_NOT_CREATED));
 
         return Ok(new ResponseApiSucess(
-            EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_200_CARD_CREATED.GetDescription()
+            EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_200_CARD_CREATED.GetDescription(),
+            EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_200_CARD_CREATED
         ));
     }
 
@@ -237,21 +210,15 @@ public class CoreUserService : Controller, ICoreUserService
     {
         var validatorResult = await new PostUserGoalValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_404_USER_NOT_FOUND));
 
         var goal = await _goalModel.GetGoalValidByUserAndName(user.Id, request.Name);
         if (goal != null)
-            return BadRequest(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_400_GOAL_ALREADY_EXIST.GetDescription() }
-                ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_400_GOAL_ALREADY_EXIST));
 
         goal = await _goalModel.CreateGoal(
             request.Name,
@@ -262,7 +229,10 @@ public class CoreUserService : Controller, ICoreUserService
             request.ExpireAt
         );
 
-        return Ok(new ResponseApiSucess(EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_200_GOAL_CREATED.GetDescription()));
+        return Ok(new ResponseApiSucess(
+            EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_200_GOAL_CREATED.GetDescription(),
+            EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_200_GOAL_CREATED
+        ));
     }
 
     /// <summary>
@@ -274,27 +244,24 @@ public class CoreUserService : Controller, ICoreUserService
     {
         var validatorResult = await new GetUserGoalValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.GETUSERGOALASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.GETUSERGOALASYNC_CORESERVICE_404_USER_NOT_FOUND));
 
         var (items, records) = await _goalModel.GetUserGoal(user.Id, request.Active, request.Page, request.PageSize);
         if (!items.Any())
         {
-            return Ok(
-                new ResponseApiSucess(new ResponsePaginationBase<UserGoalView>(
+            return Ok(new ResponseApiSucess(
+                new ResponsePaginationBase<UserGoalView>(
                     request.Page,
                     request.PageSize,
                     0,
                     new()
-                ))
-            );
+                ),
+                EnumErrosApi.GETUSERGOALASYNC_CORESERVICE_200_SUCCESS
+            ));
         }
 
         GetUserGoalResponse response = new(
@@ -304,7 +271,7 @@ public class CoreUserService : Controller, ICoreUserService
            items
        );
 
-        return Ok(new ResponseApiSucess(response));
+        return Ok(new ResponseApiSucess(response, EnumErrosApi.GETUSERGOALASYNC_CORESERVICE_200_SUCCESS));
     }
 
     /// <summary>
@@ -315,41 +282,29 @@ public class CoreUserService : Controller, ICoreUserService
     {
         var validatorResult = await new PostUserCategoryValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_404_USER_NOT_FOUND));
 
         if (request.Goal != null && request.ParentCategory != null)
-            return BadRequest(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_400_CATEGORY_ONLY_CAN_BE_CREATED_WITH_ONE_GOAL_OR_PARENT.GetDescription() }
-                ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_400_CATEGORY_ONLY_CAN_BE_CREATED_WITH_ONE_GOAL_OR_PARENT));
         else if (request.Goal > 0 && request.ParentCategory == null) { }
         else if (request.Goal == null && request.ParentCategory > 0) { }
         else
-            return BadRequest(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_400_CATEGORY_ONLY_CAN_BE_CREATED_WITH_ONE_GOAL_OR_PARENT.GetDescription() }
-                ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_400_CATEGORY_ONLY_CAN_BE_CREATED_WITH_ONE_GOAL_OR_PARENT));
 
         if (request.ParentCategory != null)
         {
             var parentCategory = await _categoryModel.GetCategoryValidById((int)request.ParentCategory);
             if (parentCategory == null)
-                return NotFound(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_404_PARENTCATEGORY_NOT_FOUND.GetDescription() }
-                ));
+                return NotFound(new ResponseApiError(EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_404_PARENTCATEGORY_NOT_FOUND));
         }
 
         var category = await _categoryModel.GetCategoryValidByNameAndUserId(request.Name, user.Id);
         if (category != null)
-            return BadRequest(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_400_CATEGORY_ALREADY_EXIST.GetDescription() }
-                ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_400_CATEGORY_ALREADY_EXIST));
 
         category = await _categoryModel.CreateCategory(
             request.Name,
@@ -359,7 +314,10 @@ public class CoreUserService : Controller, ICoreUserService
             request.Goal
         );
 
-        return Ok(new ResponseApiSucess(EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_200_CREATED.GetDescription()));
+        return Ok(new ResponseApiSucess(
+            EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_200_CREATED.GetDescription(),
+            EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_200_CREATED
+        ));
     }
 
     /// <summary>
@@ -371,27 +329,24 @@ public class CoreUserService : Controller, ICoreUserService
     {
         var validatorResult = await new GetUserCategoryValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.GETUSERCATEGORYASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.GETUSERCATEGORYASYNC_CORESERVICE_404_USER_NOT_FOUND));
 
         var (items, records) = await _categoryModel.GetUserCategory(user.Id, request.Active, request.Page, request.PageSize);
         if (!items.Any())
         {
-            return Ok(
-                new ResponseApiSucess(new ResponsePaginationBase<UserCategoryView>(
+            return Ok(new ResponseApiSucess(
+                new ResponsePaginationBase<UserCategoryView>(
                     request.Page,
                     request.PageSize,
                     0,
                     new()
-                ))
-            );
+                ),
+                EnumErrosApi.GETUSERCATEGORYASYNC_CORESERVICE_200_SUCCESS
+            ));
         }
 
         GetUserCategoryResponse response = new(
@@ -401,7 +356,7 @@ public class CoreUserService : Controller, ICoreUserService
            items
        );
 
-        return Ok(new ResponseApiSucess(response));
+        return Ok(new ResponseApiSucess(response, EnumErrosApi.GETUSERCATEGORYASYNC_CORESERVICE_200_SUCCESS));
     }
 
     /// <summary>
@@ -413,19 +368,15 @@ public class CoreUserService : Controller, ICoreUserService
     {
         var validatorResult = await new GetUserDetailsValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserDetailsByEmail(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.GETUSERDETAILSYASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.GETUSERDETAILSYASYNC_CORESERVICE_404_USER_NOT_FOUND));
 
         GetUserDetailsResponse response = new(user);
 
-        return Ok(new ResponseApiSucess(response));
+        return Ok(new ResponseApiSucess(response, EnumErrosApi.GETUSERDETAILSASYNC_CORESERVICE_200_SUCCESS));
     }
 
     /// <summary>
@@ -437,23 +388,20 @@ public class CoreUserService : Controller, ICoreUserService
     {
         var validatorResult = await new PatchUserValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.PATCHUSERASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.PATCHUSERASYNC_CORESERVICE_404_USER_NOT_FOUND));
 
         bool updateUser = await _userModel.UpdateUserConfigAsync(user.Id, request.BudgetAlert, request.FullName, request.Phone);
         if (!updateUser)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.PATCHUSERASYNC_CORESERVICE_400_NOTUPDATED.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.PATCHUSERASYNC_CORESERVICE_400_NOTUPDATED));
 
-        return Ok(new ResponseApiSucess(EnumErrosApi.PATCHUSERASYNC_CORESERVICE_200_UPDATED.GetDescription()));
+        return Ok(new ResponseApiSucess(
+            EnumErrosApi.PATCHUSERASYNC_CORESERVICE_200_UPDATED.GetDescription(),
+            EnumErrosApi.PATCHUSERASYNC_CORESERVICE_200_UPDATED
+        ));
     }
 
     /// <summary>
@@ -465,30 +413,23 @@ public class CoreUserService : Controller, ICoreUserService
     {
         var validatorResult = await new PutUserBanksValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.PUTUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.PUTUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND));
 
         var existingUserBank = await _userBankModel.GetUserBankByUserAndBankAsync(user.Id, request.BankId);
         if (existingUserBank == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.PUTUSERBANKSASYNC_CORESERVICE_404_USER_BANK_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.PUTUSERBANKSASYNC_CORESERVICE_404_USER_BANK_NOT_FOUND));
 
         bool updated = await _userBankModel.UpdateUserBankAsync(user.Id, request.BankId, request.NickName.Trim());
         if (!updated)
-            return BadRequest(new ResponseApiError(
-                new List<string>() { EnumErrosApi.PUTUSERBANKSASYNC_CORESERVICE_400_NOT_UPDATED.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.PUTUSERBANKSASYNC_CORESERVICE_400_NOT_UPDATED));
 
         return Ok(new ResponseApiSucess(
-            new PutUserBanksResponse(EnumErrosApi.PUTUSERBANKSASYNC_CORESERVICE_200_UPDATED)
+            new PutUserBanksResponse(EnumErrosApi.PUTUSERBANKSASYNC_CORESERVICE_200_UPDATED),
+            EnumErrosApi.PUTUSERBANKSASYNC_CORESERVICE_200_UPDATED
         ));
     }
 
@@ -501,21 +442,15 @@ public class CoreUserService : Controller, ICoreUserService
     {
         var validatorResult = await new PutUserCardValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.PUTUSERCARDASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.PUTUSERCARDASYNC_CORESERVICE_404_USER_NOT_FOUND));
 
         var existingCard = await _userBankCardModel.GetUserBankCardByIdAndUserIdAsync(request.Id, user.Id);
         if (existingCard == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.PUTUSERCARDASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.PUTUSERCARDASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND));
 
         bool updated = await _userBankCardModel.UpdateUserBankCardAsync(
             existingCard.Id,
@@ -524,12 +459,11 @@ public class CoreUserService : Controller, ICoreUserService
             request.ExpireAt
         );
         if (!updated)
-            return BadRequest(new ResponseApiError(
-                new List<string>() { EnumErrosApi.PUTUSERCARDASYNC_CORESERVICE_400_NOT_UPDATED.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.PUTUSERCARDASYNC_CORESERVICE_400_NOT_UPDATED));
 
         return Ok(new ResponseApiSucess(
-            new PutUserCardResponse(EnumErrosApi.PUTUSERCARDASYNC_CORESERVICE_200_UPDATED)
+            new PutUserCardResponse(EnumErrosApi.PUTUSERCARDASYNC_CORESERVICE_200_UPDATED),
+            EnumErrosApi.PUTUSERCARDASYNC_CORESERVICE_200_UPDATED
         ));
     }
 
@@ -542,37 +476,27 @@ public class CoreUserService : Controller, ICoreUserService
     {
         var validatorResult = await new PatchUserGoalValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.PATCHUSERGOALASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.PATCHUSERGOALASYNC_CORESERVICE_404_USER_NOT_FOUND));
 
         var existingGoal = await _goalModel.GetGoalValidByIdAndUserIdAsync(request.Id, user.Id);
         if (existingGoal == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.PATCHUSERGOALASYNC_CORESERVICE_404_GOAL_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.PATCHUSERGOALASYNC_CORESERVICE_404_GOAL_NOT_FOUND));
 
         bool effectiveIsPercent = request.IsPercent ?? existingGoal.IsPercent;
         int effectiveAmount = request.Amount ?? existingGoal.Amount;
         if (effectiveIsPercent && effectiveAmount > 100)
-            return BadRequest(new ResponseApiError(
-                new List<string>() { EnumErrosApi.PATCHUSERGOALASYNC_CORESERVICE_400_INVALID_PERCENT_AMOUNT.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.PATCHUSERGOALASYNC_CORESERVICE_400_INVALID_PERCENT_AMOUNT));
 
         string effectiveName = request.Name != null ? request.Name.Trim() : existingGoal.Name;
         if (request.Name != null && !string.Equals(effectiveName, existingGoal.Name, StringComparison.Ordinal))
         {
             var duplicateGoal = await _goalModel.GetGoalValidByUserAndNameExcludingIdAsync(user.Id, effectiveName, existingGoal.Id);
             if (duplicateGoal != null)
-                return BadRequest(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.PATCHUSERGOALASYNC_CORESERVICE_400_GOAL_ALREADY_EXIST.GetDescription() }
-                ));
+                return BadRequest(new ResponseApiError(EnumErrosApi.PATCHUSERGOALASYNC_CORESERVICE_400_GOAL_ALREADY_EXIST));
         }
 
         string? effectiveDescription = request.Description != null ? request.Description : existingGoal.Description;
@@ -588,12 +512,11 @@ public class CoreUserService : Controller, ICoreUserService
             effectiveExpireAt
         );
         if (!updated)
-            return BadRequest(new ResponseApiError(
-                new List<string>() { EnumErrosApi.PATCHUSERGOALASYNC_CORESERVICE_400_NOT_UPDATED.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.PATCHUSERGOALASYNC_CORESERVICE_400_NOT_UPDATED));
 
         return Ok(new ResponseApiSucess(
-            new PatchUserGoalResponse(EnumErrosApi.PATCHUSERGOALASYNC_CORESERVICE_200_UPDATED)
+            new PatchUserGoalResponse(EnumErrosApi.PATCHUSERGOALASYNC_CORESERVICE_200_UPDATED),
+            EnumErrosApi.PATCHUSERGOALASYNC_CORESERVICE_200_UPDATED
         ));
     }
 
@@ -606,21 +529,15 @@ public class CoreUserService : Controller, ICoreUserService
     {
         var validatorResult = await new PatchUserCategoryValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_404_USER_NOT_FOUND));
 
         var existingCategory = await _categoryModel.GetCategoryValidByIdAndUserIdAsync(request.Id, user.Id);
         if (existingCategory == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_404_CATEGORY_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_404_CATEGORY_NOT_FOUND));
 
         string effectiveName = request.Name != null ? request.Name.Trim() : existingCategory.Name;
         if (request.Name != null && !string.Equals(effectiveName, existingCategory.Name, StringComparison.Ordinal))
@@ -631,9 +548,7 @@ public class CoreUserService : Controller, ICoreUserService
                 existingCategory.Id
             );
             if (duplicateCategory != null)
-                return BadRequest(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_400_CATEGORY_ALREADY_EXIST.GetDescription() }
-                ));
+                return BadRequest(new ResponseApiError(EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_400_CATEGORY_ALREADY_EXIST));
         }
 
         var (relationError, effectiveGoalId, effectiveParentCategory) = await ResolveCategoryRelationAsync(
@@ -655,12 +570,11 @@ public class CoreUserService : Controller, ICoreUserService
             effectiveParentCategory
         );
         if (!updated)
-            return BadRequest(new ResponseApiError(
-                new List<string>() { EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_400_NOT_UPDATED.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_400_NOT_UPDATED));
 
         return Ok(new ResponseApiSucess(
-            new PatchUserCategoryResponse(EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_200_UPDATED)
+            new PatchUserCategoryResponse(EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_200_UPDATED),
+            EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_200_UPDATED
         ));
     }
 
@@ -681,9 +595,7 @@ public class CoreUserService : Controller, ICoreUserService
             var goal = await _goalModel.GetGoalValidByIdAndUserIdAsync(request.Goal.Value, userId);
             if (goal == null)
                 return (
-                    NotFound(new ResponseApiError(
-                        new List<string>() { EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_404_GOAL_NOT_FOUND.GetDescription() }
-                    )),
+                    NotFound(new ResponseApiError(EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_404_GOAL_NOT_FOUND)),
                     null,
                     null
                 );
@@ -695,9 +607,7 @@ public class CoreUserService : Controller, ICoreUserService
         {
             if (request.ParentCategory.Value == existingCategory.Id)
                 return (
-                    BadRequest(new ResponseApiError(
-                        new List<string>() { EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_400_SELF_PARENT_NOT_ALLOWED.GetDescription() }
-                    )),
+                    BadRequest(new ResponseApiError(EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_400_SELF_PARENT_NOT_ALLOWED)),
                     null,
                     null
                 );
@@ -705,9 +615,7 @@ public class CoreUserService : Controller, ICoreUserService
             var parentCategory = await _categoryModel.GetCategoryValidByIdAndUserIdAsync(request.ParentCategory.Value, userId);
             if (parentCategory == null)
                 return (
-                    NotFound(new ResponseApiError(
-                        new List<string>() { EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_404_PARENT_CATEGORY_NOT_FOUND.GetDescription() }
-                    )),
+                    NotFound(new ResponseApiError(EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_404_PARENT_CATEGORY_NOT_FOUND)),
                     null,
                     null
                 );
@@ -715,9 +623,7 @@ public class CoreUserService : Controller, ICoreUserService
             var parentMap = await _categoryModel.GetActiveCategoryParentMapByUserIdAsync(userId);
             if (HasCircularParent(existingCategory.Id, parentCategory.Id, parentMap))
                 return (
-                    BadRequest(new ResponseApiError(
-                        new List<string>() { EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_400_CIRCULAR_PARENT_NOT_ALLOWED.GetDescription() }
-                    )),
+                    BadRequest(new ResponseApiError(EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_400_CIRCULAR_PARENT_NOT_ALLOWED)),
                     null,
                     null
                 );
@@ -737,9 +643,7 @@ public class CoreUserService : Controller, ICoreUserService
             bool hasParent = newParentCategory is > 0;
             if (hasGoal == hasParent)
                 return (
-                    BadRequest(new ResponseApiError(
-                        new List<string>() { EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_400_CATEGORY_ONLY_CAN_HAVE_ONE_GOAL_OR_PARENT.GetDescription() }
-                    )),
+                    BadRequest(new ResponseApiError(EnumErrosApi.PATCHUSERCATEGORYASYNC_CORESERVICE_400_CATEGORY_ONLY_CAN_HAVE_ONE_GOAL_OR_PARENT)),
                     null,
                     null
                 );
@@ -779,22 +683,16 @@ public class CoreUserService : Controller, ICoreUserService
     {
         var validatorResult = await new DeleteUserBanksValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND));
 
         string trimmedBankName = request.BankName.Trim();
         var existingUserBanks = await _userBankModel.GetActiveUserBanksByUserAndNickNameAsync(user.Id, trimmedBankName);
         if (!existingUserBanks.Any())
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_404_USER_BANK_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_404_USER_BANK_NOT_FOUND));
 
         var targetUserBank = existingUserBanks.OrderBy(x => x.Id).First();
         int userBankId = targetUserBank.Id;
@@ -802,9 +700,7 @@ public class CoreUserService : Controller, ICoreUserService
 
         bool deleted = await _userBankModel.InactivateUserBanksByIdAsync(user.Id, userBankId);
         if (!deleted)
-            return BadRequest(new ResponseApiError(
-                new List<string>() { EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_400_NOT_DELETED.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_400_NOT_DELETED));
 
         List<int> inactivatedCardIds = new();
         bool hasAnotherActiveAccountForSameBank = await _userBankModel.HasActiveUserBankByUserAndBankAsync(user.Id, bankId);
@@ -820,7 +716,8 @@ public class CoreUserService : Controller, ICoreUserService
         await _transactionModel.CancelTransactionsByUserBankOrCardIdsAsync(user.Id, userBankId, inactivatedCardIds);
 
         return Ok(new ResponseApiSucess(
-            new DeleteUserBanksResponse(EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_200_DELETED)
+            new DeleteUserBanksResponse(EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_200_DELETED),
+            EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_200_DELETED
         ));
     }
 
@@ -833,32 +730,25 @@ public class CoreUserService : Controller, ICoreUserService
     {
         var validatorResult = await new DeleteUserCardValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.DELETEUSERCARDASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.DELETEUSERCARDASYNC_CORESERVICE_404_USER_NOT_FOUND));
 
         var existingCard = await _userBankCardModel.GetUserBankCardByIdAndUserIdAsync(request.UserBankCardId, user.Id);
         if (existingCard == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.DELETEUSERCARDASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.DELETEUSERCARDASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND));
 
         bool deleted = await _userBankCardModel.InactivateUserBankCardAsync(existingCard.Id, user.Id);
         if (!deleted)
-            return BadRequest(new ResponseApiError(
-                new List<string>() { EnumErrosApi.DELETEUSERCARDASYNC_CORESERVICE_400_NOT_DELETED.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.DELETEUSERCARDASYNC_CORESERVICE_400_NOT_DELETED));
 
         await _transactionModel.CancelTransactionsByUserAndCardIdAsync(user.Id, existingCard.Id);
 
         return Ok(new ResponseApiSucess(
-            new DeleteUserCardResponse(EnumErrosApi.DELETEUSERCARDASYNC_CORESERVICE_200_DELETED)
+            new DeleteUserCardResponse(EnumErrosApi.DELETEUSERCARDASYNC_CORESERVICE_200_DELETED),
+            EnumErrosApi.DELETEUSERCARDASYNC_CORESERVICE_200_DELETED
         ));
     }
 
@@ -871,27 +761,19 @@ public class CoreUserService : Controller, ICoreUserService
     {
         var validatorResult = await new DeleteUserGoalValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.DELETEUSERGOALASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.DELETEUSERGOALASYNC_CORESERVICE_404_USER_NOT_FOUND));
 
         var existingGoal = await _goalModel.GetGoalValidByIdAndUserIdAsync(request.Id, user.Id);
         if (existingGoal == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.DELETEUSERGOALASYNC_CORESERVICE_404_GOAL_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.DELETEUSERGOALASYNC_CORESERVICE_404_GOAL_NOT_FOUND));
 
         bool deleted = await _goalModel.InactivateGoalAsync(existingGoal.Id, user.Id);
         if (!deleted)
-            return BadRequest(new ResponseApiError(
-                new List<string>() { EnumErrosApi.DELETEUSERGOALASYNC_CORESERVICE_400_NOT_DELETED.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.DELETEUSERGOALASYNC_CORESERVICE_400_NOT_DELETED));
 
         var activeCategories = await _categoryModel.GetActiveCategoryHierarchyNodesByUserIdAsync(user.Id);
         var rootCategoryIds = activeCategories
@@ -906,7 +788,8 @@ public class CoreUserService : Controller, ICoreUserService
         }
 
         return Ok(new ResponseApiSucess(
-            new DeleteUserGoalResponse(EnumErrosApi.DELETEUSERGOALASYNC_CORESERVICE_200_DELETED)
+            new DeleteUserGoalResponse(EnumErrosApi.DELETEUSERGOALASYNC_CORESERVICE_200_DELETED),
+            EnumErrosApi.DELETEUSERGOALASYNC_CORESERVICE_200_DELETED
         ));
     }
 
@@ -919,33 +802,26 @@ public class CoreUserService : Controller, ICoreUserService
     {
         var validatorResult = await new DeleteUserCategoryValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.DELETEUSERCATEGORYASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.DELETEUSERCATEGORYASYNC_CORESERVICE_404_USER_NOT_FOUND));
 
         var existingCategory = await _categoryModel.GetCategoryValidByIdAndUserIdAsync(request.Id, user.Id);
         if (existingCategory == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.DELETEUSERCATEGORYASYNC_CORESERVICE_404_CATEGORY_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.DELETEUSERCATEGORYASYNC_CORESERVICE_404_CATEGORY_NOT_FOUND));
 
         var activeCategories = await _categoryModel.GetActiveCategoryHierarchyNodesByUserIdAsync(user.Id);
         var categoryIdsToInactivate = CollectCategorySubtreeIds(new[] { existingCategory.Id }, activeCategories);
 
         int rowsAffected = await _categoryModel.InactivateCategoriesByIdsAsync(user.Id, categoryIdsToInactivate);
         if (rowsAffected <= 0)
-            return BadRequest(new ResponseApiError(
-                new List<string>() { EnumErrosApi.DELETEUSERCATEGORYASYNC_CORESERVICE_400_NOT_DELETED.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.DELETEUSERCATEGORYASYNC_CORESERVICE_400_NOT_DELETED));
 
         return Ok(new ResponseApiSucess(
-            new DeleteUserCategoryResponse(EnumErrosApi.DELETEUSERCATEGORYASYNC_CORESERVICE_200_DELETED)
+            new DeleteUserCategoryResponse(EnumErrosApi.DELETEUSERCATEGORYASYNC_CORESERVICE_200_DELETED),
+            EnumErrosApi.DELETEUSERCATEGORYASYNC_CORESERVICE_200_DELETED
         ));
     }
 

@@ -30,7 +30,7 @@ public class PatchUserAsyncTest : AccountsTestBase
     public async Task PatchUserAsync_ValidRequest_ReturnsOk()
     {
         // Arrange
-        var okResult = BuildOk(EnumErrosApi.PATCHUSERASYNC_CORESERVICE_200_UPDATED.GetDescription());
+        var okResult = BuildOk(EnumErrosApi.PATCHUSERASYNC_CORESERVICE_200_UPDATED.GetDescription(), EnumErrosApi.PATCHUSERASYNC_CORESERVICE_200_UPDATED);
 
         MockService.PatchUser(Arg.Any<PatchUserRequest>())
                    .Returns(Task.FromResult<IActionResult>(okResult));
@@ -45,7 +45,8 @@ public class PatchUserAsyncTest : AccountsTestBase
         var objectResult = result.Should().BeOfType<OkObjectResult>().Subject;
         var apiSuccess = objectResult.Value.Should().BeOfType<ResponseApiSucess>().Subject;
         apiSuccess.Data.Should().Be(EnumErrosApi.PATCHUSERASYNC_CORESERVICE_200_UPDATED.GetDescription());
-        Output.WriteLine("\n Validated success on PatchUser \n");
+        apiSuccess.Code.Should().Equal((int)EnumErrosApi.PATCHUSERASYNC_CORESERVICE_200_UPDATED);
+        LogTestResult(nameof(PatchUserAsync_ValidRequest_ReturnsOk), result, passed: true);
     }
 
     #endregion
@@ -83,7 +84,9 @@ public class PatchUserAsyncTest : AccountsTestBase
         var responseValue = objectResult.Value.Should().BeOfType<ResponseApiError>().Subject;
 
         responseValue.Messages.Should().Contain(enumError.GetDescription());
-        Output.WriteLine($"\n Validated error: {scenario} ({enumError}) \n");
+        responseValue.Errors.Should().Be(1);
+        responseValue.Code.Should().Equal((int)enumError);
+        LogTestResult($"{nameof(PatchUserAsync_ErrorScenario_ReturnsBadRequest)} ({scenario} / {enumError})", result, passed: true);
     }
 
     /// <summary>
@@ -109,7 +112,9 @@ public class PatchUserAsyncTest : AccountsTestBase
         var responseValue = objectResult.Value.Should().BeOfType<ResponseApiError>().Subject;
 
         responseValue.Messages.Should().Contain(EnumErrosApi.PATCHUSERASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription());
-        Output.WriteLine("\n Validated 404 NotFound on PatchUser \n");
+        responseValue.Errors.Should().Be(1);
+        responseValue.Code.Should().Equal((int)EnumErrosApi.PATCHUSERASYNC_CORESERVICE_404_USER_NOT_FOUND);
+        LogTestResult(nameof(PatchUserAsync_UserNotFound_ReturnsNotFound), result, passed: true);
     }
 
     #endregion

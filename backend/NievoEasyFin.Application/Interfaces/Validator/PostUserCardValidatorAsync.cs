@@ -11,32 +11,39 @@ namespace NievoEasyFin.Application.Interfaces.Validator
         {
             RuleFor(x => x.GetEmail())
                 .NotEmpty()
-                    .WithErrorCode(EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_INVALID_EMPTY_EMAIL.ToString())
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_INVALID_EMPTY_EMAIL).ToString())
                 .EmailAddress()
-                    .WithErrorCode(EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_INVALID_EMAIL.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_INVALID_EMAIL).ToString());
 
             RuleFor(x => x.BankId)
                 .NotEmpty()
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_INVALID_BANK).ToString())
                 .NotNull()
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_INVALID_BANK).ToString())
                 .GreaterThan(0)
-                    .WithErrorCode(EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_INVALID_BANK.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_INVALID_BANK).ToString());
 
             RuleFor(x => x.CardId)
                 .NotEmpty()
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_INVALID_CARD).ToString())
                 .NotNull()
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_INVALID_CARD).ToString())
                 .GreaterThan(0)
-                    .WithErrorCode(EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_INVALID_CARD.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_INVALID_CARD).ToString());
 
             RuleFor(x => x.CardUserName)
                 .NotEmpty()
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_INVALID_CARDNAME).ToString())
                 .NotNull()
-                .WithErrorCode(EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_INVALID_CARDNAME.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_INVALID_CARDNAME).ToString());
 
             RuleFor(x => x.ExpireAt)
                 .NotEmpty()
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_INVALID_EXPIREDAT).ToString())
                 .NotNull()
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_INVALID_EXPIREDAT).ToString())
                 .Must(x => ValidateExpiredAt(x))
-                .WithErrorCode(EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_INVALID_EXPIREDAT.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERCARDASYNC_CORESERVICE_400_INVALID_EXPIREDAT).ToString());
         }
 
         /// <summary>

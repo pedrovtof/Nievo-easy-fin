@@ -33,21 +33,20 @@ public abstract class AccountsTestBase
     }
 
     /// <summary>
-    /// Creates a BadRequestObjectResult containing a ResponseApiError with the given enum error description.
+    /// Creates a BadRequestObjectResult containing a ResponseApiError with the given enum error description and numeric code.
     /// </summary>
     protected static BadRequestObjectResult BuildBadRequest(EnumErrosApi enumError)
     {
-        var response = new ResponseApiError(new List<string> { enumError.GetDescription() });
+        var response = new ResponseApiError(enumError);
         return new BadRequestObjectResult(response);
     }
 
     /// <summary>
-    /// Creates a NotFoundObjectResult containing a ResponseApiError with the given enum error descriptions.
+    /// Creates a NotFoundObjectResult containing a ResponseApiError with the given enum error descriptions and numeric codes.
     /// </summary>
     protected static NotFoundObjectResult BuildNotFound(params EnumErrosApi[] enumErrors)
     {
-        var messages = enumErrors.Select(e => e.GetDescription()).ToList();
-        var response = new ResponseApiError(messages);
+        var response = new ResponseApiError(enumErrors);
         return new NotFoundObjectResult(response);
     }
 
@@ -57,6 +56,15 @@ public abstract class AccountsTestBase
     protected static OkObjectResult BuildOk(object data)
     {
         var response = new ResponseApiSucess(data);
+        return new OkObjectResult(response);
+    }
+
+    /// <summary>
+    /// Creates an OkObjectResult containing a ResponseApiSucess with the given data and enum status code.
+    /// </summary>
+    protected static OkObjectResult BuildOk(object data, EnumErrosApi code)
+    {
+        var response = new ResponseApiSucess(data, code);
         return new OkObjectResult(response);
     }
 

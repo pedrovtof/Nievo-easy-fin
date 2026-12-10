@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-10 - [NEW] - Add EnumErrosApi numeric code array to all Auth and Core API responses (#70)
+
+Detalhes:
+
+- Add "code": [...] (List<int> of EnumErrosApi numeric IDs) to ResponseApiSucess and ResponseApiError (with FluentValidation error-code resolution and fallback 357), append EnumErrosApi members 326-360 preserving all 326 existing IDs (0-325), introduce ApiResponsePipelineExtensions registered in Auth and Core Startup.cs (400 InvalidModelState 356, 400 validation fallback 357, 401 JWT 358, 403 JWT 359, 500 unhandled exception 360), standardize all 40 FluentValidation validators with .WithErrorCode(...), all 6 application services, and all 9 controllers (49 endpoints including Auth and Core Admin HealthCheckControllers); add 4 new xUnit test suites (AllEndpointsEnumCodeContractTest, ResponseEnvelopeAndPipelineTest, HealthCheckControllerAuthTest, HealthCheckControllerCoreTest) and update 19 existing test files; add padrao_respostas_enum_id.md (with Mermaid class, sequence, and decision flow diagrams) and update README.MD, mkdocs.yml, and 10 MkDocs documentation pages - pedrovotf - 2026-12-10 - #70 - PENDING
+
 2026-12-10 - [TEST] - Fix flaky SchedulerTypeEntityFaker ID generation and expand GetPaymentSchedulerAsyncTest (#83)
 
 Detalhes:
