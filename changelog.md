@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-10 - [TEST] - Fix flaky SchedulerTypeEntityFaker ID generation and expand GetPaymentSchedulerAsyncTest (#83)
+
+Detalhes:
+
+- Replace f.Random.Int(1, 8) in SchedulerTypeEntityFaker with a thread-safe Interlocked.Increment sequential counter to eliminate intermittent primary key collisions in GetPaymentScheduler_WithValidRequest_ReturnsOkWithData; add WithPageSizeAboveLimit() (PageSize = 51) and XML summary documentation to GetPaymentSchedulerRequestBuilder; update GetPaymentScheduler_WithValidRequest_ReturnsOkWithData to seed two records via Generate(2) with AddRange and validate Id ordering, add GetPaymentScheduler_WhenPageSizeExceedsLimit_ReturnsBadRequest, and standardize LogTestResult output and XML summaries across all 5 tests in GetPaymentSchedulerAsyncTest - pedrovotf - 2026-12-10 - #83 - PENDING
+
 2026-12-10 - [FIX] - Validate transaction card-bank ownership, fix single-account deletion cascade, and update tests and documentation (#83)
 
 Detalhes:
