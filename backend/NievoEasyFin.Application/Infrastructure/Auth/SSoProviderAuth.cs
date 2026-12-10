@@ -8,28 +8,33 @@ using System.Text.Json;
 namespace NievoEasyFin.Application.Infrastructure.Auth;
 
 /// <summary>
-/// Class model to validate the provider response
+/// Validates third-party SSO provider configurations and access tokens against external identity endpoints.
 /// </summary>
 public class SSoProviderAuth : SsoProviderEntity
 {
-    private static AuthReplica? _AuthReplicaNodeDatabase;
+    private readonly AuthReplica _AuthReplicaNodeDatabase;
 
-    private static readonly string GOOGLE_API_USER_INFO = DotNetEnv.Env.GetString("GOOGLE_API_USER_INFO");
+    private readonly string GOOGLE_API_USER_INFO = DotNetEnv.Env.GetString("GOOGLE_API_USER_INFO");
 
-    private static readonly string GOOGLE_API_TOKEN_INFO = DotNetEnv.Env.GetString("GOOGLE_API_TOKEN_INFO");
+    private readonly string GOOGLE_API_TOKEN_INFO = DotNetEnv.Env.GetString("GOOGLE_API_TOKEN_INFO");
 
-    private static readonly string GOOGLE_ID_CLIENT = DotNetEnv.Env.GetString("GOOGLE_ID_CLIENT");
+    private readonly string GOOGLE_ID_CLIENT = DotNetEnv.Env.GetString("GOOGLE_ID_CLIENT");
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="SSoProviderAuth"/> scoped to the given read-replica database context.
+    /// </summary>
+    /// <param name="authReplicaNodeDatabase">The read-replica database context used to look up active SSO providers.</param>
     public SSoProviderAuth(AuthReplica authReplicaNodeDatabase)
     {
+        ArgumentNullException.ThrowIfNull(authReplicaNodeDatabase);
         _AuthReplicaNodeDatabase = authReplicaNodeDatabase;
     }
 
     /// <summary>
-    /// Method to search in database the provider
+    /// Searches the database for an active SSO provider matching the given name.
     /// </summary>
-    /// <param name="provider"></param>
-    /// <returns></returns>
+    /// <param name="provider">The SSO provider name.</param>
+    /// <returns>The matching active <see cref="SsoProviderEntity"/>, or <c>null</c> if not found.</returns>
     public async Task<SsoProviderEntity> GetProviderByNameAsync(string provider)
         => await _AuthReplicaNodeDatabase.SsoProvider.FirstOrDefaultAsync<SsoProviderEntity>(x => x.Name == provider && x.Active == true);
 

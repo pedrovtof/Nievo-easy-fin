@@ -39,6 +39,7 @@ public abstract class AuthenticatorServiceTestBase : IDisposable
 
     public void Dispose()
     {
+        WireMockServer.Reset();
     }
 
     protected AuthenticatorService CreateService(

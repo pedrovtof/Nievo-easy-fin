@@ -48,15 +48,20 @@ public class PostLoginUserSsoAsyncTest : AuthenticatorServiceTestBase
 
         await DbContextMockFactory.SyncToAttachedDatabasesAsync(origin);
 
-        var googleClientId = "test-google-client-id";
+        var googleClientId = Environment.GetEnvironmentVariable("GOOGLE_ID_CLIENT") ?? "test-google-client-id";
 
         WireMockServer
             .Given(Request.Create().WithPath("/tokeninfo").UsingGet())
-            .RespondWith(Response.Create().WithStatusCode(200).WithBody($"{{\"aud\": \"{googleClientId}\"}}"));
+            .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(new { aud = googleClientId }));
 
         WireMockServer
             .Given(Request.Create().WithPath("/userinfo").UsingGet())
-            .RespondWith(Response.Create().WithStatusCode(200).WithBody($"{{\"sub\": \"{subId}\", \"email\": \"{user.Email}\", \"name\": \"{user.Name}\"}}"));
+            .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(new
+            {
+                sub = subId,
+                email = user.Email,
+                name = user.Name
+            }));
 
         var request = new PostLoginUserSsoRequestBuilder();
         request.Provider = "google";
@@ -71,6 +76,7 @@ public class PostLoginUserSsoAsyncTest : AuthenticatorServiceTestBase
         Output.WriteLine("Validating result.");
         if (result is BadRequestObjectResult badRequest)
         {
+            LogTestResult(nameof(PostLoginUserSsoAsync_WhenUserExists_ReturnsOkWithToken), result, passed: false);
             var error = (ResponseApiError)badRequest.Value!;
             throw new Exception($"Login SSO failed with: {string.Join(", ", error.Messages)}");
         }
