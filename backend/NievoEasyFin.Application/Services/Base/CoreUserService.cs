@@ -796,22 +796,28 @@ public class CoreUserService : Controller, ICoreUserService
                 new List<string>() { EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_404_USER_BANK_NOT_FOUND.GetDescription() }
             ));
 
-        var userBankIds = existingUserBanks.Select(x => x.Id).Distinct().ToList();
-        var bankIds = existingUserBanks.Select(x => x.BankId).Distinct().ToList();
+        var targetUserBank = existingUserBanks.OrderBy(x => x.Id).First();
+        int userBankId = targetUserBank.Id;
+        int bankId = targetUserBank.BankId;
 
-        bool deleted = await _userBankModel.InactivateUserBanksByIdsAsync(user.Id, userBankIds);
+        bool deleted = await _userBankModel.InactivateUserBanksByIdAsync(user.Id, userBankId);
         if (!deleted)
             return BadRequest(new ResponseApiError(
                 new List<string>() { EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_400_NOT_DELETED.GetDescription() }
             ));
 
-        var inactivatedCardIds = await _userBankCardModel.GetActiveUserBankCardIdsByUserAndBankIdsAsync(user.Id, bankIds);
-        if (inactivatedCardIds.Any())
+        List<int> inactivatedCardIds = new();
+        bool hasAnotherActiveAccountForSameBank = await _userBankModel.HasActiveUserBankByUserAndBankAsync(user.Id, bankId);
+        if (!hasAnotherActiveAccountForSameBank)
         {
-            await _userBankCardModel.InactivateUserBankCardsByIdsAsync(user.Id, inactivatedCardIds);
+            inactivatedCardIds = await _userBankCardModel.GetActiveUserBankCardIdsByUserAndBankIdsAsync(user.Id, bankId);
+            if (inactivatedCardIds.Any())
+            {
+                await _userBankCardModel.InactivateUserBankCardsByIdsAsync(user.Id, inactivatedCardIds);
+            }
         }
 
-        await _transactionModel.CancelTransactionsByUserBankOrCardIdsAsync(user.Id, userBankIds, inactivatedCardIds);
+        await _transactionModel.CancelTransactionsByUserBankOrCardIdsAsync(user.Id, userBankId, inactivatedCardIds);
 
         return Ok(new ResponseApiSucess(
             new DeleteUserBanksResponse(EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_200_DELETED)

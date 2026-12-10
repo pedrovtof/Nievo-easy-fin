@@ -656,7 +656,7 @@ sequenceDiagram
 ---
 
 ### 8.4. `PUT /api/public/v1/User/bank-card`
-Atualiza o apelido (`name`) e a data de expiração (`expired_at`) de um cartão bancário ativo da carteira do usuário na tabela `accounts.user_bank_card`, preservando `active = true` (sem inativação) e atualizando `updated_at`.
+Atualiza o apelido (`name`) e a data de expiração (`expired_at`) de um cartão bancário ativo da carteira do usuário na tabela `accounts.user_bank_card`, utilizando busca estrita pela chave primária `accounts.user_bank_card.id` (`GetUserBankCardByIdAndUserIdAsync` com `.AsNoTracking()`, sem fallback para `card_id` e sem alterar as tabelas de catálogo `accounts.bank_card` ou `accounts.bank`), preservando `active = true` (sem inativação) e atualizando `updated_at`.
 
 - **Headers:** `Authorization: Bearer <token_jwt>`
 - **Corpo da Requisição (`PutUserCardRequest`):**
@@ -725,7 +725,7 @@ sequenceDiagram
             Controller -->> Client: 404 NotFound
         else Usuário Encontrado
             Service ->>+ CardModel: GetUserBankCardByIdAndUserIdAsync(request.Id, user.Id)
-            CardModel ->>+ DB: SELECT FROM accounts.user_bank_card WHERE id = @id AND user_id = @userId AND active = true
+            CardModel ->>+ DB: SELECT AsNoTracking() FROM accounts.user_bank_card WHERE id = @id AND user_id = @userId AND active = true
             DB -->>- CardModel: UserBankCardEntity / null
             CardModel -->>- Service: UserBankCardEntity / null
 
@@ -1011,7 +1011,7 @@ sequenceDiagram
 ---
 
 ### 8.7. `DELETE /api/public/v1/User/banks`
-Inativa (remoção lógica com `active = false` e `updated_at = DateTime.Now`) uma conta bancária ativa do usuário autenticado identificada pelo apelido (`bank_name` -> `accounts.user_bank.nick_name`), propagando em cascata a inativação de todos os cartões ativos do usuário vinculados ao mesmo `bank_id` (`accounts.user_bank_card`) e o cancelamento de todas as transações não canceladas vinculadas à conta ou a esses cartões (`payment.transaction.transaction_status_id = 5 / CANCELADO`). Nunca altera o catálogo global `accounts.bank`.
+Inativa (remoção lógica com `active = false` e `updated_at = DateTime.Now`) **apenas 1 conta bancária ativa** do usuário autenticado selecionada de forma determinística (`existingUserBanks.OrderBy(x => x.Id).First()`) pelo apelido (`bank_name` -> `accounts.user_bank.nick_name`), preservando demais contas ativas mesmo em caso de `nick_name` duplicado. Antes de inativar cartões, verifica em `CoreOrigin` (`HasActiveUserBankByUserAndBankAsync`) se o usuário ainda possui outra conta ativa para o mesmo `bank_id`: somente quando não houver outra conta ativa é que os cartões ativos do usuário para aquele `bank_id` (`accounts.user_bank_card`) são inativados em lote; caso contrário, os cartões compartilhados são preservados. Em seguida, cancela todas as transações não canceladas vinculadas à conta inativada (`bank_id == userBankId`, incluindo transações diretas com `card_id = NULL`) ou aos cartões efetivamente inativados (`transaction_status_id = 5 / CANCELADO`). Nunca altera tabelas de catálogo (`accounts.bank`, `accounts.bank_card`).
 
 - **Headers:** `Authorization: Bearer <token_jwt>` (claim `email` extraída via `JsonWebTokenService`)
 - **Parâmetros de Consulta (`DeleteUserBanksRequest` — `[FromQuery]`):**
@@ -1019,6 +1019,10 @@ Inativa (remoção lógica com `active = false` e `updated_at = DateTime.Now`) u
 - **Regras de Validação (`DeleteUserBanksValidatorAsync`):**
   - `email` (JWT): Obrigatório (`286` — `DELETEUSERBANKSASYNC_CORESERVICE_400_EMPTY_EMAIL`) e formato válido (`287` — `DELETEUSERBANKSASYNC_CORESERVICE_400_INVALID_EMAIL`).
   - `bank_name`: Não vazio ou composto apenas de espaços (`288` — `DELETEUSERBANKSASYNC_CORESERVICE_400_EMPTY_BANK_NAME`) e com tamanho `<= 150` caracteres após `Trim()` (`289` — `DELETEUSERBANKSASYNC_CORESERVICE_400_INVALID_BANK_NAME`).
+- **Regras de Domínio (Inativação Determinística e Preservação de Cartões Compartilhados):**
+  - Seleciona deterministicamente uma única conta alvo (`OrderBy(x => x.Id).First()`) e executa `UserBankModel.InactivateUserBanksByIdAsync(user.Id, userBankId)`.
+  - Consulta `UserBankModel.HasActiveUserBankByUserAndBankAsync(user.Id, bankId)` em `CoreOrigin`; apenas quando retorna `false` coleta os cartões ativos via `UserBankCardModel.GetActiveUserBankCardIdsByUserAndBankIdsAsync(user.Id, bankId)` e inativa em lote via `InactivateUserBankCardsByIdsAsync`.
+  - Cancela transações via `TransactionModel.CancelTransactionsByUserBankOrCardIdsAsync(user.Id, userBankId, inactivatedCardIds)` cobrindo `x.BankId == userBankId || (x.CardId.HasValue && userBankCardIds.Contains(x.CardId.Value))`.
 - **Exemplo de Resposta (`200 OK` — `ResponseApiSucess` + `DeleteUserBanksResponse`):**
   ```json
   {
@@ -1030,7 +1034,7 @@ Inativa (remoção lógica com `active = false` e `updated_at = DateTime.Now`) u
   }
   ```
 - **Respostas:**
-  - `200 OK`: Conta bancária inativada e cascata aplicada (`293` — `DELETEUSERBANKSASYNC_CORESERVICE_200_DELETED`).
+  - `200 OK`: Conta bancária alvo inativada e cascata condicional aplicada (`293` — `DELETEUSERBANKSASYNC_CORESERVICE_200_DELETED`).
   - `400 Bad Request`: Erro de validação (`286`–`289`) ou falha ao inativar registro (`292` — `DELETEUSERBANKSASYNC_CORESERVICE_400_NOT_DELETED`).
   - `404 Not Found`: Usuário não encontrado (`290` — `DELETEUSERBANKSASYNC_CORESERVICE_404_USER_NOT_FOUND`) ou conta ativa com o apelido informado não encontrada para o usuário (`291` — `DELETEUSERBANKSASYNC_CORESERVICE_404_USER_BANK_NOT_FOUND`).
 
@@ -1082,32 +1086,43 @@ sequenceDiagram
                 Service -->> Controller: 404 NotFound (DELETEUSERBANKSASYNC_CORESERVICE_404_USER_BANK_NOT_FOUND)
                 Controller -->> Client: 404 NotFound
             else Conta Ativa Encontrada
-                Service ->>+ UserBankModel: InactivateUserBanksByIdsAsync(user.Id, userBankIds)
-                UserBankModel ->>+ DB: UPDATE accounts.user_bank SET active = false, updated_at WHERE id IN @userBankIds AND active = true
+                Service ->> Service: Seleciona 1 conta alvo determinística (OrderBy Id asc, First)
+                Service ->>+ UserBankModel: InactivateUserBanksByIdAsync(user.Id, userBankId)
+                UserBankModel ->>+ DB: UPDATE accounts.user_bank SET active = false, updated_at WHERE user_id AND id = @userBankId AND active = true
                 DB -->>- UserBankModel: rowsAffected
                 UserBankModel -->>- Service: bool (rowsAffected > 0)
 
                 alt Nenhuma Linha Inativada (292)
                     Service -->> Controller: 400 BadRequest (DELETEUSERBANKSASYNC_CORESERVICE_400_NOT_DELETED)
                     Controller -->> Client: 400 BadRequest
-                else Conta Inativada - Propagar Cascata
-                    Service ->>+ CardModel: GetActiveUserBankCardIdsByUserAndBankIdsAsync(user.Id, bankIds)
-                    CardModel ->>+ DB: SELECT id FROM accounts.user_bank_card WHERE user_id AND bank_id IN @bankIds AND active = true
-                    DB -->>- CardModel: inactivatedCardIds
-                    CardModel -->>- Service: inactivatedCardIds
+                else Conta Única Inativada - Verificar Cascata Condicional
+                    Service ->>+ UserBankModel: HasActiveUserBankByUserAndBankAsync(user.Id, bankId)
+                    UserBankModel ->>+ DB: SELECT AsNoTracking() ANY FROM accounts.user_bank (CoreOrigin) WHERE user_id AND bank_id AND active = true
+                    DB -->>- UserBankModel: bool
+                    UserBankModel -->>- Service: hasAnotherActiveAccountForSameBank
 
-                    opt Existem Cartões Ativos Vinculados
-                        Service ->>+ CardModel: InactivateUserBankCardsByIdsAsync(user.Id, inactivatedCardIds)
-                        CardModel ->>+ DB: UPDATE accounts.user_bank_card SET active = false, updated_at WHERE id IN @inactivatedCardIds
-                        DB -->>- CardModel: rowsAffected
-                        CardModel -->>- Service: count
+                    alt Outra Conta Ativa Compartilha o Mesmo bank_id
+                        Note over Service,CardModel: Preserva cartões ativos do usuário (inactivatedCardIds permanece vazio)
+                    else Nenhuma Outra Conta Ativa para o Mesmo bank_id
+                        Service ->>+ CardModel: GetActiveUserBankCardIdsByUserAndBankIdsAsync(user.Id, bankId)
+                        CardModel ->>+ DB: SELECT id FROM accounts.user_bank_card WHERE user_id AND bank_id = @bankId AND active = true
+                        DB -->>- CardModel: inactivatedCardIds
+                        CardModel -->>- Service: inactivatedCardIds
+
+                        opt Existem Cartões Ativos Vinculados
+                            Service ->>+ CardModel: InactivateUserBankCardsByIdsAsync(user.Id, inactivatedCardIds)
+                            CardModel ->>+ DB: UPDATE accounts.user_bank_card SET active = false, updated_at WHERE id IN @inactivatedCardIds
+                            DB -->>- CardModel: rowsAffected
+                            CardModel -->>- Service: count
+                        end
                     end
 
-                    Service ->>+ TxModel: CancelTransactionsByUserBankOrCardIdsAsync(user.Id, userBankIds, inactivatedCardIds)
-                    TxModel ->>+ DB: UPDATE payment.transaction SET transaction_status_id = 5, updated_at WHERE bank_id IN @userBankIds OR card_id IN @inactivatedCardIds
+                    Service ->>+ TxModel: CancelTransactionsByUserBankOrCardIdsAsync(user.Id, userBankId, inactivatedCardIds)
+                    TxModel ->>+ DB: UPDATE payment.transaction SET transaction_status_id = 5, updated_at WHERE bank_id = @userBankId OR card_id IN @inactivatedCardIds
                     DB -->>- TxModel: rowsAffected
                     TxModel -->>- Service: count
 
+                    Note over Service,DB: Catálogos accounts.bank e accounts.bank_card permanecem intactos
                     Service -->>- Controller: 200 OK (DeleteUserBanksResponse code=293)
                     Controller -->>- Client: 200 OK (ResponseApiSucess)
                 end
@@ -1119,7 +1134,7 @@ sequenceDiagram
 ---
 
 ### 8.8. `DELETE /api/public/v1/User/bank-card`
-Inativa (remoção lógica com `active = false` e `updated_at = DateTime.Now`) um cartão ativo da carteira do usuário (`accounts.user_bank_card`) e cancela em lote todas as transações não canceladas vinculadas a este cartão (`payment.transaction.transaction_status_id = 5 / CANCELADO`).
+Inativa (remoção lógica com `active = false` e `updated_at = DateTime.Now`) um cartão ativo da carteira do usuário (`accounts.user_bank_card`) localizado estritamente pela chave primária `accounts.user_bank_card.id` (`GetUserBankCardByIdAndUserIdAsync` com `.AsNoTracking()`, evitando remover cartão incorreto quando `id != card_id` e nunca alterando `accounts.bank_card` ou `accounts.bank`) e cancela em lote todas as transações não canceladas vinculadas a este cartão (`payment.transaction.transaction_status_id = 5 / CANCELADO`).
 
 - **Headers:** `Authorization: Bearer <token_jwt>` (claim `email` extraída via `JsonWebTokenService`)
 - **Parâmetros de Consulta (`DeleteUserCardRequest` — `[FromQuery]`):**
@@ -1181,7 +1196,7 @@ sequenceDiagram
             Controller -->> Client: 404 NotFound
         else Usuário Encontrado
             Service ->>+ CardModel: GetUserBankCardByIdAndUserIdAsync(request.UserBankCardId, user.Id)
-            CardModel ->>+ DB: SELECT FROM accounts.user_bank_card WHERE id = @id AND user_id = @userId AND active = true
+            CardModel ->>+ DB: SELECT AsNoTracking() FROM accounts.user_bank_card WHERE id = @id AND user_id = @userId AND active = true
             DB -->>- CardModel: UserBankCardEntity / null
             CardModel -->>- Service: UserBankCardEntity / null
 
@@ -1717,12 +1732,12 @@ Registra uma nova transação financeira (`payment.transaction`) vinculada ao us
   - `transaction_type` (`EnumTransactionType`): Obrigatório e `> 0` (`164` — `INVALID_TRANSACTION_TYPE`).
   - `transaction_situation` (`EnumTransactionSituation`): Obrigatório e `>= 1` (`1 = ENTRADA`, `2 = SAIDA`; `166` — `INVALID_SITUATION`).
   - `bank`: Obrigatório e `>= 0` (`161` — `INVALID_BANK`).
-  - `card`: `>= 0` (`160` — `INVALID_CARD`; consultado na base apenas quando `> 0`, gravando `card_id = null` quando `0`).
+  - `card`: `>= 0` (`160` — `INVALID_CARD`). Quando `0`, grava `card_id = null`. Quando `> 0`, busca o cartão ativo estritamente pela chave primária `accounts.user_bank_card.id` (`UserBankCardModel.GetUserBankCardByIdAndUserIdAsync(request.Card, user.Id)` com `.AsNoTracking()`), retornando `404` (`178` — `POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND`) se inexistente, e valida pertencimento cartão ↔ conta bancária comparando `card.BankId != bank.BankId` (`accounts.bank.id`), retornando `404` (`323` — `POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_FOR_THIS_BANK` — `"Not found any card with this identification for the user in this bank."`) se o cartão não pertencer ao banco da conta informada.
   - `scheduler` (`EnumSchedulerType?`): Opcional (`null` ou `>= 0`). Aceita **`0` (`EnumSchedulerType.DEFAULT`)** com o mesmo comportamento de `null`, gravando `scheduler_id = null` sem consultar `payment.scheduler_type`. Valores negativos (`< 0`) falham com `400 Bad Request` (`165` — `POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_SCHEDULER` — `"Scheduler identifier must be zero or greater."`).
 - **Respostas:**
   - `201 Created`: Transação registrada com sucesso (`184` — `POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_201_SUCESS`).
   - `400 Bad Request`: Violação de validação nos campos obrigatórios ou `scheduler < 0` (`158`–`175`).
-  - `404 Not Found`: Usuário (`176`), Banco do usuário (`177`), Cartão do usuário (`178`), Tipo (`179`), Status (`180`), Agendador (`181`), Categoria (`182`) ou Situação (`183`) não encontrado.
+  - `404 Not Found`: Usuário (`176`), Banco do usuário (`177`), Cartão do usuário (`178`), Cartão incompatível com o banco da conta (`323` — `POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_FOR_THIS_BANK`), Tipo (`179`), Status (`180`), Agendador (`181`), Categoria (`182`) ou Situação (`183`) não encontrado.
 
 ```mermaid
 sequenceDiagram
@@ -1735,7 +1750,8 @@ sequenceDiagram
     end
     box Data Access Layer
         participant UserModel as UserModel
-        participant DomainModels as Models Auxiliares (UserBank, Card, Type, Status, Scheduler, Category, Situation)
+        participant BankCardModels as UserBankModel / UserBankCardModel
+        participant DomainModels as Models Auxiliares (Type, Status, Scheduler, Category, Situation)
         participant TxModel as TransactionModel
         participant DB as PostgreSQL (payment / goals / accounts)
     end
@@ -1758,24 +1774,46 @@ sequenceDiagram
             Service -->> Controller: 404 NotFound (USER_NOT_FOUND)
             Controller -->> Client: 404 NotFound
         else Usuário Encontrado
-            Service ->>+ DomainModels: Valida UserBank, Card (se > 0), Type, Status, Scheduler (se != null e != DEFAULT), Category e Situation
-            DomainModels ->>+ DB: SELECT em accounts / payment / goals (CoreReplica)
-            DB -->>- DomainModels: Entidades / null
-            DomainModels -->>- Service: Entidades resolvidas ou ausência
+            Service ->>+ BankCardModels: GetUserBankByUserAndBankAsync(user.Id, request.Bank)
+            BankCardModels ->>+ DB: SELECT FROM accounts.user_bank WHERE user_id AND bank_id AND active = true
+            DB -->>- BankCardModels: UserBankEntity / null
+            BankCardModels -->>- Service: bank
 
-            alt Algum Vínculo Não Encontrado (177..183)
-                Service -->> Controller: 404 NotFound (ResponseApiError)
+            alt Banco do Usuário Não Encontrado (177)
+                Service -->> Controller: 404 NotFound (BANK_NOT_FOUND)
                 Controller -->> Client: 404 NotFound
-            else Todos os Domínios Validados
-                opt situation.Id == (int)EnumTransactionSituation.SAIDA
-                    Service ->> Service: request.Amount = request.Amount * -1
+            else Banco Encontrado
+                opt request.Card maior que zero
+                    Service ->>+ BankCardModels: GetUserBankCardByIdAndUserIdAsync(request.Card, user.Id)
+                    BankCardModels ->>+ DB: SELECT AsNoTracking() FROM accounts.user_bank_card WHERE id = @card AND user_id AND active = true
+                    DB -->>- BankCardModels: UserBankCardEntity / null
+                    BankCardModels -->>- Service: card
                 end
-                Service ->>+ TxModel: CreatePaymentTransaction(..., scheduler?.Id, situation.Id)
-                TxModel ->>+ DB: INSERT INTO payment.transaction (scheduler_id = NULL se null ou DEFAULT=0)
-                DB -->>- TxModel: TransactionEntity
-                TxModel -->>- Service: TransactionEntity
-                Service -->>- Controller: 201 Created (184 POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_201_SUCESS)
-                Controller -->>- Client: 201 Created (ResponseApiSucess)
+
+                alt Cartão Não Encontrado (178) ou card.BankId diferente de bank.BankId (323)
+                    Service -->> Controller: 404 NotFound (178 USER_CARD_NOT_FOUND ou 323 USER_CARD_NOT_FOUND_FOR_THIS_BANK)
+                    Controller -->> Client: 404 NotFound
+                else Cartão Omitido ou Compatível com o Banco
+                    Service ->>+ DomainModels: Valida Type, Status, Scheduler (se != null e != DEFAULT), Category e Situation
+                    DomainModels ->>+ DB: SELECT em payment / goals (CoreReplica)
+                    DB -->>- DomainModels: Entidades / null
+                    DomainModels -->>- Service: Entidades resolvidas ou ausência
+
+                    alt Algum Vínculo Auxiliar Não Encontrado (179..183)
+                        Service -->> Controller: 404 NotFound (ResponseApiError)
+                        Controller -->> Client: 404 NotFound
+                    else Todos os Domínios Validados
+                        opt situation.Id == (int)EnumTransactionSituation.SAIDA
+                            Service ->> Service: request.Amount = request.Amount * -1
+                        end
+                        Service ->>+ TxModel: CreatePaymentTransaction(..., card?.Id, bank.Id, scheduler?.Id, situation.Id)
+                        TxModel ->>+ DB: INSERT INTO payment.transaction (scheduler_id = NULL se null ou DEFAULT=0)
+                        DB -->>- TxModel: TransactionEntity
+                        TxModel -->>- Service: TransactionEntity
+                        Service -->>- Controller: 201 Created (184 POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_201_SUCESS)
+                        Controller -->>- Client: 201 Created (ResponseApiSucess)
+                    end
+                end
             end
         end
     end
@@ -1938,13 +1976,16 @@ Atualiza parcialmente uma transação financeira existente do usuário autentica
   - `id`: UUID obrigatório diferente de `Guid.Empty` (`260` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_ID`).
   - **Estabilidade Numérica (`261`):** O validator não aplica mais a checagem `NO_FIELDS_TO_UPDATE` (todos os 11 campos de atualização são opcionais). O membro `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NO_FIELDS_TO_UPDATE` permanece na posição `261` de `EnumErrosApi` estritamente para estabilidade numérica, preservando `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_200_UPDATED = 285`.
   - `transaction_status` (`EnumTransactionStatus?`), `transaction_situation` (`EnumTransactionSituation?`), `transaction_type` (`EnumTransactionType?`) e `bank` (`int?`): Quando informados, devem ser `> 0` (`262`, `263`, `264`, `265`).
-  - `card` (`int?`) e `scheduler` (`EnumSchedulerType?`): Quando informados, devem ser `>= 0` (`266` — `"Card identifier must be zero or greater."`; `267` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_SCHEDULER` — `"Scheduler identifier must be greater than -1."`). O valor **`0`** (`EnumSchedulerType.DEFAULT` para `scheduler`) remove o vínculo gravando `NULL` (`card_id = null` / `scheduler_id = null`). Para `card > 0`, o serviço realiza busca dupla em `UserBankCardModel`: primeiro por `user_bank_card.id` (`GetUserBankCardByIdAndUserIdAsync`) e, em fallback, por `card_id` (`GetUserBankCardByCardIdAndUserId`).
+  - `card` (`int?`) e `scheduler` (`EnumSchedulerType?`): Quando informados, devem ser `>= 0` (`266` — `"Card identifier must be zero or greater."`; `267` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_SCHEDULER` — `"Scheduler identifier must be greater than -1."`). O valor **`0`** (`EnumSchedulerType.DEFAULT` para `scheduler`) remove o vínculo gravando `NULL` (`card_id = null` / `scheduler_id = null`), permitindo trocar `bank` e desvincular `card` simultaneamente.
+  - **Consistência Cartão ↔ Conta Bancária (`324` e `325`):**
+    - Quando `request.Bank` é informado **sem** `request.Card` e a transação já possui `existingTransaction.CardId`: consulta o cartão salvo estritamente via `UserBankCardModel.GetUserBankCardByIdAndUserIdAsync(existingTransaction.CardId.Value, user.Id)`; se o cartão não existir ou estiver inativo, retorna `404 Not Found` (`324` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_BANKCARD_NOT_FOUND` — `"Not found a valid bank for the transaction card."`); se `existingCard.BankId != bank.BankId`, retorna `404 Not Found` (`325` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK` — `"Not found any card with this identification and bank for the user."`).
+    - Quando `request.Card > 0`: busca o cartão ativo estritamente pela PK `accounts.user_bank_card.id` (`UserBankCardModel.GetUserBankCardByIdAndUserIdAsync(request.Card.Value, user.Id)` com `.AsNoTracking()`, sem fallback para `card_id`; `404` / `278` se não encontrado) e valida contra o banco efetivo — compara `card.BankId != bank.BankId` quando `request.Bank` foi informado, ou carrega a conta ativa da transação via `UserBankModel.GetUserBankByIdAndUserIdAsync(existingTransaction.BankId.Value, user.Id)` e verifica `existingUserBank == null || card.BankId != existingUserBank.BankId`, retornando `404 Not Found` (`325` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK`) em caso de divergência ou conta inativa/ausente.
   - `amount` (`decimal?`): Quando informado, deve ser `>= 0.01` (`268`). Sempre que `amount` **ou** `transaction_situation` for alterado, o serviço usa `Math.Abs(request.Amount ?? existingTransaction.Amount)` e aplica sinal negativo (`* -1`) quando a situação efetiva for `Saida` ou sinal positivo quando for `Entrada`.
   - `name` (`string?`, opcional via `When(x => x.Name != null)`): Quando enviado, não pode ser vazio ou composto apenas de espaços (`269` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_EMPTY_NAME`) e deve ter no máximo 150 caracteres após `Trim()` (`270` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_NAME`).
   - `description` (`string?`, opcional via `When(x => x.Description != null)`): Quando enviada, bloqueia qualquer texto acima de 255 caracteres inclusive espaços em branco (`x.Length <= 255`, `271` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_DESCRIPTION`).
   - `category_name` (`string?`, opcional via `When(x => x.CategoryName != null)`): Quando enviado, rejeita vazio ou apenas espaços antes de qualquer I/O com `400 Bad Request` (`272` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_EMPTY_CATEGORY`) e limita a 150 caracteres após `Trim()` (`273` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_CATEGORY`).
   - `pay_date` (`DateTime?`): Aceita `null` ou data válida posterior a `1900-01-01` (`274` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_INVALID_PAYDATE`).
-  - **Leitura Desconectada na Réplica:** `TransactionModel.GetPaymentTransactionByIdAndUserIdAsync` utiliza `.AsNoTracking()` ao consultar `CoreReplica`, evitando sobrecarga do change tracker antes do `ExecuteUpdateAsync` em `CoreOrigin`.
+  - **Leitura Desconectada na Réplica:** `TransactionModel.GetPaymentTransactionByIdAndUserIdAsync`, `UserBankModel.GetUserBankByIdAndUserIdAsync` e `UserBankCardModel.GetUserBankCardByIdAndUserIdAsync` utilizam `.AsNoTracking()` ao consultar `CoreReplica`, evitando sobrecarga do change tracker antes do `ExecuteUpdateAsync` em `CoreOrigin`.
 - **Exemplo de Resposta (`200 OK` — `ResponseApiSucess` + `PatchPaymentTransactionResponse`):**
   ```json
   {
@@ -1958,7 +1999,7 @@ Atualiza parcialmente uma transação financeira existente do usuário autentica
 - **Respostas:**
   - `200 OK`: Transação atualizada com sucesso (`285` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_200_UPDATED`).
   - `400 Bad Request`: Violação de validação (`258`–`260`, `262`–`274`) ou erro ao atualizar registro (`284` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NOT_UPDATED`).
-  - `404 Not Found`: Usuário (`275`), Transação do usuário (`276`), Banco do usuário (`277`), Cartão do usuário (`278`), Tipo (`279`), Status (`280`), Agendador (`281`), Categoria (`282`) ou Situação (`283`) não encontrado.
+  - `404 Not Found`: Usuário (`275`), Transação do usuário (`276`), Banco do usuário (`277`), Cartão do usuário (`278`), Cartão salvo inativo/ausente ao trocar conta (`324` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_BANKCARD_NOT_FOUND`), Cartão incompatível com o banco efetivo ou conta da transação inativa (`325` — `PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK`), Tipo (`279`), Status (`280`), Agendador (`281`), Categoria (`282`) ou Situação (`283`) não encontrado.
 
 ```mermaid
 sequenceDiagram
@@ -1973,7 +2014,8 @@ sequenceDiagram
     box Data Access Layer
         participant UserModel as UserModel
         participant TxModel as TransactionModel
-        participant DomainModels as Models Auxiliares (Bank, Card, Type, Status, Scheduler, Category, Situation)
+        participant BankCardModels as UserBankModel / UserBankCardModel
+        participant DomainModels as Models Auxiliares (Type, Status, Scheduler, Category, Situation)
         participant DB as PostgreSQL (AuthReplica / CoreReplica / CoreOrigin)
     end
 
@@ -2007,31 +2049,56 @@ sequenceDiagram
                 Service -->> Controller: 404 NotFound (PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_NOT_FOUND)
                 Controller -->> Client: 404 NotFound
             else Transação Encontrada
-                opt Campos de Domínio Informados (Bank, Card, Type, Status, Scheduler, Category, Situation)
-                    Service ->>+ DomainModels: Valida vínculos informados (card=0 e scheduler=DEFAULT(0) limpam FK para null; card positivo usa busca dupla id / card_id)
-                    DomainModels ->>+ DB: SELECT nas tabelas accounts / goals / payment (CoreReplica)
-                    DB -->>- DomainModels: Entidades / null
-                    DomainModels -->>- Service: Entidades resolvidas ou ausência
+                opt request.Bank informado
+                    Service ->>+ BankCardModels: GetUserBankByUserAndBankAsync(user.Id, request.Bank)
+                    BankCardModels ->>+ DB: SELECT FROM accounts.user_bank WHERE user_id AND bank_id AND active = true
+                    DB -->>- BankCardModels: UserBankEntity / null
+                    BankCardModels -->>- Service: bank
+                    opt request.Card ausente e existingTransaction.CardId preenchido
+                        Service ->>+ BankCardModels: GetUserBankCardByIdAndUserIdAsync(existingTransaction.CardId, user.Id)
+                        BankCardModels ->>+ DB: SELECT AsNoTracking() FROM accounts.user_bank_card WHERE id AND user_id AND active = true
+                        DB -->>- BankCardModels: UserBankCardEntity / null
+                        BankCardModels -->>- Service: existingCard (valida existingCard != null [324] e existingCard.BankId == bank.BankId [325])
+                    end
                 end
 
-                alt Algum Vínculo Informado Não Encontrado (277..283)
+                opt request.Card informado (0 limpa card_id; positivo busca por PK e valida banco efetivo)
+                    Service ->>+ BankCardModels: GetUserBankCardByIdAndUserIdAsync(request.Card, user.Id) e GetUserBankByIdAndUserIdAsync se request.Bank ausente
+                    BankCardModels ->>+ DB: SELECT AsNoTracking() em accounts.user_bank_card / accounts.user_bank (CoreReplica)
+                    DB -->>- BankCardModels: card / existingUserBank
+                    BankCardModels -->>- Service: valida card != null [278] e card.BankId == effectiveBank.BankId [325]
+                end
+
+                alt Erro de Conta ou Compatibilidade Cartão ↔ Banco (277, 278, 324, 325)
                     Service -->> Controller: 404 NotFound (ResponseApiError)
                     Controller -->> Client: 404 NotFound
-                else Todos os Vínculos Validados
-                    opt request.Amount ou request.TransactionSituation informados
-                        Service ->> Service: Recalcula magnitude = Math.Abs(...) e aplica sinal negativo para Saida ou positivo para Entrada
+                else Conta e Cartão Consistentes
+                    opt Demais Campos Informados (Type, Status, Scheduler, Category, Situation)
+                        Service ->>+ DomainModels: Valida vínculos informados (scheduler=DEFAULT(0) limpa para null)
+                        DomainModels ->>+ DB: SELECT nas tabelas goals / payment (CoreReplica)
+                        DB -->>- DomainModels: Entidades / null
+                        DomainModels -->>- Service: Entidades resolvidas ou ausência
                     end
-                    Service ->>+ TxModel: UpdatePaymentTransactionAsync(id, userId, effectiveFields...)
-                    TxModel ->>+ DB: UPDATE payment.transaction SET campos, updated_at WHERE id = @id AND user_id = @userId
-                    DB -->>- TxModel: rowsAffected
-                    TxModel -->>- Service: bool (rowsAffected > 0)
 
-                    alt Nenhuma Linha Atualizada (284)
-                        Service -->> Controller: 400 BadRequest (PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NOT_UPDATED)
-                        Controller -->> Client: 400 BadRequest
-                    else Atualização Concluída (285)
-                        Service -->>- Controller: 200 OK (PatchPaymentTransactionResponse code=285)
-                        Controller -->>- Client: 200 OK (ResponseApiSucess)
+                    alt Algum Vínculo Auxiliar Não Encontrado (279..283)
+                        Service -->> Controller: 404 NotFound (ResponseApiError)
+                        Controller -->> Client: 404 NotFound
+                    else Todos os Vínculos Validados
+                        opt request.Amount ou request.TransactionSituation informados
+                            Service ->> Service: Recalcula magnitude = Math.Abs(...) e aplica sinal negativo para Saida ou positivo para Entrada
+                        end
+                        Service ->>+ TxModel: UpdatePaymentTransactionAsync(id, userId, effectiveFields...)
+                        TxModel ->>+ DB: UPDATE payment.transaction SET campos, updated_at WHERE id = @id AND user_id = @userId
+                        DB -->>- TxModel: rowsAffected
+                        TxModel -->>- Service: bool (rowsAffected > 0)
+
+                        alt Nenhuma Linha Atualizada (284)
+                            Service -->> Controller: 400 BadRequest (PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NOT_UPDATED)
+                            Controller -->> Client: 400 BadRequest
+                        else Atualização Concluída (285)
+                            Service -->>- Controller: 200 OK (PatchPaymentTransactionResponse code=285)
+                            Controller -->>- Client: 200 OK (ResponseApiSucess)
+                        end
                     end
                 end
             end

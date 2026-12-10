@@ -76,10 +76,15 @@ public class PaymentService : Controller, IPaymentService
         UserBankCardEntity? card = null;
         if (request.Card > 0)
         {
-            card = await _userBankCardModel.GetUserBankCardByCardIdAndUserId(request.Card, user.Id);
+            card = await _userBankCardModel.GetUserBankCardByIdAndUserIdAsync(request.Card, user.Id);
             if (card == null)
                 return NotFound(new ResponseApiError(
                     new List<string>() { EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND.GetDescription() }
+                ));
+
+            if (card.BankId != bank.BankId)
+                return NotFound(new ResponseApiError(
+                    new List<string>() { EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_FOR_THIS_BANK.GetDescription() }
                 ));
         }
 
@@ -369,16 +374,32 @@ public class PaymentService : Controller, IPaymentService
                 new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_NOT_FOUND.GetDescription() }
             ));
 
+        UserBankEntity? bank = null;
         int? effectiveBankId = existingTransaction.BankId;
+
         if (request.Bank.HasValue)
         {
-            var bank = await _userBankModel.GetUserBankByUserAndBankAsync(user.Id, request.Bank.Value);
+            bank = await _userBankModel.GetUserBankByUserAndBankAsync(user.Id, request.Bank.Value);
             if (bank == null)
                 return NotFound(new ResponseApiError(
                     new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_BANK_NOT_FOUND.GetDescription() }
                 ));
 
             effectiveBankId = bank.Id;
+
+            if (!request.Card.HasValue && existingTransaction.CardId.HasValue)
+            {
+                var existingCard = await _userBankCardModel.GetUserBankCardByIdAndUserIdAsync(existingTransaction.CardId.Value, user.Id);
+                if (existingCard == null)
+                    return NotFound(new ResponseApiError(
+                        new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_BANKCARD_NOT_FOUND.GetDescription() }
+                    ));
+
+                if (existingCard.BankId != bank.BankId)
+                    return NotFound(new ResponseApiError(
+                        new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK.GetDescription() }
+                    ));
+            }
         }
 
         int? effectiveCardId = existingTransaction.CardId;
@@ -390,12 +411,30 @@ public class PaymentService : Controller, IPaymentService
             }
             else
             {
-                var card = await _userBankCardModel.GetUserBankCardByIdAndUserIdAsync(request.Card.Value, user.Id)
-                    ?? await _userBankCardModel.GetUserBankCardByCardIdAndUserId(request.Card.Value, user.Id);
+                var card = await _userBankCardModel.GetUserBankCardByIdAndUserIdAsync(request.Card.Value, user.Id);
                 if (card == null)
                     return NotFound(new ResponseApiError(
                         new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND.GetDescription() }
                     ));
+
+                if (bank != null)
+                {
+                    if (card.BankId != bank.BankId)
+                        return NotFound(new ResponseApiError(
+                            new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK.GetDescription() }
+                        ));
+                }
+                else
+                {
+                    UserBankEntity? existingUserBank = existingTransaction.BankId.HasValue
+                        ? await _userBankModel.GetUserBankByIdAndUserIdAsync(existingTransaction.BankId.Value, user.Id)
+                        : null;
+
+                    if (existingUserBank == null || card.BankId != existingUserBank.BankId)
+                        return NotFound(new ResponseApiError(
+                            new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK.GetDescription() }
+                        ));
+                }
 
                 effectiveCardId = card.Id;
             }

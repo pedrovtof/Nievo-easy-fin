@@ -1970,4 +1970,26 @@ public enum EnumErrosApi
     DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_200_DELETED,
 
     #endregion
+
+    #region PaymentCardBankValidation
+
+    /// <summary>
+    /// User bank card does not belong to the specified bank when creating a payment transaction.
+    /// </summary>
+    [Description("Not found any card with this identification for the user in this bank.")]
+    POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_FOR_THIS_BANK,
+
+    /// <summary>
+    /// Existing transaction card was not found or is inactive when changing the transaction bank.
+    /// </summary>
+    [Description("Not found a valid bank for the transaction card.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_BANKCARD_NOT_FOUND,
+
+    /// <summary>
+    /// User bank card does not belong to the effective bank when updating a payment transaction.
+    /// </summary>
+    [Description("Not found any card with this identification and bank for the user.")]
+    PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK,
+
+    #endregion
 }

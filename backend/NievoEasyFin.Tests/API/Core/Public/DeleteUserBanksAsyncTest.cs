@@ -237,6 +237,13 @@ public class DeleteUserBanksAsyncTest : AccountsServiceTestBase
         otherCatalogBank.UpdatedAt = oldTimestamp;
 
         origin.Bank.AddRange(catalogBank, otherCatalogBank);
+
+        var catalogCard = BankCardEntityFaker.Create().Generate();
+        catalogCard.Id = 100;
+        catalogCard.BankId = catalogBank.Id;
+        catalogCard.Active = true;
+        catalogCard.UpdatedAt = oldTimestamp;
+        origin.BankCard.Add(catalogCard);
         await origin.SaveChangesAsync();
 
         var targetUserBank = UserBankEntityFaker.Create().Generate();
@@ -268,6 +275,7 @@ public class DeleteUserBanksAsyncTest : AccountsServiceTestBase
 
         var card1 = UserBankCardEntityFaker.Create().Generate();
         card1.Id = 20;
+        card1.CardId = catalogCard.Id;
         card1.UserId = user.Id;
         card1.BankId = catalogBank.Id;
         card1.Active = true;
@@ -348,10 +356,14 @@ public class DeleteUserBanksAsyncTest : AccountsServiceTestBase
         payload.Code.Should().Be((int)EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_200_DELETED);
         payload.Message.Should().Be(EnumErrosApi.DELETEUSERBANKSASYNC_CORESERVICE_200_DELETED.GetDescription());
 
-        // Catalog bank must remain untouched
+        // Catalog bank and catalog bank card must remain untouched
         var catalogInDb = await origin.Bank.AsNoTracking().FirstAsync(x => x.Id == catalogBank.Id);
         catalogInDb.Active.Should().BeTrue();
         catalogInDb.UpdatedAt.Should().Be(oldTimestamp);
+
+        var catalogCardInDb = await origin.BankCard.AsNoTracking().FirstAsync(x => x.Id == catalogCard.Id);
+        catalogCardInDb.Active.Should().BeTrue();
+        catalogCardInDb.UpdatedAt.Should().Be(oldTimestamp);
 
         // Target user bank inactivated
         var targetBankInDb = await origin.UserBank.AsNoTracking().FirstAsync(x => x.Id == targetUserBank.Id);
@@ -427,8 +439,8 @@ public class DeleteUserBanksAsyncTest : AccountsServiceTestBase
         LogTestResult(nameof(DeleteUserBanks_WithoutCardsOrTransactions_InactivatesUserBankAndReturnsOk), result, passed: true);
     }
 
-    [Fact(DisplayName = "DeleteUserBanks With Multiple Active UserBanks Sharing Same NickName Cascades All Matching Records")]
-    public async Task DeleteUserBanks_MultipleActiveBanksWithSameNickName_CascadesAll()
+    [Fact(DisplayName = "DeleteUserBanks With Multiple Active UserBanks Sharing Same NickName Inactivates Only First Account And Preserves Second")]
+    public async Task DeleteUserBanks_MultipleActiveBanksWithSameNickName_InactivatesOnlyFirstAccountAndPreservesSecond()
     {
         var (origin, replica) = CreateSharedCoreContexts();
         var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
@@ -437,12 +449,39 @@ public class DeleteUserBanksAsyncTest : AccountsServiceTestBase
         authOrigin.Users.Add(user);
         await authOrigin.SaveChangesAsync();
 
+        DateTime oldTimestamp = new(2025, 3, 5, 9, 0, 0);
+
+        var catalogBank1 = BankEntityFaker.Create().Generate();
+        catalogBank1.Id = 101;
+        catalogBank1.Active = true;
+        catalogBank1.UpdatedAt = oldTimestamp;
+
+        var catalogBank2 = BankEntityFaker.Create().Generate();
+        catalogBank2.Id = 102;
+        catalogBank2.Active = true;
+        catalogBank2.UpdatedAt = oldTimestamp;
+        origin.Bank.AddRange(catalogBank1, catalogBank2);
+
+        var catalogCard1 = BankCardEntityFaker.Create().Generate();
+        catalogCard1.Id = 201;
+        catalogCard1.BankId = 101;
+        catalogCard1.Active = true;
+        catalogCard1.UpdatedAt = oldTimestamp;
+
+        var catalogCard2 = BankCardEntityFaker.Create().Generate();
+        catalogCard2.Id = 202;
+        catalogCard2.BankId = 102;
+        catalogCard2.Active = true;
+        catalogCard2.UpdatedAt = oldTimestamp;
+        origin.BankCard.AddRange(catalogCard1, catalogCard2);
+
         var ub1 = UserBankEntityFaker.Create().Generate();
         ub1.Id = 30;
         ub1.UserId = user.Id;
         ub1.BankId = 101;
         ub1.NickName = "Conta Compartilhada";
         ub1.Active = true;
+        ub1.UpdatedAt = oldTimestamp;
 
         var ub2 = UserBankEntityFaker.Create().Generate();
         ub2.Id = 31;
@@ -450,38 +489,52 @@ public class DeleteUserBanksAsyncTest : AccountsServiceTestBase
         ub2.BankId = 102;
         ub2.NickName = "Conta Compartilhada";
         ub2.Active = true;
+        ub2.UpdatedAt = oldTimestamp;
 
         origin.UserBank.AddRange(ub1, ub2);
         await origin.SaveChangesAsync();
 
         var cardBank1 = UserBankCardEntityFaker.Create().Generate();
         cardBank1.Id = 40;
+        cardBank1.CardId = 201;
         cardBank1.UserId = user.Id;
         cardBank1.BankId = 101;
         cardBank1.Active = true;
+        cardBank1.UpdatedAt = oldTimestamp;
 
         var cardBank2 = UserBankCardEntityFaker.Create().Generate();
         cardBank2.Id = 41;
+        cardBank2.CardId = 202;
         cardBank2.UserId = user.Id;
         cardBank2.BankId = 102;
         cardBank2.Active = true;
+        cardBank2.UpdatedAt = oldTimestamp;
 
         origin.UserBankCard.AddRange(cardBank1, cardBank2);
         await origin.SaveChangesAsync();
 
-        var tx1 = TransactionEntityFaker.Create().Generate();
-        tx1.UserId = user.Id;
-        tx1.BankId = ub1.Id;
-        tx1.CardId = null;
-        tx1.TransactionStatusId = (int)EnumTransactionStatus.PENDENTE;
+        var tx1Direct = TransactionEntityFaker.Create().Generate();
+        tx1Direct.UserId = user.Id;
+        tx1Direct.BankId = ub1.Id;
+        tx1Direct.CardId = null;
+        tx1Direct.TransactionStatusId = (int)EnumTransactionStatus.PENDENTE;
+        tx1Direct.UpdatedAt = oldTimestamp;
+
+        var tx1Card = TransactionEntityFaker.Create().Generate();
+        tx1Card.UserId = user.Id;
+        tx1Card.BankId = ub1.Id;
+        tx1Card.CardId = cardBank1.Id;
+        tx1Card.TransactionStatusId = (int)EnumTransactionStatus.EFETIVADO;
+        tx1Card.UpdatedAt = oldTimestamp;
 
         var tx2 = TransactionEntityFaker.Create().Generate();
         tx2.UserId = user.Id;
         tx2.BankId = ub2.Id;
         tx2.CardId = cardBank2.Id;
         tx2.TransactionStatusId = (int)EnumTransactionStatus.EFETIVADO;
+        tx2.UpdatedAt = oldTimestamp;
 
-        origin.Transaction.AddRange(tx1, tx2);
+        origin.Transaction.AddRange(tx1Direct, tx1Card, tx2);
         await origin.SaveChangesAsync();
 
         var request = new DeleteUserBanksRequestBuilder()
@@ -492,14 +545,161 @@ public class DeleteUserBanksAsyncTest : AccountsServiceTestBase
         var result = await service.DeleteUserBanks(request);
 
         result.Should().BeOfType<OkObjectResult>();
-        (await origin.UserBank.AsNoTracking().FirstAsync(x => x.Id == ub1.Id)).Active.Should().BeFalse();
-        (await origin.UserBank.AsNoTracking().FirstAsync(x => x.Id == ub2.Id)).Active.Should().BeFalse();
-        (await origin.UserBankCard.AsNoTracking().FirstAsync(x => x.Id == cardBank1.Id)).Active.Should().BeFalse();
-        (await origin.UserBankCard.AsNoTracking().FirstAsync(x => x.Id == cardBank2.Id)).Active.Should().BeFalse();
-        (await origin.Transaction.AsNoTracking().FirstAsync(x => x.Id == tx1.Id)).TransactionStatusId.Should().Be((int)EnumTransactionStatus.CANCELADO);
-        (await origin.Transaction.AsNoTracking().FirstAsync(x => x.Id == tx2.Id)).TransactionStatusId.Should().Be((int)EnumTransactionStatus.CANCELADO);
 
-        LogTestResult(nameof(DeleteUserBanks_MultipleActiveBanksWithSameNickName_CascadesAll), result, passed: true);
+        // Only the first matching user bank (lowest Id) and its linked card/transactions are affected
+        (await origin.UserBank.AsNoTracking().FirstAsync(x => x.Id == ub1.Id)).Active.Should().BeFalse();
+        (await origin.UserBankCard.AsNoTracking().FirstAsync(x => x.Id == cardBank1.Id)).Active.Should().BeFalse();
+        (await origin.Transaction.AsNoTracking().FirstAsync(x => x.Id == tx1Direct.Id)).TransactionStatusId.Should().Be((int)EnumTransactionStatus.CANCELADO);
+        (await origin.Transaction.AsNoTracking().FirstAsync(x => x.Id == tx1Card.Id)).TransactionStatusId.Should().Be((int)EnumTransactionStatus.CANCELADO);
+
+        // Second user bank, its cards, and its transactions remain completely intact
+        var ub2InDb = await origin.UserBank.AsNoTracking().FirstAsync(x => x.Id == ub2.Id);
+        ub2InDb.Active.Should().BeTrue();
+        ub2InDb.UpdatedAt.Should().Be(oldTimestamp);
+        (await origin.UserBankCard.AsNoTracking().FirstAsync(x => x.Id == cardBank2.Id)).Active.Should().BeTrue();
+        (await origin.Transaction.AsNoTracking().FirstAsync(x => x.Id == tx2.Id)).TransactionStatusId.Should().Be((int)EnumTransactionStatus.EFETIVADO);
+
+        // Catalog tables (accounts.bank and accounts.bank_card) must remain untouched
+        (await origin.Bank.AsNoTracking().FirstAsync(x => x.Id == catalogBank1.Id)).Active.Should().BeTrue();
+        (await origin.Bank.AsNoTracking().FirstAsync(x => x.Id == catalogBank2.Id)).Active.Should().BeTrue();
+        (await origin.BankCard.AsNoTracking().FirstAsync(x => x.Id == catalogCard1.Id)).Active.Should().BeTrue();
+        (await origin.BankCard.AsNoTracking().FirstAsync(x => x.Id == catalogCard2.Id)).Active.Should().BeTrue();
+
+        LogTestResult(nameof(DeleteUserBanks_MultipleActiveBanksWithSameNickName_InactivatesOnlyFirstAccountAndPreservesSecond), result, passed: true);
+    }
+
+    [Fact(DisplayName = "DeleteUserBanks Without Cards Cancels Only Target Account Direct Transactions And Preserves Other Accounts")]
+    public async Task DeleteUserBanks_WithoutCardsWithDirectTransactions_CancelsOnlyTargetBankTransactions()
+    {
+        var (origin, replica) = CreateSharedCoreContexts();
+        var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
+
+        var user = UserEntityFaker.Create().Generate();
+        authOrigin.Users.Add(user);
+        await authOrigin.SaveChangesAsync();
+
+        DateTime oldTimestamp = new(2025, 4, 1, 8, 0, 0);
+
+        var catalogBank = BankEntityFaker.Create().Generate();
+        catalogBank.Id = 60;
+        catalogBank.Active = true;
+        catalogBank.UpdatedAt = oldTimestamp;
+        origin.Bank.Add(catalogBank);
+
+        var targetUserBank = UserBankEntityFaker.Create().Generate();
+        targetUserBank.Id = 61;
+        targetUserBank.UserId = user.Id;
+        targetUserBank.BankId = catalogBank.Id;
+        targetUserBank.NickName = "Conta Sem Cartao";
+        targetUserBank.Active = true;
+
+        var otherUserBank = UserBankEntityFaker.Create().Generate();
+        otherUserBank.Id = 62;
+        otherUserBank.UserId = user.Id;
+        otherUserBank.BankId = 65;
+        otherUserBank.NickName = "Conta Preservada";
+        otherUserBank.Active = true;
+        origin.UserBank.AddRange(targetUserBank, otherUserBank);
+
+        var txTarget = TransactionEntityFaker.Create().Generate();
+        txTarget.UserId = user.Id;
+        txTarget.BankId = targetUserBank.Id;
+        txTarget.CardId = null;
+        txTarget.TransactionStatusId = (int)EnumTransactionStatus.EFETIVADO;
+        txTarget.UpdatedAt = oldTimestamp;
+
+        var txOther = TransactionEntityFaker.Create().Generate();
+        txOther.UserId = user.Id;
+        txOther.BankId = otherUserBank.Id;
+        txOther.CardId = null;
+        txOther.TransactionStatusId = (int)EnumTransactionStatus.EFETIVADO;
+        txOther.UpdatedAt = oldTimestamp;
+
+        origin.Transaction.AddRange(txTarget, txOther);
+        await origin.SaveChangesAsync();
+
+        var request = new DeleteUserBanksRequestBuilder()
+            .WithEmail(user.Email)
+            .WithBankName("Conta Sem Cartao");
+        var service = CreateUserService(origin, replica, authOrigin, authReplica);
+
+        var result = await service.DeleteUserBanks(request);
+
+        result.Should().BeOfType<OkObjectResult>();
+        (await origin.UserBank.AsNoTracking().FirstAsync(x => x.Id == targetUserBank.Id)).Active.Should().BeFalse();
+        (await origin.UserBank.AsNoTracking().FirstAsync(x => x.Id == otherUserBank.Id)).Active.Should().BeTrue();
+        (await origin.Transaction.AsNoTracking().FirstAsync(x => x.Id == txTarget.Id)).TransactionStatusId.Should().Be((int)EnumTransactionStatus.CANCELADO);
+        (await origin.Transaction.AsNoTracking().FirstAsync(x => x.Id == txOther.Id)).TransactionStatusId.Should().Be((int)EnumTransactionStatus.EFETIVADO);
+
+        var catalogBankInDb = await origin.Bank.AsNoTracking().FirstAsync(x => x.Id == catalogBank.Id);
+        catalogBankInDb.Active.Should().BeTrue();
+        catalogBankInDb.UpdatedAt.Should().Be(oldTimestamp);
+
+        LogTestResult(nameof(DeleteUserBanks_WithoutCardsWithDirectTransactions_CancelsOnlyTargetBankTransactions), result, passed: true);
+    }
+
+    [Fact(DisplayName = "DeleteUserBanks When Another Active Account Shares Same Catalog Bank Preserves Shared Cards And Other Account Transactions")]
+    public async Task DeleteUserBanks_WhenAnotherActiveAccountSharesSameCatalogBank_PreservesSharedCardsAndOtherTransactions()
+    {
+        var (origin, replica) = CreateSharedCoreContexts();
+        var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
+
+        var user = UserEntityFaker.Create().Generate();
+        authOrigin.Users.Add(user);
+        await authOrigin.SaveChangesAsync();
+
+        var targetAccount = UserBankEntityFaker.Create().Generate();
+        targetAccount.Id = 70;
+        targetAccount.UserId = user.Id;
+        targetAccount.BankId = 90;
+        targetAccount.NickName = "Conta A";
+        targetAccount.Active = true;
+
+        var siblingAccountSameBank = UserBankEntityFaker.Create().Generate();
+        siblingAccountSameBank.Id = 71;
+        siblingAccountSameBank.UserId = user.Id;
+        siblingAccountSameBank.BankId = 90;
+        siblingAccountSameBank.NickName = "Conta B";
+        siblingAccountSameBank.Active = true;
+        origin.UserBank.AddRange(targetAccount, siblingAccountSameBank);
+
+        var sharedBankCard = UserBankCardEntityFaker.Create().Generate();
+        sharedBankCard.Id = 72;
+        sharedBankCard.CardId = 700;
+        sharedBankCard.UserId = user.Id;
+        sharedBankCard.BankId = 90;
+        sharedBankCard.Active = true;
+        origin.UserBankCard.Add(sharedBankCard);
+
+        var txTarget = TransactionEntityFaker.Create().Generate();
+        txTarget.UserId = user.Id;
+        txTarget.BankId = targetAccount.Id;
+        txTarget.CardId = null;
+        txTarget.TransactionStatusId = (int)EnumTransactionStatus.EFETIVADO;
+
+        var txSibling = TransactionEntityFaker.Create().Generate();
+        txSibling.UserId = user.Id;
+        txSibling.BankId = siblingAccountSameBank.Id;
+        txSibling.CardId = sharedBankCard.Id;
+        txSibling.TransactionStatusId = (int)EnumTransactionStatus.EFETIVADO;
+        origin.Transaction.AddRange(txTarget, txSibling);
+        await origin.SaveChangesAsync();
+
+        var request = new DeleteUserBanksRequestBuilder()
+            .WithEmail(user.Email)
+            .WithBankName("Conta A");
+        var service = CreateUserService(origin, replica, authOrigin, authReplica);
+
+        var result = await service.DeleteUserBanks(request);
+
+        result.Should().BeOfType<OkObjectResult>();
+        (await origin.UserBank.AsNoTracking().FirstAsync(x => x.Id == targetAccount.Id)).Active.Should().BeFalse();
+        (await origin.UserBank.AsNoTracking().FirstAsync(x => x.Id == siblingAccountSameBank.Id)).Active.Should().BeTrue();
+        (await origin.UserBankCard.AsNoTracking().FirstAsync(x => x.Id == sharedBankCard.Id)).Active.Should().BeTrue();
+        (await origin.Transaction.AsNoTracking().FirstAsync(x => x.Id == txTarget.Id)).TransactionStatusId.Should().Be((int)EnumTransactionStatus.CANCELADO);
+        (await origin.Transaction.AsNoTracking().FirstAsync(x => x.Id == txSibling.Id)).TransactionStatusId.Should().Be((int)EnumTransactionStatus.EFETIVADO);
+
+        LogTestResult(nameof(DeleteUserBanks_WhenAnotherActiveAccountSharesSameCatalogBank_PreservesSharedCardsAndOtherTransactions), result, passed: true);
     }
 
     #endregion

@@ -46,10 +46,14 @@ flowchart TD
     check_user -->|"Sim"| check_bank{"Banco pertence ao usuário em accounts.user_bank?"}
 
     check_bank -->|"Não"| err_404_bank(["Fim: HTTP 404 Not Found - 177 BANK_NOT_FOUND"])
-    check_bank -->|"Sim"| check_card_opt{"Card > 0 e existe em accounts.user_bank_card?"}
+    check_bank -->|"Sim"| check_card_opt{"Card > 0 informado?"}
 
-    check_card_opt -->|"Card > 0 e Não encontrado"| err_404_card(["Fim: HTTP 404 Not Found - 178 USER_CARD_NOT_FOUND"])
-    check_card_opt -->|"Card == 0 ou Encontrado"| check_type_status{"Tipo e Status existem em payment.transaction_type e payment.transaction_status?"}
+    check_card_opt -->|"Não (Card == 0)"| check_type_status
+    check_card_opt -->|"Sim (Card > 0)"| lookup_card{"Card encontrado pela PK user_bank_card.id via GetUserBankCardByIdAndUserIdAsync?"}
+    lookup_card -->|"Não"| err_404_card(["Fim: HTTP 404 Not Found - 178 USER_CARD_NOT_FOUND"])
+    lookup_card -->|"Sim"| check_card_bank{"card.BankId == bank.BankId?"}
+    check_card_bank -->|"Não"| err_404_card_bank(["Fim: HTTP 404 Not Found - 323 USER_CARD_NOT_FOUND_FOR_THIS_BANK"])
+    check_card_bank -->|"Sim"| check_type_status{"Tipo e Status existem em payment.transaction_type e payment.transaction_status?"}
 
     check_type_status -->|"Não"| err_404_ts(["Fim: HTTP 404 Not Found - 179 TYPE ou 180 STATUS_NOT_FOUND"])
     check_type_status -->|"Sim"| check_sched{"Scheduler informado e diferente de EnumSchedulerType.DEFAULT (0)?"}
@@ -75,7 +79,7 @@ flowchart TD
 
 ### 2.2 Fluxo de Decisão — Atualização Parcial de Transação (`PATCH /api/public/v1/Payment`)
 
-Permite editar seletivamente qualquer subconjunto dos 11 campos opcionais de uma transação pertencente ao usuário autenticado (sem exigir `NO_FIELDS_TO_UPDATE` no validator; o símbolo `261` permanece em `EnumErrosApi` apenas para preservar a estabilidade numérica até `285`), oferecendo validação antecipada de strings (`name` opcional não vazio/espaços até 150 chars, `category_name` rejeitando vazio/espaços antes de I/O com `272`, `description` bloqueando `> 255` chars inclusive espaços em branco com `271`), leitura desconectada na `CoreReplica` via `.AsNoTracking()`, limpeza explícita de cartão (`card: 0`) e recorrência (`scheduler: 0` / `EnumSchedulerType.DEFAULT`), busca dupla de cartão (`user_bank_card.id` e fallback `card_id`), e recalibração automática do sinal contábil (`Saida` negativo / `Entrada` positivo).
+Permite editar seletivamente qualquer subconjunto dos 11 campos opcionais de uma transação pertencente ao usuário autenticado (sem exigir `NO_FIELDS_TO_UPDATE` no validator; o símbolo `261` permanece em `EnumErrosApi` apenas para preservar a estabilidade numérica até `285`), oferecendo validação antecipada de strings (`name` opcional não vazio/espaços até 150 chars, `category_name` rejeitando vazio/espaços antes de I/O com `272`, `description` bloqueando `> 255` chars inclusive espaços em branco com `271`), leitura desconectada na `CoreReplica` via `.AsNoTracking()`, limpeza explícita de cartão (`card: 0`, permitindo trocar conta e remover cartão simultaneamente) e recorrência (`scheduler: 0` / `EnumSchedulerType.DEFAULT`), busca estrita de cartão pela chave primária `accounts.user_bank_card.id` (`GetUserBankCardByIdAndUserIdAsync`), validação rigorosa de pertencimento cartão ↔ conta bancária (`324` e `325`), e recalibração automática do sinal contábil (`Saida` negativo / `Entrada` positivo).
 
 ```mermaid
 flowchart TD
@@ -88,12 +92,27 @@ flowchart TD
     check_user_pt -->|"Sim"| check_tx_own{"Transação encontrada via AsNoTracking() em payment.transaction (CoreReplica)?"}
 
     check_tx_own -->|"Não"| err_404_tx_pt(["Fim: HTTP 404 Not Found - 276 TRANSACTION_NOT_FOUND"])
-    check_tx_own -->|"Sim"| check_card_opt{"Campo card foi informado?"}
+    check_tx_own -->|"Sim"| check_bank_opt{"Campo bank foi informado?"}
 
+    check_bank_opt -->|"Não"| check_card_opt
+    check_bank_opt -->|"Sim"| lookup_bank{"Conta ativa encontrada em UserBankModel.GetUserBankByUserAndBankAsync?"}
+    lookup_bank -->|"Não"| err_404_bank_pt(["Fim: HTTP 404 Not Found - 277 BANK_NOT_FOUND"])
+    lookup_bank -->|"Sim"| check_existing_card{"request.Card ausente e existingTransaction.CardId preenchido?"}
+
+    check_existing_card -->|"Não"| check_card_opt
+    check_existing_card -->|"Sim"| lookup_exist_card{"existingCard ativo encontrado via GetUserBankCardByIdAndUserIdAsync?"}
+    lookup_exist_card -->|"Não"| err_404_exist_card(["Fim: HTTP 404 Not Found - 324 BANKCARD_NOT_FOUND"])
+    lookup_exist_card -->|"Sim"| check_exist_card_bank{"existingCard.BankId == bank.BankId?"}
+    check_exist_card_bank -->|"Não"| err_404_card_bank_pt(["Fim: HTTP 404 Not Found - 325 USER_CARD_NOT_FOUND_WITH_THIS_BANK"])
+    check_exist_card_bank -->|"Sim"| check_card_opt
+
+    check_card_opt{"Campo card foi informado?"}
     check_card_opt -->|"card == 0"| clear_card["Define effectiveCardId = null (desvincula cartão)"]
-    check_card_opt -->|"card > 0"| lookup_card{"Busca dupla em UserBankCardModel (id depois card_id) encontrou cartão do usuário?"}
+    check_card_opt -->|"card > 0"| lookup_card{"Cartão ativo encontrado pela PK user_bank_card.id via GetUserBankCardByIdAndUserIdAsync?"}
     lookup_card -->|"Não"| err_404_card_pt(["Fim: HTTP 404 Not Found - 278 USER_CARD_NOT_FOUND"])
-    lookup_card -->|"Sim"| set_card["Define effectiveCardId = card.Id"]
+    lookup_card -->|"Sim"| check_new_card_bank{"card.BankId corresponde ao banco efetivo (bank.BankId ou GetUserBankByIdAndUserIdAsync)?"}
+    check_new_card_bank -->|"Não ou conta inativa"| err_404_card_bank_pt
+    check_new_card_bank -->|"Sim"| set_card["Define effectiveCardId = card.Id"]
     check_card_opt -->|"Não informado"| keep_card["Mantém existingTransaction.CardId"]
 
     clear_card --> check_sched_opt
@@ -111,8 +130,8 @@ flowchart TD
     set_sched --> check_other_fk
     keep_sched --> check_other_fk
 
-    check_other_fk{"Demais vínculos informados (bank, type, status, category_name, situation) existem e são válidos?"}
-    check_other_fk -->|"Não"| err_404_fk_pt(["Fim: HTTP 404 Not Found - Códigos 277, 279, 280, 282, 283"])
+    check_other_fk{"Demais vínculos informados (type, status, category_name, situation) existem e são válidos?"}
+    check_other_fk -->|"Não"| err_404_fk_pt(["Fim: HTTP 404 Not Found - Códigos 279, 280, 282, 283"])
     check_other_fk -->|"Sim"| check_recalc{"amount ou transaction_situation foram alterados?"}
 
     check_recalc -->|"Sim"| eval_sit{"Situação efetiva é Saida (EnumTransactionSituation.SAIDA)?"}
@@ -173,16 +192,19 @@ flowchart LR
         uc_block_double_cancel(["Bloquear Cancelamento Duplicado (Status Cancelado)"])
         uc_keep_cancelled_history(["Preservar Transações Canceladas no Histórico GET"])
         uc_clear_card_scheduler(["Omitir ou Remover Vínculo de Cartão ou Recorrência (EnumSchedulerType.DEFAULT = 0)"])
+        uc_validate_card_bank(["Validar Pertencimento Cartão ↔ Conta Bancária"])
         uc_validate_situation(["Validar Situação da Transação (payment.transaction_situation)"])
         uc_apply_sign(["Aplicar Sinal Contábil por Situação (+ Entrada / - Saída)"])
 
         uc_filter_situation -.->|"<<extend>>"| uc_list_transactions
         uc_clear_card_scheduler -.->|"<<extend>>"| uc_create_transaction
         uc_clear_card_scheduler -.->|"<<extend>>"| uc_update_transaction
+        uc_create_transaction -.->|"<<include>>"| uc_validate_card_bank
         uc_create_transaction -.->|"<<include>>"| uc_validate_situation
         uc_create_transaction -.->|"<<include>>"| uc_apply_sign
         uc_create_transaction -.->|"<<include>>"| uc_list_situations
         uc_create_transaction -.->|"<<include>>"| uc_list_metadata
+        uc_update_transaction -.->|"<<include>>"| uc_validate_card_bank
         uc_update_transaction -.->|"<<include>>"| uc_validate_situation
         uc_update_transaction -.->|"<<include>>"| uc_apply_sign
         uc_delete_transaction -.->|"<<include>>"| uc_block_double_cancel
@@ -258,8 +280,23 @@ classDiagram
         +UpdatePaymentTransactionAsync(id: Guid, userId: int, name: string, description: string?, transactionStatusId: int, transactionTypeId: int, categoryId: int?, payDate: DateTime, amount: decimal, cardId: int?, bankId: int?, schedulerId: int?, transactionSituationId: int) Task~bool~
         +CancelPaymentTransactionAsync(id: Guid, userId: int) Task~bool~
         +CancelTransactionsByUserAndCardIdAsync(userId: int, cardId: int) Task~int~
-        +CancelTransactionsByUserBankOrCardIdsAsync(userId: int, userBankIds: List~int~, userBankCardIds: List~int~) Task~int~
+        +CancelTransactionsByUserBankOrCardIdsAsync(userId: int, userBankId: int, userBankCardIds: List~int~) Task~int~
         +GetPaymentTransactionAsync(page: int, pageSize: int, userId: int, userBankCard: int?, scheduler: bool?, transactionStatus: EnumTransactionStatus?, transactionType: EnumTransactionType?, category: int?, payDateStart: DateTime?, payDateEnd: DateTime?, situationId: EnumTransactionSituation?) Task~Tuple~
+    }
+
+    class UserBankModel {
+        <<repository>>
+        -CoreOrigin _CoreMainNodeDatabase
+        -CoreReplica _CoreReplicaNodeDatabase
+        +GetUserBankByUserAndBankAsync(userId: int, bankId: int) Task~UserBankEntity?~
+        +GetUserBankByIdAndUserIdAsync(id: int, userId: int) Task~UserBankEntity?~
+    }
+
+    class UserBankCardModel {
+        <<repository>>
+        -CoreOrigin _CoreMainNodeDatabase
+        -CoreReplica _CoreReplicaNodeDatabase
+        +GetUserBankCardByIdAndUserIdAsync(id: int, userId: int) Task~UserBankCardEntity?~
     }
 
     class TransactionEntity {
@@ -477,12 +514,17 @@ classDiagram
         +DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_EMPTY_EMAIL = 315
         +DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_ALREADY_CANCELLED = 320
         +DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_200_DELETED = 322
+        +POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_FOR_THIS_BANK = 323
+        +PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_BANKCARD_NOT_FOUND = 324
+        +PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK = 325
     }
 
     PaymentController --> IPaymentService : delegates
     PaymentService ..|> IPaymentService : implements
     PaymentService --> TransactionModel : uses
     PaymentService --> TransactionSituationModel : uses
+    PaymentService --> UserBankModel : validates bank
+    PaymentService --> UserBankCardModel : validates card ownership
     PaymentService ..> EnumTransactionSituation : evaluates
     PaymentService ..> EnumTransactionStatus : maps
     PaymentService ..> EnumTransactionType : maps

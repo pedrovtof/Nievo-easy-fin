@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-10 - [TEST] - Fix flaky SchedulerTypeEntityFaker ID generation and expand GetPaymentSchedulerAsyncTest (#83)
+
+Detalhes:
+
+- Replace f.Random.Int(1, 8) in SchedulerTypeEntityFaker with a thread-safe Interlocked.Increment sequential counter to eliminate intermittent primary key collisions in GetPaymentScheduler_WithValidRequest_ReturnsOkWithData; add WithPageSizeAboveLimit() (PageSize = 51) and XML summary documentation to GetPaymentSchedulerRequestBuilder; update GetPaymentScheduler_WithValidRequest_ReturnsOkWithData to seed two records via Generate(2) with AddRange and validate Id ordering, add GetPaymentScheduler_WhenPageSizeExceedsLimit_ReturnsBadRequest, and standardize LogTestResult output and XML summaries across all 5 tests in GetPaymentSchedulerAsyncTest - pedrovotf - 2026-12-10 - #83 - PENDING
+
+2026-12-10 - [FIX] - Validate transaction card-bank ownership, fix single-account deletion cascade, and update tests and documentation (#83)
+
+Detalhes:
+
+- Enforce card-to-bank ownership validation in PaymentService POST and PATCH transactions using user_bank_card primary key lookup (GetUserBankCardByIdAndUserIdAsync) and append EnumErrosApi codes 323-325 (POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_FOR_THIS_BANK, PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_BANKCARD_NOT_FOUND, PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK); fix CoreUserService.DeleteUserBanks to deterministically inactivate a single user bank account via UserBankModel.InactivateUserBanksByIdAsync while preserving shared cards when another active account exists for the same catalog bank (HasActiveUserBankByUserAndBankAsync) and safely cancelling linked transactions via TransactionModel.CancelTransactionsByUserBankOrCardIdsAsync; add GetUserBankByIdAndUserIdAsync, AsNoTracking in GetUserBankCardByIdAndUserIdAsync, and single-bank filter in GetActiveUserBankCardIdsByUserAndBankIdsAsync; update and expand xUnit test suites in NievoEasyFin.Tests (PostPaymentTransactionAsyncTest, PatchPaymentTransactionAsyncTest, DeleteUserBanksAsyncTest, DeleteUserCardAsyncTest, PutUserCardAsyncTest, PaymentControllerPublicTest) and synchronize README.MD plus MkDocs documentation and diagrams - pedrovotf - 2026-12-10 - #83 - PENDING
+
 2026-12-09 - [NEW] - Add delete endpoints and frontend removal flows for Core entities (#78)
 
 Detalhes:

@@ -101,6 +101,33 @@ public class PaymentControllerPublicTest
         // Assert
         result.Should().BeSameAs(expected);
         await _mockPaymentService.Received(1).PostPaymentTransaction(request);
+
+        _output.WriteLine($"[PASS] {nameof(PostPaymentTransaction_ValidRequest_CallsServiceAndReturnsResult)} | Status={expected.StatusCode} | Content={JsonSerializer.Serialize(expected.Value)}");
+    }
+
+    [Fact(DisplayName = "PostPaymentTransaction forwards NotFound when card does not belong to selected bank")]
+    public async Task PostPaymentTransaction_CardFromDifferentBank_ForwardsNotFound()
+    {
+        // Arrange
+        var expected = new NotFoundObjectResult(new ResponseApiError(
+            new List<string> { EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_FOR_THIS_BANK.GetDescription() }
+        ));
+        _mockPaymentService.PostPaymentTransaction(Arg.Any<PostPaymentTransactionRequest>())
+            .Returns(Task.FromResult<IActionResult>(expected));
+
+        var request = new PostPaymentTransactionRequestBuilder().WithEmail("");
+        var token = new JwtSecurityToken(claims: new[] { new Claim("email", "paypost@nievo.com") });
+        var bearer = $"Bearer {new JwtSecurityTokenHandler().WriteToken(token)}";
+
+        // Act
+        var result = await _controller.PostPaymentTransaction(bearer, request);
+
+        // Assert
+        result.Should().BeSameAs(expected);
+        request.GetEmail().Should().Be("paypost@nievo.com");
+        await _mockPaymentService.Received(1).PostPaymentTransaction(request);
+
+        _output.WriteLine($"[PASS] {nameof(PostPaymentTransaction_CardFromDifferentBank_ForwardsNotFound)} | Status={expected.StatusCode} | Content={JsonSerializer.Serialize(expected.Value)}");
     }
 
     [Fact(DisplayName = "GetPaymentTransaction calls IPaymentService and returns Ok")]

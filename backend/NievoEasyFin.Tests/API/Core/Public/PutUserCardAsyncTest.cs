@@ -217,6 +217,42 @@ public class PutUserCardAsyncTest : AccountsServiceTestBase
         LogTestResult(nameof(PutUserCard_WhenCardOwnedByAnotherUser_ReturnsNotFound), result, passed: true);
     }
 
+    [Fact(DisplayName = "PutUserCard When Only Catalog CardId Matches And Not Primary Id Returns NotFound")]
+    public async Task PutUserCard_WhenOnlyCatalogCardIdMatches_ReturnsNotFound()
+    {
+        var (origin, replica) = CreateSharedCoreContexts();
+        var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
+
+        var user = UserEntityFaker.Create().Generate();
+        authOrigin.Users.Add(user);
+        await authOrigin.SaveChangesAsync();
+
+        var card = UserBankCardEntityFaker.Create().Generate();
+        card.Id = 50;
+        card.CardId = 10;
+        card.UserId = user.Id;
+        card.Name = "Original Card";
+        card.Active = true;
+        origin.UserBankCard.Add(card);
+        await origin.SaveChangesAsync();
+
+        var request = new PutUserCardRequestBuilder()
+            .WithEmail(user.Email)
+            .WithId(10)
+            .WithCardUserName("Tentativa Errada");
+        var service = CreateUserService(origin, replica, authOrigin, authReplica);
+
+        var result = await service.PutUserCard(request);
+
+        var notFound = result.Should().BeOfType<NotFoundObjectResult>().Subject;
+        var response = notFound.Value.Should().BeOfType<ResponseApiError>().Subject;
+        response.Messages.Should().Contain(EnumErrosApi.PUTUSERCARDASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND.GetDescription());
+
+        var untouched = await origin.UserBankCard.AsNoTracking().FirstAsync(x => x.Id == card.Id);
+        untouched.Name.Should().Be("Original Card");
+        LogTestResult(nameof(PutUserCard_WhenOnlyCatalogCardIdMatches_ReturnsNotFound), result, passed: true);
+    }
+
     #endregion
 
     #region Success
@@ -231,12 +267,40 @@ public class PutUserCardAsyncTest : AccountsServiceTestBase
         authOrigin.Users.Add(user);
         await authOrigin.SaveChangesAsync();
 
+        DateTime oldTimestamp = new(2025, 2, 10, 12, 0, 0);
+
+        var catalogBank = BankEntityFaker.Create().Generate();
+        catalogBank.Id = 7;
+        catalogBank.Active = true;
+        catalogBank.UpdatedAt = oldTimestamp;
+        origin.Bank.Add(catalogBank);
+
+        var catalogCard = BankCardEntityFaker.Create().Generate();
+        catalogCard.Id = 100;
+        catalogCard.BankId = 7;
+        catalogCard.Name = "Catalog Card";
+        catalogCard.Active = true;
+        catalogCard.UpdatedAt = oldTimestamp;
+        origin.BankCard.Add(catalogCard);
+
         var card = UserBankCardEntityFaker.Create().Generate();
+        card.Id = 10;
+        card.CardId = 100;
+        card.BankId = 7;
         card.UserId = user.Id;
         card.Name = "Old Card";
         card.ExpiredAt = DateTime.Today.AddMonths(1);
         card.Active = true;
-        origin.UserBankCard.Add(card);
+
+        // Intentionally set otherCard.CardId == card.Id to verify lookup strictly targets UserBankCard.Id
+        var otherCard = UserBankCardEntityFaker.Create().Generate();
+        otherCard.Id = 11;
+        otherCard.CardId = 10;
+        otherCard.BankId = 7;
+        otherCard.UserId = user.Id;
+        otherCard.Name = "Other User Card";
+        otherCard.Active = true;
+        origin.UserBankCard.AddRange(card, otherCard);
         await origin.SaveChangesAsync();
 
         var newExpireAt = DateTime.Today.AddYears(2);
@@ -260,6 +324,19 @@ public class PutUserCardAsyncTest : AccountsServiceTestBase
         updatedInDb!.Name.Should().Be("Cartao Black");
         updatedInDb.ExpiredAt.Should().Be(newExpireAt);
         updatedInDb.Active.Should().BeTrue();
+
+        var otherCardInDb = await origin.UserBankCard.AsNoTracking().FirstAsync(x => x.Id == otherCard.Id);
+        otherCardInDb.Name.Should().Be("Other User Card");
+
+        var catalogBankInDb = await origin.Bank.AsNoTracking().FirstAsync(x => x.Id == catalogBank.Id);
+        catalogBankInDb.Active.Should().BeTrue();
+        catalogBankInDb.UpdatedAt.Should().Be(oldTimestamp);
+
+        var catalogCardInDb = await origin.BankCard.AsNoTracking().FirstAsync(x => x.Id == catalogCard.Id);
+        catalogCardInDb.Name.Should().Be("Catalog Card");
+        catalogCardInDb.Active.Should().BeTrue();
+        catalogCardInDb.UpdatedAt.Should().Be(oldTimestamp);
+
         LogTestResult(nameof(PutUserCard_WithValidRequest_UpdatesCardAndReturnsOk), result, passed: true);
     }
 
