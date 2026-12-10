@@ -418,6 +418,299 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
         LogTestResult(nameof(PatchPaymentTransaction_WhenCardNotFound_ReturnsNotFound), result, passed: true);
     }
 
+    [Fact(DisplayName = "PatchPaymentTransaction When Card Matches Only Catalog CardId Returns NotFound")]
+    public async Task PatchPaymentTransaction_WhenCardMatchesOnlyCatalogCardId_ReturnsNotFound()
+    {
+        var (origin, replica) = CreateSharedCoreContexts();
+        var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
+
+        var user = UserEntityFaker.Create().Generate();
+        authOrigin.Users.Add(user);
+        await authOrigin.SaveChangesAsync();
+
+        var userBank = UserBankEntityFaker.Create().Generate();
+        userBank.Id = 30;
+        userBank.UserId = user.Id;
+        userBank.BankId = 7;
+        userBank.Active = true;
+        origin.UserBank.Add(userBank);
+
+        var userCard = UserBankCardEntityFaker.Create().Generate();
+        userCard.Id = 40;
+        userCard.CardId = 77;
+        userCard.BankId = 7;
+        userCard.UserId = user.Id;
+        userCard.Active = true;
+        origin.UserBankCard.Add(userCard);
+
+        var tx = TransactionEntityFaker.Create().Generate();
+        tx.UserId = user.Id;
+        tx.BankId = userBank.Id;
+        tx.CardId = null;
+        origin.Transaction.Add(tx);
+        await origin.SaveChangesAsync();
+
+        var request = new PatchPaymentTransactionRequestBuilder()
+            .WithEmail(user.Email)
+            .WithId(tx.Id)
+            .WithNoFields()
+            .WithCard(userCard.CardId!.Value);
+        var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
+
+        var result = await service.PatchPaymentTransaction(request);
+
+        var notFound = result.Should().BeOfType<NotFoundObjectResult>().Subject;
+        var response = notFound.Value.Should().BeOfType<ResponseApiError>().Subject;
+        response.Messages.Should().Contain(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND.GetDescription());
+        LogTestResult(nameof(PatchPaymentTransaction_WhenCardMatchesOnlyCatalogCardId_ReturnsNotFound), result, passed: true);
+    }
+
+    [Fact(DisplayName = "PatchPaymentTransaction When Changing Only Card To Card Of Another Bank Returns NotFound")]
+    public async Task PatchPaymentTransaction_WhenChangingOnlyCardToCardOfAnotherBank_ReturnsNotFound()
+    {
+        var (origin, replica) = CreateSharedCoreContexts();
+        var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
+
+        var user = UserEntityFaker.Create().Generate();
+        authOrigin.Users.Add(user);
+        await authOrigin.SaveChangesAsync();
+
+        var userBankA = UserBankEntityFaker.Create().Generate();
+        userBankA.Id = 30;
+        userBankA.UserId = user.Id;
+        userBankA.BankId = 7;
+        userBankA.Active = true;
+        origin.UserBank.Add(userBankA);
+
+        var cardBankB = UserBankCardEntityFaker.Create().Generate();
+        cardBankB.Id = 45;
+        cardBankB.CardId = 88;
+        cardBankB.BankId = 8;
+        cardBankB.UserId = user.Id;
+        cardBankB.Active = true;
+        origin.UserBankCard.Add(cardBankB);
+
+        var tx = TransactionEntityFaker.Create().Generate();
+        tx.UserId = user.Id;
+        tx.BankId = userBankA.Id;
+        tx.CardId = null;
+        origin.Transaction.Add(tx);
+        await origin.SaveChangesAsync();
+
+        var request = new PatchPaymentTransactionRequestBuilder()
+            .WithEmail(user.Email)
+            .WithId(tx.Id)
+            .WithNoFields()
+            .WithCard(cardBankB.Id);
+        var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
+
+        var result = await service.PatchPaymentTransaction(request);
+
+        var notFound = result.Should().BeOfType<NotFoundObjectResult>().Subject;
+        var response = notFound.Value.Should().BeOfType<ResponseApiError>().Subject;
+        response.Messages.Should().Contain(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK.GetDescription());
+
+        var untouched = await origin.Transaction.AsNoTracking().FirstAsync(x => x.Id == tx.Id);
+        untouched.CardId.Should().BeNull();
+        LogTestResult(nameof(PatchPaymentTransaction_WhenChangingOnlyCardToCardOfAnotherBank_ReturnsNotFound), result, passed: true);
+    }
+
+    [Fact(DisplayName = "PatchPaymentTransaction When Changing Bank And Card To Incompatible Bank Returns NotFound")]
+    public async Task PatchPaymentTransaction_WhenChangingBankAndCardToIncompatibleBank_ReturnsNotFound()
+    {
+        var (origin, replica) = CreateSharedCoreContexts();
+        var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
+
+        var user = UserEntityFaker.Create().Generate();
+        authOrigin.Users.Add(user);
+        await authOrigin.SaveChangesAsync();
+
+        var userBankB = UserBankEntityFaker.Create().Generate();
+        userBankB.Id = 31;
+        userBankB.UserId = user.Id;
+        userBankB.BankId = 8;
+        userBankB.Active = true;
+        origin.UserBank.Add(userBankB);
+
+        var cardBankA = UserBankCardEntityFaker.Create().Generate();
+        cardBankA.Id = 40;
+        cardBankA.CardId = 77;
+        cardBankA.BankId = 7;
+        cardBankA.UserId = user.Id;
+        cardBankA.Active = true;
+        origin.UserBankCard.Add(cardBankA);
+
+        var tx = TransactionEntityFaker.Create().Generate();
+        tx.UserId = user.Id;
+        tx.BankId = 30;
+        tx.CardId = null;
+        origin.Transaction.Add(tx);
+        await origin.SaveChangesAsync();
+
+        var request = new PatchPaymentTransactionRequestBuilder()
+            .WithEmail(user.Email)
+            .WithId(tx.Id)
+            .WithNoFields()
+            .WithBank(userBankB.BankId)
+            .WithCard(cardBankA.Id);
+        var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
+
+        var result = await service.PatchPaymentTransaction(request);
+
+        var notFound = result.Should().BeOfType<NotFoundObjectResult>().Subject;
+        var response = notFound.Value.Should().BeOfType<ResponseApiError>().Subject;
+        response.Messages.Should().Contain(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK.GetDescription());
+
+        var untouched = await origin.Transaction.AsNoTracking().FirstAsync(x => x.Id == tx.Id);
+        untouched.BankId.Should().Be(30);
+        untouched.CardId.Should().BeNull();
+        LogTestResult(nameof(PatchPaymentTransaction_WhenChangingBankAndCardToIncompatibleBank_ReturnsNotFound), result, passed: true);
+    }
+
+    [Fact(DisplayName = "PatchPaymentTransaction When Changing Only Bank And Existing Card Belongs To Another Bank Returns NotFound")]
+    public async Task PatchPaymentTransaction_WhenChangingOnlyBankAndExistingCardBelongsToAnotherBank_ReturnsNotFound()
+    {
+        var (origin, replica) = CreateSharedCoreContexts();
+        var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
+
+        var user = UserEntityFaker.Create().Generate();
+        authOrigin.Users.Add(user);
+        await authOrigin.SaveChangesAsync();
+
+        var userBankA = UserBankEntityFaker.Create().Generate();
+        userBankA.Id = 30;
+        userBankA.UserId = user.Id;
+        userBankA.BankId = 7;
+        userBankA.Active = true;
+
+        var userBankB = UserBankEntityFaker.Create().Generate();
+        userBankB.Id = 31;
+        userBankB.UserId = user.Id;
+        userBankB.BankId = 8;
+        userBankB.Active = true;
+        origin.UserBank.AddRange(userBankA, userBankB);
+
+        var existingCardBankA = UserBankCardEntityFaker.Create().Generate();
+        existingCardBankA.Id = 40;
+        existingCardBankA.CardId = 77;
+        existingCardBankA.BankId = 7;
+        existingCardBankA.UserId = user.Id;
+        existingCardBankA.Active = true;
+        origin.UserBankCard.Add(existingCardBankA);
+
+        var tx = TransactionEntityFaker.Create().Generate();
+        tx.UserId = user.Id;
+        tx.BankId = userBankA.Id;
+        tx.CardId = existingCardBankA.Id;
+        origin.Transaction.Add(tx);
+        await origin.SaveChangesAsync();
+
+        var request = new PatchPaymentTransactionRequestBuilder()
+            .WithEmail(user.Email)
+            .WithId(tx.Id)
+            .WithNoFields()
+            .WithBank(userBankB.BankId);
+        var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
+
+        var result = await service.PatchPaymentTransaction(request);
+
+        var notFound = result.Should().BeOfType<NotFoundObjectResult>().Subject;
+        var response = notFound.Value.Should().BeOfType<ResponseApiError>().Subject;
+        response.Messages.Should().Contain(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK.GetDescription());
+
+        var untouched = await origin.Transaction.AsNoTracking().FirstAsync(x => x.Id == tx.Id);
+        untouched.BankId.Should().Be(userBankA.Id);
+        untouched.CardId.Should().Be(existingCardBankA.Id);
+        LogTestResult(nameof(PatchPaymentTransaction_WhenChangingOnlyBankAndExistingCardBelongsToAnotherBank_ReturnsNotFound), result, passed: true);
+    }
+
+    [Fact(DisplayName = "PatchPaymentTransaction When Changing Only Bank And Existing Card Is Inactive Returns NotFound")]
+    public async Task PatchPaymentTransaction_WhenChangingOnlyBankAndExistingCardIsInactive_ReturnsNotFound()
+    {
+        var (origin, replica) = CreateSharedCoreContexts();
+        var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
+
+        var user = UserEntityFaker.Create().Generate();
+        authOrigin.Users.Add(user);
+        await authOrigin.SaveChangesAsync();
+
+        var userBankB = UserBankEntityFaker.Create().Generate();
+        userBankB.Id = 31;
+        userBankB.UserId = user.Id;
+        userBankB.BankId = 8;
+        userBankB.Active = true;
+        origin.UserBank.Add(userBankB);
+
+        var inactiveCard = UserBankCardEntityFaker.Create().Generate();
+        inactiveCard.Id = 40;
+        inactiveCard.CardId = 77;
+        inactiveCard.BankId = 8;
+        inactiveCard.UserId = user.Id;
+        inactiveCard.Active = false;
+        origin.UserBankCard.Add(inactiveCard);
+
+        var tx = TransactionEntityFaker.Create().Generate();
+        tx.UserId = user.Id;
+        tx.BankId = 30;
+        tx.CardId = inactiveCard.Id;
+        origin.Transaction.Add(tx);
+        await origin.SaveChangesAsync();
+
+        var request = new PatchPaymentTransactionRequestBuilder()
+            .WithEmail(user.Email)
+            .WithId(tx.Id)
+            .WithNoFields()
+            .WithBank(userBankB.BankId);
+        var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
+
+        var result = await service.PatchPaymentTransaction(request);
+
+        var notFound = result.Should().BeOfType<NotFoundObjectResult>().Subject;
+        var response = notFound.Value.Should().BeOfType<ResponseApiError>().Subject;
+        response.Messages.Should().Contain(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_BANKCARD_NOT_FOUND.GetDescription());
+        LogTestResult(nameof(PatchPaymentTransaction_WhenChangingOnlyBankAndExistingCardIsInactive_ReturnsNotFound), result, passed: true);
+    }
+
+    [Fact(DisplayName = "PatchPaymentTransaction When Changing Only Card On Transaction Without Active Bank Returns NotFound")]
+    public async Task PatchPaymentTransaction_WhenChangingOnlyCardWithoutActiveBank_ReturnsNotFound()
+    {
+        var (origin, replica) = CreateSharedCoreContexts();
+        var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
+
+        var user = UserEntityFaker.Create().Generate();
+        authOrigin.Users.Add(user);
+        await authOrigin.SaveChangesAsync();
+
+        var activeCard = UserBankCardEntityFaker.Create().Generate();
+        activeCard.Id = 40;
+        activeCard.CardId = 77;
+        activeCard.BankId = 7;
+        activeCard.UserId = user.Id;
+        activeCard.Active = true;
+        origin.UserBankCard.Add(activeCard);
+
+        var tx = TransactionEntityFaker.Create().Generate();
+        tx.UserId = user.Id;
+        tx.BankId = null;
+        tx.CardId = null;
+        origin.Transaction.Add(tx);
+        await origin.SaveChangesAsync();
+
+        var request = new PatchPaymentTransactionRequestBuilder()
+            .WithEmail(user.Email)
+            .WithId(tx.Id)
+            .WithNoFields()
+            .WithCard(activeCard.Id);
+        var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
+
+        var result = await service.PatchPaymentTransaction(request);
+
+        var notFound = result.Should().BeOfType<NotFoundObjectResult>().Subject;
+        var response = notFound.Value.Should().BeOfType<ResponseApiError>().Subject;
+        response.Messages.Should().Contain(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK.GetDescription());
+        LogTestResult(nameof(PatchPaymentTransaction_WhenChangingOnlyCardWithoutActiveBank_ReturnsNotFound), result, passed: true);
+    }
+
     [Fact(DisplayName = "PatchPaymentTransaction When TransactionType Not Found Returns NotFound")]
     public async Task PatchPaymentTransaction_WhenTransactionTypeNotFound_ReturnsNotFound()
     {
@@ -737,7 +1030,7 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
         LogTestResult(nameof(PatchPaymentTransaction_ClearCardWithZero_SetsCardNullAndPreservesScheduler), result, passed: true);
     }
 
-    [Fact(DisplayName = "PatchPaymentTransaction Full Update Resolves All References Including Card By UserBankCardId And Fallback CardId")]
+    [Fact(DisplayName = "PatchPaymentTransaction Full Update Resolves Compatible Bank And Card By UserBankCardId")]
     public async Task PatchPaymentTransaction_FullUpdate_ResolvesReferencesAndReturnsOk()
     {
         var (origin, replica) = CreateSharedCoreContexts();
@@ -760,7 +1053,14 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
         userCard.BankId = 7;
         userCard.UserId = user.Id;
         userCard.Active = true;
-        origin.UserBankCard.Add(userCard);
+
+        var secondCardSameBank = UserBankCardEntityFaker.Create().Generate();
+        secondCardSameBank.Id = 41;
+        secondCardSameBank.CardId = 78;
+        secondCardSameBank.BankId = 7;
+        secondCardSameBank.UserId = user.Id;
+        secondCardSameBank.Active = true;
+        origin.UserBankCard.AddRange(userCard, secondCardSameBank);
 
         var txType = TransactionTypeEntityFaker.Create().Generate();
         txType.Id = 2;
@@ -792,12 +1092,13 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
 
         var tx = TransactionEntityFaker.Create().Generate();
         tx.UserId = user.Id;
+        tx.BankId = 999;
+        tx.CardId = null;
         tx.Amount = 50m;
         origin.Transaction.Add(tx);
         await origin.SaveChangesAsync();
 
         var newPayDate = new DateTime(2026, 11, 20, 14, 30, 0);
-        // Pass card by CardId (77) to verify fallback lookup as well
         var request = new PatchPaymentTransactionRequestBuilder()
             .WithEmail(user.Email)
             .WithId(tx.Id)
@@ -810,7 +1111,7 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
             .WithPayDate(newPayDate)
             .WithAmount(89.90m)
             .WithBank(userBank.BankId)
-            .WithCard(userCard.CardId!.Value)
+            .WithCard(userCard.Id)
             .WithScheduler((EnumSchedulerType)scheduler.Id);
         var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
 
@@ -835,19 +1136,133 @@ public class PatchPaymentTransactionAsyncTest : AccountsServiceTestBase
         updated.CardId.Should().Be(userCard.Id);
         updated.SchedulerId.Should().Be(scheduler.Id);
 
-        // Also verify lookup by UserBankCard.Id directly (40)
-        var cardByPrimaryIdRequest = new PatchPaymentTransactionRequestBuilder()
+        // Switch only the card to another active card belonging to the same effective bank
+        var switchCardRequest = new PatchPaymentTransactionRequestBuilder()
             .WithEmail(user.Email)
             .WithId(tx.Id)
             .WithNoFields()
-            .WithCard(userCard.Id);
-        var cardByPrimaryIdResult = await service.PatchPaymentTransaction(cardByPrimaryIdRequest);
-        cardByPrimaryIdResult.Should().BeOfType<OkObjectResult>();
-        var updatedAfterCardLookup = await origin.Transaction.AsNoTracking().FirstOrDefaultAsync(x => x.Id == tx.Id);
-        updatedAfterCardLookup.Should().NotBeNull();
-        updatedAfterCardLookup!.Name.Should().Be("Cinema");
+            .WithCard(secondCardSameBank.Id);
+        var switchCardResult = await service.PatchPaymentTransaction(switchCardRequest);
+        switchCardResult.Should().BeOfType<OkObjectResult>();
+
+        var updatedAfterCardSwitch = await origin.Transaction.AsNoTracking().FirstOrDefaultAsync(x => x.Id == tx.Id);
+        updatedAfterCardSwitch.Should().NotBeNull();
+        updatedAfterCardSwitch!.BankId.Should().Be(userBank.Id);
+        updatedAfterCardSwitch.CardId.Should().Be(secondCardSameBank.Id);
+        updatedAfterCardSwitch.Name.Should().Be("Cinema");
 
         LogTestResult(nameof(PatchPaymentTransaction_FullUpdate_ResolvesReferencesAndReturnsOk), result, passed: true);
+    }
+
+    [Fact(DisplayName = "PatchPaymentTransaction Changing Bank And Clearing Card With Zero Updates Bank And Clears Card")]
+    public async Task PatchPaymentTransaction_ChangeBankAndClearCardWithZero_UpdatesBankAndClearsCard()
+    {
+        var (origin, replica) = CreateSharedCoreContexts();
+        var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
+
+        var user = UserEntityFaker.Create().Generate();
+        authOrigin.Users.Add(user);
+        await authOrigin.SaveChangesAsync();
+
+        var userBankA = UserBankEntityFaker.Create().Generate();
+        userBankA.Id = 30;
+        userBankA.UserId = user.Id;
+        userBankA.BankId = 7;
+        userBankA.Active = true;
+
+        var userBankB = UserBankEntityFaker.Create().Generate();
+        userBankB.Id = 31;
+        userBankB.UserId = user.Id;
+        userBankB.BankId = 8;
+        userBankB.Active = true;
+        origin.UserBank.AddRange(userBankA, userBankB);
+
+        var cardBankA = UserBankCardEntityFaker.Create().Generate();
+        cardBankA.Id = 40;
+        cardBankA.CardId = 77;
+        cardBankA.BankId = 7;
+        cardBankA.UserId = user.Id;
+        cardBankA.Active = true;
+        origin.UserBankCard.Add(cardBankA);
+
+        var tx = TransactionEntityFaker.Create().Generate();
+        tx.UserId = user.Id;
+        tx.BankId = userBankA.Id;
+        tx.CardId = cardBankA.Id;
+        origin.Transaction.Add(tx);
+        await origin.SaveChangesAsync();
+
+        var request = new PatchPaymentTransactionRequestBuilder()
+            .WithEmail(user.Email)
+            .WithId(tx.Id)
+            .WithNoFields()
+            .WithBank(userBankB.BankId)
+            .WithCard(0);
+        var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
+
+        var result = await service.PatchPaymentTransaction(request);
+
+        var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
+        var apiSuccess = okResult.Value.Should().BeOfType<ResponseApiSucess>().Subject;
+        var payload = apiSuccess.Data.Should().BeOfType<PatchPaymentTransactionResponse>().Subject;
+        payload.Code.Should().Be((int)EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_200_UPDATED);
+
+        var updated = await origin.Transaction.AsNoTracking().FirstAsync(x => x.Id == tx.Id);
+        updated.BankId.Should().Be(userBankB.Id);
+        updated.CardId.Should().BeNull();
+        LogTestResult(nameof(PatchPaymentTransaction_ChangeBankAndClearCardWithZero_UpdatesBankAndClearsCard), result, passed: true);
+    }
+
+    [Fact(DisplayName = "PatchPaymentTransaction Changing Only Bank When Existing Card Belongs To Same Bank Returns Ok")]
+    public async Task PatchPaymentTransaction_ChangeOnlyBankWithCompatibleExistingCard_ReturnsOk()
+    {
+        var (origin, replica) = CreateSharedCoreContexts();
+        var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
+
+        var user = UserEntityFaker.Create().Generate();
+        authOrigin.Users.Add(user);
+        await authOrigin.SaveChangesAsync();
+
+        var userBank = UserBankEntityFaker.Create().Generate();
+        userBank.Id = 30;
+        userBank.UserId = user.Id;
+        userBank.BankId = 7;
+        userBank.Active = true;
+        origin.UserBank.Add(userBank);
+
+        var userCard = UserBankCardEntityFaker.Create().Generate();
+        userCard.Id = 40;
+        userCard.CardId = 77;
+        userCard.BankId = 7;
+        userCard.UserId = user.Id;
+        userCard.Active = true;
+        origin.UserBankCard.Add(userCard);
+
+        var tx = TransactionEntityFaker.Create().Generate();
+        tx.UserId = user.Id;
+        tx.BankId = userBank.Id;
+        tx.CardId = userCard.Id;
+        origin.Transaction.Add(tx);
+        await origin.SaveChangesAsync();
+
+        var request = new PatchPaymentTransactionRequestBuilder()
+            .WithEmail(user.Email)
+            .WithId(tx.Id)
+            .WithNoFields()
+            .WithBank(userBank.BankId);
+        var service = CreatePaymentService(origin, replica, authOrigin, authReplica);
+
+        var result = await service.PatchPaymentTransaction(request);
+
+        var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
+        var apiSuccess = okResult.Value.Should().BeOfType<ResponseApiSucess>().Subject;
+        var payload = apiSuccess.Data.Should().BeOfType<PatchPaymentTransactionResponse>().Subject;
+        payload.Code.Should().Be((int)EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_200_UPDATED);
+
+        var updated = await origin.Transaction.AsNoTracking().FirstAsync(x => x.Id == tx.Id);
+        updated.BankId.Should().Be(userBank.Id);
+        updated.CardId.Should().Be(userCard.Id);
+        LogTestResult(nameof(PatchPaymentTransaction_ChangeOnlyBankWithCompatibleExistingCard_ReturnsOk), result, passed: true);
     }
 
     [Fact(DisplayName = "PatchPaymentTransaction When Name Is Null Preserves Original Name And Returns Ok")]

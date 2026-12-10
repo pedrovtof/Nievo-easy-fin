@@ -341,26 +341,26 @@ namespace NievoEasyFin.Application.Models
         }
 
         /// <summary>
-        /// Cancels all non-cancelled payment transactions linked to any of the specified user banks or user bank cards.
+        /// Cancels all non-cancelled payment transactions linked to the specified user bank account or any of the specified user bank cards.
         /// </summary>
         /// <param name="userId">Authenticated user identifier.</param>
-        /// <param name="userBankIds">Identifiers of inactivated user bank accounts.</param>
+        /// <param name="userBankId">Identifier of the inactivated user bank account.</param>
         /// <param name="userBankCardIds">Identifiers of inactivated user bank cards.</param>
         /// <returns>Number of cancelled transaction records.</returns>
-        public async Task<int> CancelTransactionsByUserBankOrCardIdsAsync(int userId, List<int> userBankIds, List<int> userBankCardIds)
+        public async Task<int> CancelTransactionsByUserBankOrCardIdsAsync(int userId, int userBankId, List<int> userBankCardIds)
         {
-            if (userBankIds.Count == 0 && userBankCardIds.Count == 0)
+            if (userBankId <= 0 && userBankCardIds.Count == 0)
                 return 0;
 
             int cancelledStatusId = (int)EnumTransactionStatus.CANCELADO;
             DateTime now = DateTime.Now;
 
-            if (userBankIds.Count > 0 && userBankCardIds.Count > 0)
+            if (userBankId > 0 && userBankCardIds.Any())
             {
                 return await _CoreMainNodeDatabase.Transaction
                     .Where(x => x.UserId == userId
                         && x.TransactionStatusId != cancelledStatusId
-                        && ((x.BankId.HasValue && userBankIds.Contains(x.BankId.Value))
+                        && (x.BankId == userBankId
                             || (x.CardId.HasValue && userBankCardIds.Contains(x.CardId.Value))))
                     .ExecuteUpdateAsync(setters => setters
                         .SetProperty(x => x.TransactionStatusId, cancelledStatusId)
@@ -368,13 +368,12 @@ namespace NievoEasyFin.Application.Models
                     );
             }
 
-            if (userBankIds.Count > 0)
+            if (userBankId > 0)
             {
                 return await _CoreMainNodeDatabase.Transaction
                     .Where(x => x.UserId == userId
                         && x.TransactionStatusId != cancelledStatusId
-                        && x.BankId.HasValue
-                        && userBankIds.Contains(x.BankId.Value))
+                        && x.BankId == userBankId)
                     .ExecuteUpdateAsync(setters => setters
                         .SetProperty(x => x.TransactionStatusId, cancelledStatusId)
                         .SetProperty(x => x.UpdatedAt, now)

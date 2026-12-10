@@ -65,7 +65,9 @@ namespace NievoEasyFin.Application.Models
         /// <param name="userId">Authenticated user identifier.</param>
         /// <returns>The matching active <see cref="UserBankCardEntity"/>, or null if not found.</returns>
         public async Task<UserBankCardEntity?> GetUserBankCardByIdAndUserIdAsync(int id, int userId)
-            => await _CoreReplicaNodeDatabase.UserBankCard.FirstOrDefaultAsync(x => x.Id == id && x.UserId == userId && x.Active == true);
+            => await _CoreReplicaNodeDatabase.UserBankCard
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Id == id && x.UserId == userId && x.Active == true);
 
         /// <summary>
         /// Updates the nickname and expiration date of an active user bank card.
@@ -111,19 +113,19 @@ namespace NievoEasyFin.Application.Models
         }
 
         /// <summary>
-        /// Retrieves the identifiers of all active user bank cards linked to the specified banks for a user.
+        /// Retrieves the identifiers of all active user bank cards linked to the specified bank for a user.
         /// </summary>
         /// <param name="userId">Authenticated user identifier.</param>
-        /// <param name="bankIds">Bank identifiers whose active cards should be collected.</param>
+        /// <param name="bankId">Catalog bank identifier whose active user cards should be collected.</param>
         /// <returns>List of active user bank card identifiers.</returns>
-        public async Task<List<int>> GetActiveUserBankCardIdsByUserAndBankIdsAsync(int userId, List<int> bankIds)
+        public async Task<List<int>> GetActiveUserBankCardIdsByUserAndBankIdsAsync(int userId, int bankId)
         {
-            if (bankIds.Count == 0)
+            if (bankId <= 0)
                 return new List<int>();
 
             return await _CoreReplicaNodeDatabase.UserBankCard
                 .AsNoTracking()
-                .Where(x => x.UserId == userId && bankIds.Contains(x.BankId) && x.Active == true)
+                .Where(x => x.UserId == userId && x.BankId == bankId && x.Active == true)
                 .Select(x => x.Id)
                 .ToListAsync();
         }

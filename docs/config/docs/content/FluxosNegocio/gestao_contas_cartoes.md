@@ -50,7 +50,7 @@ flowchart TD
 
 ### 1.2 Fluxo de Decisão — Remoção Lógica de Conta Bancária em Cascata (`DELETE /api/public/v1/User/banks`)
 
-Inativa a conta bancária ativa do usuário pelo apelido (`bank_name` -> `accounts.user_bank.nick_name`) sem tocar no catálogo global `accounts.bank`, propaga a inativação em lote para todos os cartões ativos do usuário vinculados ao mesmo `bank_id` e cancela todas as transações não canceladas ligadas à conta ou a esses cartões (`transaction_status_id = 5 / CANCELADO`).
+Seleciona deterministicamente **apenas 1 conta bancária ativa** do usuário pelo apelido (`bank_name` -> `accounts.user_bank.nick_name`, ordenada por `Id` ascendente) e a inativa via `UserBankModel.InactivateUserBanksByIdAsync(user.Id, userBankId)` — preservando demais contas ativas mesmo com `nick_name` duplicado e sem nunca tocar nas tabelas de catálogo (`accounts.bank`, `accounts.bank_card`). Em seguida, verifica em `CoreOrigin` (`HasActiveUserBankByUserAndBankAsync`) se o usuário ainda possui outra conta ativa para o mesmo `bank_id`: caso possua, preserva os cartões ativos daquele banco; caso contrário, inativa em lote os cartões ativos vinculados ao `bank_id`. Por fim, cancela em lote todas as transações não canceladas ligadas à conta inativada (`bank_id == userBankId`, incluindo transações diretas com `card_id = NULL`) ou aos cartões efetivamente inativados (`transaction_status_id = 5 / CANCELADO`).
 
 ```mermaid
 flowchart TD
@@ -64,18 +64,23 @@ flowchart TD
 
     find_ub --> check_ub_found{"Existe ao menos uma conta ativa com o bank_name informado?"}
     check_ub_found -->|"Não"| err_404_ub_del(["Fim: HTTP 404 Not Found - 291 USER_BANK_NOT_FOUND"])
-    check_ub_found -->|"Sim"| inact_ub[("Inativa accounts.user_bank em CoreOrigin via InactivateUserBanksByIdsAsync (active = false, updated_at)")]
+    check_ub_found -->|"Sim"| pick_one["Seleciona 1 conta alvo determinística (OrderBy Id asc, First)"]
 
+    pick_one --> inact_ub[("Inativa apenas userBankId em CoreOrigin via InactivateUserBanksByIdAsync (active = false, updated_at)")]
     inact_ub --> check_ub_rows{"rowsAffected > 0?"}
     check_ub_rows -->|"Não"| err_400_ub_del(["Fim: HTTP 400 Bad Request - 292 NOT_DELETED"])
-    check_ub_rows -->|"Sim"| find_cards[("Coleta IDs de cartões ativos do usuário para os mesmos bank_ids em CoreReplica")]
+    check_ub_rows -->|"Sim"| check_other_acc{"HasActiveUserBankByUserAndBankAsync(user.Id, bankId) em CoreOrigin?"}
 
-    find_cards --> check_has_cards{"Existem cartões ativos vinculados ao banco?"}
+    check_other_acc -->|"Sim (outra conta ativa no mesmo banco)"| keep_cards["Preserva cartões ativos do banco (inactivatedCardIds = [])"]
+    check_other_acc -->|"Não (última conta ativa do banco)"| find_cards[("Coleta IDs de cartões ativos via GetActiveUserBankCardIdsByUserAndBankIdsAsync(user.Id, bankId)")]
+
+    find_cards --> check_has_cards{"Existem cartões ativos vinculados ao bankId?"}
     check_has_cards -->|"Sim"| inact_cards[("Inativa cartões em lote via InactivateUserBankCardsByIdsAsync (active = false, updated_at)")]
     check_has_cards -->|"Não"| cancel_tx_bank
-    inact_cards --> cancel_tx_bank[("Cancela em lote transações do usuário ligadas a userBankIds ou inactivatedCardIds (transaction_status_id = 5)")]
+    keep_cards --> cancel_tx_bank
+    inact_cards --> cancel_tx_bank[("Cancela em lote transações do usuário com bank_id == userBankId ou card_id em inactivatedCardIds (status = 5)")]
 
-    cancel_tx_bank --> end_ok_del_bank(["Fim: HTTP 200 OK - DeleteUserBanksResponse code 293 (accounts.bank intacto)"])
+    cancel_tx_bank --> end_ok_del_bank(["Fim: HTTP 200 OK - DeleteUserBanksResponse code 293 (accounts.bank e accounts.bank_card intactos)"])
 ```
 
 ---
@@ -110,7 +115,7 @@ flowchart TD
 
 ### 2.1.1 Fluxo de Decisão — Atualização de Cartão (`PUT /api/public/v1/User/bank-card`)
 
-Atualiza o apelido (`name`) e a data de expiração futura (`expired_at`) de um cartão ativo pertencente ao usuário autenticado, sem permitir inativação (`active` permanece `true`).
+Atualiza o apelido (`name`) e a data de expiração futura (`expired_at`) de um cartão ativo pertencente ao usuário autenticado localizado estritamente pela chave primária `accounts.user_bank_card.id` (`GetUserBankCardByIdAndUserIdAsync` com `.AsNoTracking()`, sem fallback para `card_id` e sem alterar `accounts.bank_card` ou `accounts.bank`), preservando `active = true`.
 
 ```mermaid
 flowchart TD
@@ -132,7 +137,7 @@ flowchart TD
 
 ### 2.1.2 Fluxo de Decisão — Remoção Lógica de Cartão e Cancelamento de Transações (`DELETE /api/public/v1/User/bank-card`)
 
-Inativa um cartão ativo da carteira do usuário (`accounts.user_bank_card.active = false`) e cancela automaticamente todas as transações não canceladas do usuário vinculadas a este `card_id` (`payment.transaction.transaction_status_id = 5 / CANCELADO`).
+Inativa um cartão ativo da carteira do usuário (`accounts.user_bank_card.active = false`) localizado estritamente pela chave primária `accounts.user_bank_card.id` (`GetUserBankCardByIdAndUserIdAsync` com `.AsNoTracking()`, evitando remoção do cartão errado quando `id != card_id` e mantendo `accounts.bank_card`/`accounts.bank` intactos) e cancela automaticamente todas as transações não canceladas do usuário vinculadas a este `card_id` (`payment.transaction.transaction_status_id = 5 / CANCELADO`).
 
 ```mermaid
 flowchart TD
@@ -174,7 +179,7 @@ flowchart LR
         uc_delete_user_card(["Remover Cartão da Carteira"])
         uc_validate_unique_card(["Validar Unicidade Cartão + Usuário (idx_unic_user_bank_card)"])
         uc_preserve_active(["Preservar Estado Ativo na Edição"])
-        uc_cascade_inactivate_cards(["Inativar Cartões Vinculados ao Banco em Cascata"])
+        uc_cascade_inactivate_cards(["Inativar Cartões do Banco quando Última Conta Ativa"])
         uc_cascade_cancel_tx(["Cancelar Transações Relacionadas (Status Cancelado)"])
         uc_list_user_cards(["Listar Cartões da Carteira"])
         uc_create_catalog_card(["Cadastrar Cartão no Catálogo Global"])
@@ -283,9 +288,11 @@ classDiagram
         -CoreOrigin _CoreMainNodeDatabase
         -CoreReplica _CoreReplicaNodeDatabase
         +GetUserBankByUserAndBankAsync(userId: int, bankId: int) Task~UserBankEntity?~
+        +GetUserBankByIdAndUserIdAsync(id: int, userId: int) Task~UserBankEntity?~
+        +HasActiveUserBankByUserAndBankAsync(userId: int, bankId: int) Task~bool~
         +UpdateUserBankAsync(userId: int, bankId: int, nickName: string) Task~bool~
         +GetActiveUserBanksByUserAndNickNameAsync(userId: int, nickName: string) Task~List~UserBankEntity~~
-        +InactivateUserBanksByIdsAsync(userId: int, userBankIds: List~int~) Task~bool~
+        +InactivateUserBanksByIdAsync(userId: int, userBankId: int) Task~bool~
     }
 
     class UserBankEntity {
@@ -357,7 +364,7 @@ classDiagram
         +GetUserBankCardByIdAndUserIdAsync(id: int, userId: int) Task~UserBankCardEntity?~
         +UpdateUserBankCardAsync(id: int, userId: int, cardUserName: string, expireAt: DateTime) Task~bool~
         +InactivateUserBankCardAsync(id: int, userId: int) Task~bool~
-        +GetActiveUserBankCardIdsByUserAndBankIdsAsync(userId: int, bankIds: List~int~) Task~List~int~~
+        +GetActiveUserBankCardIdsByUserAndBankIdsAsync(userId: int, bankId: int) Task~List~int~~
         +InactivateUserBankCardsByIdsAsync(userId: int, userBankCardIds: List~int~) Task~int~
         +GetUserBankCard(page: int, pageSize: int, bankId: int?, userId: int, active: bool, flag: string?) Task~Tuple~
     }
@@ -367,7 +374,7 @@ classDiagram
         -CoreOrigin _CoreMainNodeDatabase
         -CoreReplica _CoreReplicaNodeDatabase
         +CancelTransactionsByUserAndCardIdAsync(userId: int, cardId: int) Task~int~
-        +CancelTransactionsByUserBankOrCardIdsAsync(userId: int, userBankIds: List~int~, userBankCardIds: List~int~) Task~int~
+        +CancelTransactionsByUserBankOrCardIdsAsync(userId: int, userBankId: int, userBankCardIds: List~int~) Task~int~
     }
 
     class UserBankCardEntity {

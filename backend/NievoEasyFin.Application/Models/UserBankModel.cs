@@ -29,6 +29,28 @@ namespace NievoEasyFin.Application.Models
             => await _CoreReplicaNodeDatabase.UserBank.FirstOrDefaultAsync(x => x.UserId == userId && x.BankId == bankId && x.Active == true);
 
         /// <summary>
+        /// Retrieves an active user bank account by its primary identifier and owning user identifier.
+        /// </summary>
+        /// <param name="id">User bank primary identifier.</param>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <returns>The matching active <see cref="UserBankEntity"/>, or null if not found.</returns>
+        public async Task<UserBankEntity?> GetUserBankByIdAndUserIdAsync(int id, int userId)
+            => await _CoreReplicaNodeDatabase.UserBank
+                .AsNoTracking()
+                .FirstOrDefaultAsync(x => x.Id == id && x.UserId == userId && x.Active == true);
+
+        /// <summary>
+        /// Checks whether the user still has an active user bank account linked to the specified catalog bank.
+        /// </summary>
+        /// <param name="userId">Authenticated user identifier.</param>
+        /// <param name="bankId">Catalog bank identifier.</param>
+        /// <returns>True when at least one active user bank account exists for the bank; otherwise false.</returns>
+        public async Task<bool> HasActiveUserBankByUserAndBankAsync(int userId, int bankId)
+            => await _CoreMainNodeDatabase.UserBank
+                .AsNoTracking()
+                .AnyAsync(x => x.UserId == userId && x.BankId == bankId && x.Active == true);
+
+        /// <summary>
         /// Search for all user banks active
         /// </summary>
         /// <param name="userId">int</param>
@@ -130,20 +152,20 @@ namespace NievoEasyFin.Application.Models
                 .ToListAsync();
 
         /// <summary>
-        /// Inactivates the specified active user bank account records for the owning user.
+        /// Inactivates the specified active user bank account record for the owning user.
         /// </summary>
         /// <param name="userId">Authenticated user identifier.</param>
-        /// <param name="userBankIds">Identifiers of user bank records to inactivate.</param>
-        /// <returns>True when at least one active record is inactivated; otherwise false.</returns>
-        public async Task<bool> InactivateUserBanksByIdsAsync(int userId, List<int> userBankIds)
+        /// <param name="userBankId">Identifier of the user bank record to inactivate.</param>
+        /// <returns>True when an active record is inactivated; otherwise false.</returns>
+        public async Task<bool> InactivateUserBanksByIdAsync(int userId, int userBankId)
         {
-            if (userBankIds.Count == 0)
+            if (userBankId <= 0)
                 return false;
 
             DateTime now = DateTime.Now;
 
             int rowsAffected = await _CoreMainNodeDatabase.UserBank
-                .Where(x => x.UserId == userId && userBankIds.Contains(x.Id) && x.Active == true)
+                .Where(x => x.UserId == userId && x.Id == userBankId && x.Active == true)
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(x => x.Active, false)
                     .SetProperty(x => x.UpdatedAt, now)
