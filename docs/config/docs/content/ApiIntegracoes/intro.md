@@ -34,28 +34,33 @@ Todas as requisições enviadas à API devem incluir os seguintes cabeçalhos co
 
 ## 📦 3. Envelopes de Resposta Padronizados
 
-Para garantir a previsibilidade na integração do frontend, todos os endpoints retornam um formato de envelope JSON consistente:
+Para garantir previsibilidade e rastreabilidade determinística na integração do frontend e de clientes externos, **todos os 49 endpoints** (Auth e Core, incluindo `HealthCheck`) e todas as respostas do pipeline HTTP retornam um envelope JSON consistente contendo o array numérico `code` mapeado para `EnumErrosApi` (`0..360`):
 
 ### 🟢 Resposta de Sucesso Padrão (`ResponseApiSucess`)
 
 ```json
 {
-  "sucess": true,
+  "success": true,
   "data": {
     "message": "Operação realizada com sucesso."
-  }
+  },
+  "code": [326]
 }
 ```
 
 ### 🔴 Resposta de Erro Padrão (`ResponseApiError`)
 
+As listas `messages` e `code` são mantidas estritamente alinhadas por índice (1:1), e `errors` reflete `messages.Count`:
+
 ```json
 {
-  "sucess": false,
-  "errors": [
-    "O campo 'email' é obrigatório.",
-    "A senha deve conter no mínimo 8 caracteres e um símbolo especial."
-  ]
+  "error": true,
+  "messages": [
+    "Email must not be empty",
+    "Password must not be empty"
+  ],
+  "errors": 2,
+  "code": [26, 27]
 }
 ```
 
@@ -63,19 +68,31 @@ Para garantir a previsibilidade na integração do frontend, todos os endpoints 
 
 ```json
 {
-  "sucess": true,
+  "success": true,
   "data": {
     "page": 1,
     "page_size": 10,
-    "total_records": 42,
-    "total_pages": 5,
+    "records": 42,
     "items": [
       { "id": 1, "name": "Itaú" },
       { "id": 2, "name": "Nubank" }
     ]
-  }
+  },
+  "code": [329]
 }
 ```
+
+### 🛡️ Pipeline Global HTTP (`ApiResponsePipelineExtensions`)
+
+Registrado em `NievoEasyFin.Auth/Startup.cs` e `NievoEasyFin.Core/Startup.cs`, o pipeline global intercepta falhas fora dos serviços para garantir que nenhuma resposta saia sem `ResponseApiError` e `code`:
+
+- **`400 Bad Request` (`356` — `API_400_INVALID_REQUEST_MODEL`):** `InvalidModelStateResponseFactory` para falhas de desserialização/model binding.
+- **`400 Bad Request` (`357` — `API_400_VALIDATION_ERROR`):** fallback seguro de `ResponseApiError.ResolveValidationErrorCode` para falhas de validação sem mapeamento numérico ou nominal em `EnumErrosApi`.
+- **`401 Unauthorized` (`358` — `API_401_UNAUTHORIZED`):** `JwtBearerEvents.OnChallenge` quando o token JWT está ausente, inválido ou expirado.
+- **`403 Forbidden` (`359` — `API_403_FORBIDDEN`):** `JwtBearerEvents.OnForbidden` quando o chamador autenticado não possui permissão.
+- **`500 Internal Server Error` (`360` — `API_500_INTERNAL_SERVER_ERROR`):** middleware `UseStandardizedApiExceptionHandler()` para exceções não tratadas.
+
+> Para detalhes técnicos completos, catálogo de códigos `326..360`, diagrama de classes, diagrama de sequência do pipeline e árvore de decisão de resolução de códigos, consulte **[Envelopes de Resposta e Pipeline Global (Enum ID)](padrao_respostas_enum_id.md)**.
 
 ---
 
@@ -83,5 +100,6 @@ Para garantir a previsibilidade na integração do frontend, todos os endpoints 
 
 Consulte as seções detalhadas a seguir para verificar os contratos completos, payloads de entrada, parâmetros de consulta e códigos de retorno de cada microsserviço:
 
+- **[Envelopes de Resposta e Pipeline Global (Enum ID)](padrao_respostas_enum_id.md):** Especificação de `ResponseApiSucess`, `ResponseApiError`, `ApiResponsePipelineExtensions` e catálogo `EnumErrosApi` (`326..360`).
 - **[Endpoints de Autenticação (Auth)](auth_endpoints.md):** Rotas do microsserviço `NievoEasyFin.Auth`.
 - **[Endpoints de Contas, Cartões, Metas e Categorias (Core)](core_endpoints.md):** Rotas do Monólito `NievoEasyFin.Core`.

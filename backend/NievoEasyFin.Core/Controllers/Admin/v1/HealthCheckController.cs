@@ -3,11 +3,13 @@ using Microsoft.AspNetCore.Mvc;
 using NievoEasyFin.Application.Data.Context.Database;
 using Microsoft.EntityFrameworkCore;
 using Dapper;
+using NievoEasyFin.Application.Interfaces.Enum;
+using NievoEasyFin.Application.Interfaces.Response;
 
 namespace NievoEasyFin.Core.Controllers.Admin;
 
 /// <summary>
-/// Class created for validate status from the server
+/// Controller responsible for validating server and database health in the Core service.
 /// </summary>
 [ApiController]
 [Route("api/admin/v1/[controller]")]
@@ -27,24 +29,27 @@ public class HealthCheckController : ControllerBase
     }
 
     /// <summary>
-    /// Method created for validate status server it is alive
+    /// Validates whether the Core API server is alive.
     /// </summary>
-    /// <response code = "200">Return ALIVE message</response>
+    /// <response code="200">Returns ALIVE message inside ResponseApiSucess with enum code.</response>
     [HttpGet("")]
     [AllowAnonymous]
+    [ProducesResponseType(typeof(ResponseApiSucess), StatusCodes.Status200OK)]
     public IActionResult HealthCheck()
     {
-        var _response = new { message = "Alive" };
-        return Ok(_response);
+        var response = new { message = "Alive" };
+        return Ok(new ResponseApiSucess(response, EnumErrosApi.HEALTHCHECK_CORESERVICE_200_ALIVE));
     }
 
     /// <summary>
-    /// Method created for validate status server postgres Main Node it is alive
+    /// Validates whether the Core PostgreSQL main node is reachable.
     /// </summary>
-    /// <response code = "200">1</response>
-    /// <response code = "400">BadRequest</response>
+    /// <response code="200">Returns query health result with enum code.</response>
+    /// <response code="400">Returns ResponseApiError when main node query yields no result.</response>
     [HttpGet("pgsql:main-node")]
     [Authorize]
+    [ProducesResponseType(typeof(ResponseApiSucess), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ResponseApiError), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> HealthCheckDatabasePgsqlMainNodeAsync()
     {
         var connection = _CoreMainNodeDatabase.Database.GetDbConnection();
@@ -53,18 +58,20 @@ public class HealthCheckController : ControllerBase
         );
 
         if (dataFrame == null)
-            BadRequest();
+            return BadRequest(new ResponseApiError(EnumErrosApi.HEALTHCHECK_CORESERVICE_400_PGSQL_MAIN_NODE_UNAVAILABLE));
 
-        return Ok(dataFrame);
+        return Ok(new ResponseApiSucess(dataFrame, EnumErrosApi.HEALTHCHECK_CORESERVICE_200_PGSQL_MAIN_NODE_OK));
     }
 
     /// <summary>
-    /// Method created for validate status server postgres Replica Node it is alive
+    /// Validates whether the Core PostgreSQL replica node is reachable.
     /// </summary>
-    /// <response code = "200">1</response>
-    /// <response code = "400">BadRequest</response>
+    /// <response code="200">Returns query health result with enum code.</response>
+    /// <response code="400">Returns ResponseApiError when replica node query yields no result.</response>
     [HttpGet("pgsql:replica-node")]
     [Authorize]
+    [ProducesResponseType(typeof(ResponseApiSucess), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ResponseApiError), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> HealthCheckDatabasePgsqlReplicaNodeAsync()
     {
         var connection = _CoreReplicaNodeDatabase.Database.GetDbConnection();
@@ -73,8 +80,8 @@ public class HealthCheckController : ControllerBase
         );
 
         if (dataFrame == null)
-            BadRequest();
+            return BadRequest(new ResponseApiError(EnumErrosApi.HEALTHCHECK_CORESERVICE_400_PGSQL_REPLICA_NODE_UNAVAILABLE));
 
-        return Ok(dataFrame);
+        return Ok(new ResponseApiSucess(dataFrame, EnumErrosApi.HEALTHCHECK_CORESERVICE_200_PGSQL_REPLICA_NODE_OK));
     }
 }

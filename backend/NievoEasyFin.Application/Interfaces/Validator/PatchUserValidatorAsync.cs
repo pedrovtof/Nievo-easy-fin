@@ -17,16 +17,17 @@ namespace NievoEasyFin.Application.Interfaces.Validator
         {
             RuleFor(x => x.BudgetAlert)
                 .NotNull()
-                    .WithErrorCode(EnumErrosApi.PATCHUSERASYNC_CORESERVICE_400_BUDGET_NULL.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.PATCHUSERASYNC_CORESERVICE_400_BUDGET_NULL).ToString());
 
             RuleFor(x => x.FullName)
                 .NotEmpty()
+                    .WithErrorCode(((int)EnumErrosApi.PATCHUSERASYNC_CORESERVICE_400_FULLNAME_NULL_OR_EMPTY).ToString())
                 .NotNull()
-                    .WithErrorCode(EnumErrosApi.PATCHUSERASYNC_CORESERVICE_400_FULLNAME_NULL_OR_EMPTY.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.PATCHUSERASYNC_CORESERVICE_400_FULLNAME_NULL_OR_EMPTY).ToString());
 
             RuleFor(x => x.Phone)
                 .Must(x => x == null || x.ToString().Length == 11)
-                    .WithErrorCode(EnumErrosApi.PATCHUSERASYNC_CORESERVICE_400_PHONE_INVALID.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.PATCHUSERASYNC_CORESERVICE_400_PHONE_INVALID).ToString());
         }
     }
 }

@@ -66,29 +66,25 @@ public class AuthenticatorService : Controller, IAuthenticatorService
     {
         var validatorResult = await new PostLoginUserValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserByEmailAsync(request.Email);
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() {
-                    EnumErrosApi.POSTLOGINUSERASYNC_AUTHSERVICE_404_USER_NOT_FOUND.GetDescription(),
-                    EnumErrosApi.POSTLOGINUSERASYNC_AUTHSERVICE_404_USER_BLOCKED.GetDescription()
-                    }
-            ));
+            return NotFound(new ResponseApiError(new[]
+            {
+                EnumErrosApi.POSTLOGINUSERASYNC_AUTHSERVICE_404_USER_NOT_FOUND,
+                EnumErrosApi.POSTLOGINUSERASYNC_AUTHSERVICE_404_USER_BLOCKED
+            }));
 
         var passwordValid = await _cryptoPasswordService.HashValidateAsync(request.Password, user.Password);
         if (!passwordValid)
-            return BadRequest(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTLOGINUSERASYNC_AUTHSERVICE_400_WRONG_PASSWORD.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.POSTLOGINUSERASYNC_AUTHSERVICE_400_WRONG_PASSWORD));
 
         var generateToken = await _jsonWebTokenService.GenerateTokenAsync(user.Email);
 
         return Ok(new ResponseApiSucess(
-            new { Token = generateToken }
+            new { Token = generateToken },
+            EnumErrosApi.POSTLOGINUSERASYNC_AUTHSERVICE_200_SUCCESS
         ));
     }
 
@@ -102,45 +98,38 @@ public class AuthenticatorService : Controller, IAuthenticatorService
     {
         var validatorResult = await new PostLoginUserSsoValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var provider = await _ssoProviderAuth.GetProviderByNameAsync(request.Provider);
         if (provider == null)
-            return BadRequest(new ResponseApiError(
-                new List<string>() {
-                    EnumErrosApi.POSTLOGINUSERSSOASYNC_AUTHSERVICE_400_PROVIDER_NOT_CONFIGURED.GetDescription(),
-                    EnumErrosApi.POSTLOGINUSERSSOASYNC_AUTHSERVICE_400_PROVIDER_INACTIVE.GetDescription()
-                }
-            ));
+            return BadRequest(new ResponseApiError(new[]
+            {
+                EnumErrosApi.POSTLOGINUSERSSOASYNC_AUTHSERVICE_400_PROVIDER_NOT_CONFIGURED,
+                EnumErrosApi.POSTLOGINUSERSSOASYNC_AUTHSERVICE_400_PROVIDER_INACTIVE
+            }));
 
         var validateProvider = await _ssoProviderAuth.ValidateProviderAsync(provider.Name, request.ProviderAccessToken);
         if (validateProvider.Error != null)
-            return BadRequest(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTLOGINUSERSSOASYNC_AUTHSERVICE_400_PROVIDER_NOT_200_RESPONSE.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.POSTLOGINUSERSSOASYNC_AUTHSERVICE_400_PROVIDER_NOT_200_RESPONSE));
 
         var userSub = await _userProviderSsoModel.GetUserProviderSsoBySubAndProviderAsync(validateProvider.Sub, provider.Id);
         if (userSub == null)
-            return BadRequest(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTLOGINUSERSSOASYNC_AUTHSERVICE_400_PROVIDERSSO_NOT_CONFIGURED.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.POSTLOGINUSERSSOASYNC_AUTHSERVICE_400_PROVIDERSSO_NOT_CONFIGURED));
 
         else
         {
             var user = await _userModel.GetUserByProviderSubAndIdAsync(validateProvider.Sub, provider.Id);
             if (user == null)
-                return BadRequest(new ResponseApiError(
-                    new List<string>() {
-                        EnumErrosApi.POSTLOGINUSERSSOASYNC_AUTHSERVICE_400_USER_BLOCKED.GetDescription(),
-                        EnumErrosApi.POSTLOGINUSERSSOASYNC_AUTHSERVICE_404_USER_NOT_FOUND.GetDescription()
-                        }
-                ));
+                return BadRequest(new ResponseApiError(new[]
+                {
+                    EnumErrosApi.POSTLOGINUSERSSOASYNC_AUTHSERVICE_400_USER_BLOCKED,
+                    EnumErrosApi.POSTLOGINUSERSSOASYNC_AUTHSERVICE_404_USER_NOT_FOUND
+                }));
 
             var generateToken = await _jsonWebTokenService.GenerateTokenAsync(user.Email);
             return Ok(new ResponseApiSucess(
-                new { Token = generateToken }
+                new { Token = generateToken },
+                EnumErrosApi.POSTLOGINUSERSSOASYNC_AUTHSERVICE_200_SUCCESS
             ));
         }
     }
@@ -154,42 +143,31 @@ public class AuthenticatorService : Controller, IAuthenticatorService
     {
         var validationResult = await new PostValidateEmailValidator().ValidateAsync(request);
         if (!validationResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validationResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validationResult.Errors));
 
         var user = await _userModel.GetUserByEmailWithAnyStatusAsync(request.Email);
         if (user == null)
-            return NotFound(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_404_USER_NOT_FOUND));
 
         if (user.StatusId == (int)EnumUserStatus.ACTIVE || user.StatusId == (int)EnumUserStatus.INACTIVE)
-            return BadRequest(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_404_USER_BLOCKED_OR_VALIDATED.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_404_USER_BLOCKED_OR_VALIDATED));
 
         var tokenEmail = await _authDbCacheService.GetTokenEmailValidateAsync(user.Email);
         if (tokenEmail == null)
-            return NotFound(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_404_TOKEN_NOTFOUND_IN_CACHE.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_404_TOKEN_NOTFOUND_IN_CACHE));
 
         var validateToken = await _authDbCacheService.ValidateTokenAsync(request.PinToken, tokenEmail.PinToken);
         if (!validateToken)
-            return BadRequest(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_404_WRONG_TOKEN.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_404_WRONG_TOKEN));
 
         var updateStatus = await _userModel.UpdateUserStatusAsync(user.Id, (int)EnumUserStatus.ACTIVE);
         if (updateStatus)
             return Ok(new ResponseApiSucess(
-                EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_200_USER_VALIDATED.GetDescription()
+                EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_200_USER_VALIDATED.GetDescription(),
+                EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_200_USER_VALIDATED
             ));
         else
-            return BadRequest(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_200_ERROR_VALIDATE_EMAIL.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_200_ERROR_VALIDATE_EMAIL));
     }
 
     /// <summary>
@@ -201,32 +179,27 @@ public class AuthenticatorService : Controller, IAuthenticatorService
     {
         var validationResult = await new PostValidateEmailSendValidator().ValidateAsync(request);
         if (!validationResult.IsValid)
-            return BadRequest(
-                    new ResponseApiError(validationResult.Errors.Select(x => x.ErrorMessage).ToList())
-                );
+            return BadRequest(new ResponseApiError(validationResult.Errors));
 
         var user = await _userModel.GetUserByEmailWithAnyStatusAsync(request.Email);
         if (user == null)
-            return NotFound(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.POSTVALIDATEEMAILSENDASYNC_AUTHSERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.POSTVALIDATEEMAILSENDASYNC_AUTHSERVICE_404_USER_NOT_FOUND));
 
         if (user.StatusId == (int)EnumUserStatus.ACTIVE || user.StatusId == (int)EnumUserStatus.INACTIVE)
-            return BadRequest(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.POSTVALIDATEEMAILSENDASYNC_AUTHSERVICE_404_USER_BLOCKED_OR_VALIDATED.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.POSTVALIDATEEMAILSENDASYNC_AUTHSERVICE_404_USER_BLOCKED_OR_VALIDATED));
 
         var tokenEmail = await _authDbCacheService.GetTokenEmailValidateAsync(user.Email);
         if (tokenEmail != null)
-            return BadRequest(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.POSTVALIDATEEMAILSENDASYNC_AUTHSERVICE_400_TOKEN_FOUND_IN_CACHE.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.POSTVALIDATEEMAILSENDASYNC_AUTHSERVICE_400_TOKEN_FOUND_IN_CACHE));
 
         var tk = await _authDbCacheService.CreateTokenSingupUser(request.Email, user.Name);
 
         var smtp = await _smtpModel.SingUpUserTokenMailAsync(request.Email, tk.PinToken);
 
-        return Ok(new ResponseApiSucess(EnumErrosApi.POSTVALIDATEEMAILSENDASYNC_AUTHSERVICE_200_TOKEN_CREATED.GetDescription()));
+        return Ok(new ResponseApiSucess(
+            EnumErrosApi.POSTVALIDATEEMAILSENDASYNC_AUTHSERVICE_200_TOKEN_CREATED.GetDescription(),
+            EnumErrosApi.POSTVALIDATEEMAILSENDASYNC_AUTHSERVICE_200_TOKEN_CREATED
+        ));
     }
 
     /// <summary>
@@ -237,14 +210,12 @@ public class AuthenticatorService : Controller, IAuthenticatorService
     {
         var acceptTermsEntity = await _acceptTermsmodel.GetAcceptTermsWithCodeAsync(_acceptTermsmodel.GetCodeSingupTerms());
         if (acceptTermsEntity == null)
-            return BadRequest(new ResponseApiError(
-                new List<string>() { EnumErrosApi.GETACCEPTTERMSASYNC_AUTHSERVICE_400_TERMS_NOT_FOUND.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.GETACCEPTTERMSASYNC_AUTHSERVICE_400_TERMS_NOT_FOUND));
 
         acceptTermsEntity.Content = await _acceptTermsmodel.ReplaceAcceptTermsSingupVariables(acceptTermsEntity.Content, acceptTermsEntity.Version, acceptTermsEntity.CreatedAt);
 
         AcceptTermsViews viewAcceptTerms = new(acceptTermsEntity);
 
-        return Ok(new ResponseApiSucess(viewAcceptTerms));
+        return Ok(new ResponseApiSucess(viewAcceptTerms, EnumErrosApi.GETACCEPTTERMSASYNC_AUTHSERVICE_200_SUCCESS));
     }
 }

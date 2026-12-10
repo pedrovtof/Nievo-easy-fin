@@ -57,70 +57,50 @@ public class PaymentService : Controller, IPaymentService
     {
         var validatorResult = await new PostPaymentTransactionValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_NOT_FOUND));
 
         var bank = await _userBankModel.GetUserBankByUserAndBankAsync(user.Id, request.Bank);
         if (bank == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_BANK_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_BANK_NOT_FOUND));
 
         UserBankCardEntity? card = null;
         if (request.Card > 0)
         {
             card = await _userBankCardModel.GetUserBankCardByIdAndUserIdAsync(request.Card, user.Id);
             if (card == null)
-                return NotFound(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND.GetDescription() }
-                ));
+                return NotFound(new ResponseApiError(EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND));
 
             if (card.BankId != bank.BankId)
-                return NotFound(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_FOR_THIS_BANK.GetDescription() }
-                ));
+                return NotFound(new ResponseApiError(EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_FOR_THIS_BANK));
         }
 
         var transactionType = await _transactionTypeModel.GetTransactionTypeByIdAsync((int)request.TransactionType);
         if (transactionType == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_TYPE_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_TYPE_NOT_FOUND));
 
         var transactionStatus = await _transactionStatusModel.GetTransactionStatusByIdAsync((int)request.TransactionStatus);
         if (transactionStatus == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_STATUS_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_STATUS_NOT_FOUND));
 
         SchedulerTypeEntity? scheduler = null;
         if (request.Scheduler != null && request.Scheduler.Value != EnumSchedulerType.DEFAULT)
         {
             scheduler = await _schedulerTypeModel.GetSchedulerTypeAsync((int)request.Scheduler.Value);
             if (scheduler == null)
-                return NotFound(new ResponseApiError(
-                        new List<string>() { EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SCHEDULER_NOT_FOUND.GetDescription() }
-                    ));
+                return NotFound(new ResponseApiError(EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SCHEDULER_NOT_FOUND));
         }
 
         var category = await _categoryModel.GetCategoryValidByNameAndUserId(request.CategoryName, user.Id);
         if (category == null)
-            return NotFound(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_CATEGORY_NOT_FOUND.GetDescription() }
-                ));
+            return NotFound(new ResponseApiError(EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_CATEGORY_NOT_FOUND));
 
         var situation = await _transactionSituationModel.GetTransactionSituationByIdAsync((int)request.TransactionSituation);
         if (situation == null)
-            return NotFound(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SITUATION_NOT_FOUND.GetDescription() }
-                ));
+            return NotFound(new ResponseApiError(EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SITUATION_NOT_FOUND));
 
         if (situation.Id == (int)EnumTransactionSituation.SAIDA)
             request.Amount = request.Amount * -1;
@@ -140,7 +120,10 @@ public class PaymentService : Controller, IPaymentService
             situation.Id
         );
 
-        return StatusCode(201, new ResponseApiSucess(EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_201_SUCESS.GetDescription()));
+        return StatusCode(201, new ResponseApiSucess(
+            EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_201_SUCESS.GetDescription(),
+            EnumErrosApi.POSTPAYMENTTRANSACTIONASYNC_CORESERVICE_201_SUCESS
+        ));
     }
 
     /// <summary>
@@ -152,23 +135,22 @@ public class PaymentService : Controller, IPaymentService
     {
         var validatorResult = await new GetPaymentTransactionStatusValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var (transactionStatus, records) = await _transactionStatusModel.GetTransactionStatusAsync(request.Page, request.PageSize);
 
         List<GetPaymentTransactionStatusResponse> items = new();
 
         if (!transactionStatus.Any())
-            return Ok(
-                new ResponseApiSucess(new ResponsePaginationBase<GetPaymentTransactionStatusResponse>(
-                request.Page,
-                request.PageSize,
-                0,
-                items
-                ))
-            );
+            return Ok(new ResponseApiSucess(
+                new ResponsePaginationBase<GetPaymentTransactionStatusResponse>(
+                    request.Page,
+                    request.PageSize,
+                    0,
+                    items
+                ),
+                EnumErrosApi.GETPAYMENTTRANSACTIONSTATUS_CORESERVICE_200_SUCCESS
+            ));
 
         var response = new ResponsePaginationBase<GetPaymentTransactionStatusResponse>(
             request.Page,
@@ -177,7 +159,7 @@ public class PaymentService : Controller, IPaymentService
             transactionStatus.Select(x => new GetPaymentTransactionStatusResponse(x)).ToList()
         );
 
-        return Ok(new ResponseApiSucess(response));
+        return Ok(new ResponseApiSucess(response, EnumErrosApi.GETPAYMENTTRANSACTIONSTATUS_CORESERVICE_200_SUCCESS));
     }
 
     /// <summary>
@@ -189,23 +171,22 @@ public class PaymentService : Controller, IPaymentService
     {
         var validatorResult = await new GetPaymentTransactionTypeValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var (transactionType, records) = await _transactionTypeModel.GetTransactionTypeAsync(request.Page, request.PageSize);
 
         List<GetPaymentTransactionTypeResponse> items = new();
 
         if (!transactionType.Any())
-            return Ok(
-                new ResponseApiSucess(new ResponsePaginationBase<GetPaymentTransactionTypeResponse>(
-                request.Page,
-                request.PageSize,
-                0,
-                items
-                ))
-            );
+            return Ok(new ResponseApiSucess(
+                new ResponsePaginationBase<GetPaymentTransactionTypeResponse>(
+                    request.Page,
+                    request.PageSize,
+                    0,
+                    items
+                ),
+                EnumErrosApi.GETPAYMENTTRANSACTIONTYPE_CORESERVICE_200_SUCCESS
+            ));
 
         var response = new ResponsePaginationBase<GetPaymentTransactionTypeResponse>(
             request.Page,
@@ -214,7 +195,7 @@ public class PaymentService : Controller, IPaymentService
             transactionType.Select(x => new GetPaymentTransactionTypeResponse(x)).ToList()
         );
 
-        return Ok(new ResponseApiSucess(response));
+        return Ok(new ResponseApiSucess(response, EnumErrosApi.GETPAYMENTTRANSACTIONTYPE_CORESERVICE_200_SUCCESS));
     }
 
     /// <summary>
@@ -226,23 +207,22 @@ public class PaymentService : Controller, IPaymentService
     {
         var validatorResult = await new GetPaymentSchedulerValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var (schedulerType, records) = await _schedulerTypeModel.GetSchedulerTypeAsync(request.Page, request.PageSize);
 
         List<GetSchedulerTypeAsyncResponse> items = new();
 
         if (!schedulerType.Any())
-            return Ok(
-                new ResponseApiSucess(new ResponsePaginationBase<GetSchedulerTypeAsyncResponse>(
-                request.Page,
-                request.PageSize,
-                0,
-                items
-                ))
-            );
+            return Ok(new ResponseApiSucess(
+                new ResponsePaginationBase<GetSchedulerTypeAsyncResponse>(
+                    request.Page,
+                    request.PageSize,
+                    0,
+                    items
+                ),
+                EnumErrosApi.GETPAYMENTSCHEDULER_CORESERVICE_200_SUCCESS
+            ));
 
         var response = new ResponsePaginationBase<GetSchedulerTypeAsyncResponse>(
             request.Page,
@@ -251,7 +231,7 @@ public class PaymentService : Controller, IPaymentService
             schedulerType.Select(x => new GetSchedulerTypeAsyncResponse(x)).ToList()
         );
 
-        return Ok(new ResponseApiSucess(response));
+        return Ok(new ResponseApiSucess(response, EnumErrosApi.GETPAYMENTSCHEDULER_CORESERVICE_200_SUCCESS));
     }
 
     /// <summary>
@@ -263,15 +243,11 @@ public class PaymentService : Controller, IPaymentService
     {
         var validatorResult = await new GetPaymentTransactionValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.GETPAYMENTTRANSACTION_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.GETPAYMENTTRANSACTION_CORESERVICE_404_USER_NOT_FOUND));
 
         var (transactions, records) = await _transactionModel.GetPaymentTransactionAsync(
             request.Page,
@@ -290,14 +266,15 @@ public class PaymentService : Controller, IPaymentService
         List<GetPaymentTransactionAsyncResponse> items = new();
 
         if (!transactions.Any())
-            return Ok(
-                new ResponseApiSucess(new ResponsePaginationBase<GetPaymentTransactionAsyncResponse>(
-                request.Page,
-                request.PageSize,
-                0,
-                items
-                ))
-            );
+            return Ok(new ResponseApiSucess(
+                new ResponsePaginationBase<GetPaymentTransactionAsyncResponse>(
+                    request.Page,
+                    request.PageSize,
+                    0,
+                    items
+                ),
+                EnumErrosApi.GETPAYMENTTRANSACTION_CORESERVICE_200_SUCCESS
+            ));
 
         var response = new ResponsePaginationBase<GetPaymentTransactionAsyncResponse>(
             request.Page,
@@ -306,7 +283,7 @@ public class PaymentService : Controller, IPaymentService
             transactions.Select(x => new GetPaymentTransactionAsyncResponse(x)).ToList()
         );
 
-        return Ok(new ResponseApiSucess(response));
+        return Ok(new ResponseApiSucess(response, EnumErrosApi.GETPAYMENTTRANSACTION_CORESERVICE_200_SUCCESS));
     }
 
     /// <summary>
@@ -318,9 +295,7 @@ public class PaymentService : Controller, IPaymentService
     {
         var validatorResult = await new GetPaymentTransactionSituationValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var (situation, records) = await _transactionSituationModel.GetTransactionSituationAsync(
             request.Page,
@@ -330,14 +305,15 @@ public class PaymentService : Controller, IPaymentService
         List<GetPaymentTransactionSituationAsyncResponse> items = new();
 
         if (!situation.Any())
-            return Ok(
-                new ResponseApiSucess(new ResponsePaginationBase<GetPaymentTransactionSituationAsyncResponse>(
-                request.Page,
-                request.PageSize,
-                0,
-                items
-                ))
-            );
+            return Ok(new ResponseApiSucess(
+                new ResponsePaginationBase<GetPaymentTransactionSituationAsyncResponse>(
+                    request.Page,
+                    request.PageSize,
+                    0,
+                    items
+                ),
+                EnumErrosApi.GETPAYMENTTRANSACTIONSITUATION_CORESERVICE_200_SUCCESS
+            ));
 
         var response = new ResponsePaginationBase<GetPaymentTransactionSituationAsyncResponse>(
             request.Page,
@@ -346,7 +322,7 @@ public class PaymentService : Controller, IPaymentService
             situation.Select(x => new GetPaymentTransactionSituationAsyncResponse(x)).ToList()
         );
 
-        return Ok(new ResponseApiSucess(response));
+        return Ok(new ResponseApiSucess(response, EnumErrosApi.GETPAYMENTTRANSACTIONSITUATION_CORESERVICE_200_SUCCESS));
     }
 
     /// <summary>
@@ -358,21 +334,15 @@ public class PaymentService : Controller, IPaymentService
     {
         var validatorResult = await new PatchPaymentTransactionValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_NOT_FOUND));
 
         var existingTransaction = await _transactionModel.GetPaymentTransactionByIdAndUserIdAsync(request.Id, user.Id);
         if (existingTransaction == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_NOT_FOUND));
 
         UserBankEntity? bank = null;
         int? effectiveBankId = existingTransaction.BankId;
@@ -381,9 +351,7 @@ public class PaymentService : Controller, IPaymentService
         {
             bank = await _userBankModel.GetUserBankByUserAndBankAsync(user.Id, request.Bank.Value);
             if (bank == null)
-                return NotFound(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_BANK_NOT_FOUND.GetDescription() }
-                ));
+                return NotFound(new ResponseApiError(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_BANK_NOT_FOUND));
 
             effectiveBankId = bank.Id;
 
@@ -391,14 +359,10 @@ public class PaymentService : Controller, IPaymentService
             {
                 var existingCard = await _userBankCardModel.GetUserBankCardByIdAndUserIdAsync(existingTransaction.CardId.Value, user.Id);
                 if (existingCard == null)
-                    return NotFound(new ResponseApiError(
-                        new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_BANKCARD_NOT_FOUND.GetDescription() }
-                    ));
+                    return NotFound(new ResponseApiError(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_BANKCARD_NOT_FOUND));
 
                 if (existingCard.BankId != bank.BankId)
-                    return NotFound(new ResponseApiError(
-                        new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK.GetDescription() }
-                    ));
+                    return NotFound(new ResponseApiError(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK));
             }
         }
 
@@ -413,16 +377,12 @@ public class PaymentService : Controller, IPaymentService
             {
                 var card = await _userBankCardModel.GetUserBankCardByIdAndUserIdAsync(request.Card.Value, user.Id);
                 if (card == null)
-                    return NotFound(new ResponseApiError(
-                        new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND.GetDescription() }
-                    ));
+                    return NotFound(new ResponseApiError(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND));
 
                 if (bank != null)
                 {
                     if (card.BankId != bank.BankId)
-                        return NotFound(new ResponseApiError(
-                            new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK.GetDescription() }
-                        ));
+                        return NotFound(new ResponseApiError(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK));
                 }
                 else
                 {
@@ -431,9 +391,7 @@ public class PaymentService : Controller, IPaymentService
                         : null;
 
                     if (existingUserBank == null || card.BankId != existingUserBank.BankId)
-                        return NotFound(new ResponseApiError(
-                            new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK.GetDescription() }
-                        ));
+                        return NotFound(new ResponseApiError(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK));
                 }
 
                 effectiveCardId = card.Id;
@@ -445,9 +403,7 @@ public class PaymentService : Controller, IPaymentService
         {
             var transactionType = await _transactionTypeModel.GetTransactionTypeByIdAsync((int)request.TransactionType.Value);
             if (transactionType == null)
-                return NotFound(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_TYPE_NOT_FOUND.GetDescription() }
-                ));
+                return NotFound(new ResponseApiError(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_TYPE_NOT_FOUND));
 
             effectiveTransactionTypeId = transactionType.Id;
         }
@@ -457,9 +413,7 @@ public class PaymentService : Controller, IPaymentService
         {
             var transactionStatus = await _transactionStatusModel.GetTransactionStatusByIdAsync((int)request.TransactionStatus.Value);
             if (transactionStatus == null)
-                return NotFound(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_STATUS_NOT_FOUND.GetDescription() }
-                ));
+                return NotFound(new ResponseApiError(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_STATUS_NOT_FOUND));
 
             effectiveTransactionStatusId = transactionStatus.Id;
         }
@@ -475,9 +429,7 @@ public class PaymentService : Controller, IPaymentService
             {
                 var scheduler = await _schedulerTypeModel.GetSchedulerTypeAsync((int)request.Scheduler.Value);
                 if (scheduler == null)
-                    return NotFound(new ResponseApiError(
-                        new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SCHEDULER_NOT_FOUND.GetDescription() }
-                    ));
+                    return NotFound(new ResponseApiError(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SCHEDULER_NOT_FOUND));
 
                 effectiveSchedulerId = scheduler.Id;
             }
@@ -488,9 +440,7 @@ public class PaymentService : Controller, IPaymentService
         {
             var category = await _categoryModel.GetCategoryValidByNameAndUserId(request.CategoryName.Trim(), user.Id);
             if (category == null)
-                return NotFound(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_CATEGORY_NOT_FOUND.GetDescription() }
-                ));
+                return NotFound(new ResponseApiError(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_CATEGORY_NOT_FOUND));
 
             effectiveCategoryId = category.Id;
         }
@@ -501,9 +451,7 @@ public class PaymentService : Controller, IPaymentService
         {
             effectiveSituation = await _transactionSituationModel.GetTransactionSituationByIdAsync((int)request.TransactionSituation);
             if (effectiveSituation == null)
-                return NotFound(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SITUATION_NOT_FOUND.GetDescription() }
-                ));
+                return NotFound(new ResponseApiError(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SITUATION_NOT_FOUND));
 
             effectiveSituationId = effectiveSituation.Id;
         }
@@ -513,9 +461,7 @@ public class PaymentService : Controller, IPaymentService
         {
             effectiveSituation ??= await _transactionSituationModel.GetTransactionSituationByIdAsync(effectiveSituationId);
             if (effectiveSituation == null)
-                return NotFound(new ResponseApiError(
-                    new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SITUATION_NOT_FOUND.GetDescription() }
-                ));
+                return NotFound(new ResponseApiError(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_SITUATION_NOT_FOUND));
 
             decimal magnitude = Math.Abs(request.Amount ?? existingTransaction.Amount);
             effectiveAmount = effectiveSituation.Name == EnumTransactionSituation.SAIDA.GetDescription()
@@ -543,12 +489,11 @@ public class PaymentService : Controller, IPaymentService
             effectiveSituationId
         );
         if (!updated)
-            return BadRequest(new ResponseApiError(
-                new List<string>() { EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NOT_UPDATED.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NOT_UPDATED));
 
         return Ok(new ResponseApiSucess(
-            new PatchPaymentTransactionResponse(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_200_UPDATED)
+            new PatchPaymentTransactionResponse(EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_200_UPDATED),
+            EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_200_UPDATED
         ));
     }
 
@@ -561,35 +506,26 @@ public class PaymentService : Controller, IPaymentService
     {
         var validatorResult = await new DeletePaymentTransactionValidatorAsync().ValidateAsync(request);
         if (!validatorResult.IsValid)
-            return BadRequest(
-                new ResponseApiError(validatorResult.Errors.Select(x => x.ErrorMessage).ToList())
-            );
+            return BadRequest(new ResponseApiError(validatorResult.Errors));
 
         var user = await _userModel.GetUserByEmailAsync(request.GetEmail());
         if (user == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_NOT_FOUND));
 
         var existingTransaction = await _transactionModel.GetPaymentTransactionByIdAndUserIdAsync(request.Id, user.Id);
         if (existingTransaction == null)
-            return NotFound(new ResponseApiError(
-                new List<string>() { EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_NOT_FOUND.GetDescription() }
-            ));
+            return NotFound(new ResponseApiError(EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_404_TRANSACTION_NOT_FOUND));
 
         if (existingTransaction.TransactionStatusId == (int)EnumTransactionStatus.CANCELADO)
-            return BadRequest(new ResponseApiError(
-                new List<string>() { EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_ALREADY_CANCELLED.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_ALREADY_CANCELLED));
 
         bool cancelled = await _transactionModel.CancelPaymentTransactionAsync(existingTransaction.Id, user.Id);
         if (!cancelled)
-            return BadRequest(new ResponseApiError(
-                new List<string>() { EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NOT_DELETED.GetDescription() }
-            ));
+            return BadRequest(new ResponseApiError(EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_400_NOT_DELETED));
 
         return Ok(new ResponseApiSucess(
-            new DeletePaymentTransactionResponse(EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_200_DELETED)
+            new DeletePaymentTransactionResponse(EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_200_DELETED),
+            EnumErrosApi.DELETEPAYMENTTRANSACTIONASYNC_CORESERVICE_200_DELETED
         ));
     }
 }

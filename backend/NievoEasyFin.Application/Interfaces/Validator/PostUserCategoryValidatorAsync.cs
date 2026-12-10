@@ -10,25 +10,25 @@ namespace NievoEasyFin.Application.Interfaces.Validator
         {
             RuleFor(x => x.GetEmail())
                 .NotEmpty()
-                    .WithErrorCode(EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_400_EMPTY_EMAIL.ToString())
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_400_EMPTY_EMAIL).ToString())
                 .EmailAddress()
-                    .WithErrorCode(EnumErrosApi.POSTUSERGOALASYNC_CORESERVICE_400_INVALID_EMAIL.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_400_INVALID_EMAIL).ToString());
 
             RuleFor(x => x.Name)
                 .NotEmpty()
-                    .WithErrorCode(EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_400_EMPTY_NAME.ToString())
-                .Must(x => x.Length > 1 && x.Length < 100)
-                    .WithErrorCode(EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_400_INVALID_NAME.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_400_EMPTY_NAME).ToString())
+                .Must(x => x != null && x.Length > 1 && x.Length < 100)
+                    .WithErrorCode(((int)EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_400_INVALID_NAME).ToString());
 
             RuleFor(x => x.Goal)
                 .GreaterThan(0)
                 .When(x => x.Goal != null)
-                .WithErrorCode(EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_400_INVALID_GOAL.ToString());
+                .WithErrorCode(((int)EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_400_INVALID_GOAL).ToString());
 
             RuleFor(x => x.ParentCategory)
                 .GreaterThan(0)
                 .When(x => x.ParentCategory != null)
-                .WithErrorCode(EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_400_INVALID_PARENTCATEGORY.ToString());
+                .WithErrorCode(((int)EnumErrosApi.POSTUSERCATEGORYASYNC_CORESERVICE_400_INVALID_PARENTCATEGORY).ToString());
         }
     }
 }

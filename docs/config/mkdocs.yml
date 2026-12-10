@@ -19,6 +19,7 @@ nav:
     - Arquitetura e Componentes: content/Frontend/intro.md
   - APIs e Integrações:
     - Visão Geral e Kong Gateway: content/ApiIntegracoes/intro.md
+    - Envelopes de Resposta e Pipeline Global (Enum ID): content/ApiIntegracoes/padrao_respostas_enum_id.md
     - Endpoints de Autenticação (Auth): content/ApiIntegracoes/auth_endpoints.md
     - Endpoints de Contas, Cartões e Metas (Core): content/ApiIntegracoes/core_endpoints.md
   - Procedimentos Operacionais:

@@ -3,9 +3,11 @@
 O microsserviço `NievoEasyFin.Auth` (Porta interna `8081`, rota de entrada Kong `/api/auth`) gerencia todo o ciclo de vida da identidade do usuário, tokens JWT, termos de uso e recuperação de credenciais.
 
 Em conformidade com os princípios **SOLID** (Princípio da Responsabilidade Única - *SRP* e Princípio da Segregação de Interfaces - *ISP*) e padrões **RESTful**, as responsabilidades foram organizadas entre:
-- **`UsersController`** (`/api/public/v1/Users`): Consome `IUsersService` para criação de usuários (tradicional e SSO) e fluxo de redefinição de senha (`password-reset`).
+- **`UsersController`** (`/api/public/v1/Users`): Consome `IAuthUserService` para criação de usuários (tradicional e SSO) e fluxo de redefinição de senha (`password-reset`).
 - **`AuthenticatorController`** (`/api/public/v1/Authenticator`): Consome `IAuthenticatorService` para operações de autenticação de sessão (`singin`), validação de e-mail por PIN e consulta aos termos de uso vigentes.
 - **`HealthCheckController`** (`/api/admin/v1/HealthCheck`): Endpoints administrativos de verificação de nós de banco de dados, cache Redis e serviço SMTP.
+
+> **Padronização de Envelopes e `EnumErrosApi`:** Todos os endpoints deste serviço retornam `ResponseApiSucess` (`{ "success": true, "data": ..., "code": [<enumId>] }`) ou `ResponseApiError` (`{ "error": true, "messages": [...], "errors": N, "code": [<enumId>, ...] }`). Falhas globais de model binding (`356`), validação sem mapeamento (`357`), autenticação JWT (`358`), autorização (`359`) e exceções internas (`360`) são padronizadas via `ApiResponsePipelineExtensions` (detalhes em [Envelopes de Resposta e Pipeline Global](padrao_respostas_enum_id.md)).
 
 ---
 
@@ -27,15 +29,15 @@ Cria uma nova conta de usuário tradicional por e-mail e senha.
   }
   ```
 - **Respostas:**
-  - `201 Created`: Usuário criado com sucesso (Status: `INVALID` / Aguardando confirmação por PIN).
+  - `201 Created`: Usuário criado com sucesso (`13` — `POSTCREATEUSERASYNC_AUTHSERVICE_201_CREATED`; Status: `INVALID` / Aguardando confirmação por PIN).
     ```json
     {
-      "sucess": true,
-      "data": "Usuário criado com sucesso. Verifique seu e-mail."
+      "success": true,
+      "data": "User created with sucess",
+      "code": [13]
     }
     ```
-  - `400 Bad Request`: Erro de validação de campos, senha fraca, e-mail já existente ou recusa dos termos (`accept_terms: false`).
-  - `409 Conflict`: E-mail já cadastrado e ativado no sistema.
+  - `400 Bad Request`: Erro de validação de campos (`0`–`5`, `7`–`10`), e-mail já existente (`6`), e-mail pendente de validação (`12`) ou erro ao registrar aceite de termos (`11`), retornados em `ResponseApiError` com `messages` e `code` alinhados.
 
 ---
 
@@ -52,9 +54,9 @@ Cria ou vincula uma conta de usuário utilizando login social (Google OAuth, map
   }
   ```
 - **Respostas:**
-  - `201 Created`: Novo usuário criado via SSO com status `ACTIVE` e vínculo salvo em `journey.user_provider_sso`.
-  - `200 OK`: Usuário SSO já existente no sistema.
-  - `400 Bad Request`: Token do provedor inválido, provedor inativo ou termos não aceitos.
+  - `201 Created`: Novo usuário criado via SSO com status `ACTIVE` e vínculo salvo em `journey.user_provider_sso` (`25` — `POSTCREATEUSERSSOASYNC_AUTHSERVICE_201_CREATED`).
+  - `200 OK`: Usuário SSO já existente no sistema (`24` — `POSTCREATEUSERSSOASYNC_AUTHSERVICE_200_USER_ALREADY_EXISTS`).
+  - `400 Bad Request`: Erros de validação (`14`, `18`–`21`, `23`), provedor não configurado/inativo (multi-código `[15, 16]`), resposta inválida do provedor (`17`) ou falha no registro de termos (`22`).
 
 ---
 
@@ -68,8 +70,9 @@ Inicia o processo de recuperação de conta solicitando um PIN numérico de 6 d�
   }
   ```
 - **Respostas:**
-  - `200 OK`: PIN gerado e armazenado em cache Redis (`reset_password:{email}`), enviado por e-mail via SMTP.
-  - `400 Bad Request`: E-mail inválido ou usuário não localizado.
+  - `201 Created`: PIN gerado e armazenado em cache Redis (`reset_password:{email}`), enviado por e-mail via SMTP (`43` — `POSTRESETPASSWORDASYNC_AUTHSERVICE_201_USER_TOKEN`).
+  - `400 Bad Request`: E-mail vazio ou inválido (`39` — `INVALID_EMAIL`, `40` — `EMAIL_NULL_OR_EMPTY`).
+  - `404 Not Found`: Usuário não localizado (`41` — `POSTRESETPASSWORDASYNC_AUTHSERVICE_404_USER_NOT_FOUNND`) ou token ainda ativo em cache (`42` — `POSTRESETPASSWORDASYNC_AUTHSERVICE_400_USER_TOKEN_FOUND_IN_CACHE`).
 
 ---
 
@@ -85,8 +88,9 @@ Conclui a redefinição de senha informando o PIN recebido por e-mail e a nova s
   }
   ```
 - **Respostas:**
-  - `200 OK`: Senha atualizada com sucesso no PostgreSQL (`user_details.user`).
-  - `400 Bad Request`: PIN inválido, expirado ou senha que não atende aos requisitos de segurança.
+  - `200 OK`: Senha atualizada com sucesso no PostgreSQL (`user_details.user`) (`56` — `PATCHRESETPASSWORDASYNC_AUTHSERVICE_200_PASSWORD_CHANGED`).
+  - `400 Bad Request`: Validação de campos (`44`, `45`, `47`, `51`–`53`), PIN inválido (`49`), senha igual à atual (`54`) ou falha na atualização (`55`).
+  - `404 Not Found`: Usuário não localizado (`46` — `USER_NOT_FOUND`) ou token ausente/expirado no cache (`48` — `USER_TOKEN_NOT_FOUND_IN_CACHE`).
 
 ---
 
@@ -103,17 +107,18 @@ Realiza a autenticação de um usuário tradicional (e-mail e senha).
   }
   ```
 - **Respostas:**
-  - `200 OK`: Retorna o Token JWT assinado para autorização nas chamadas subsequentes.
+  - `200 OK`: Retorna o Token JWT assinado dentro de `ResponseApiSucess` (`326` — `POSTLOGINUSERASYNC_AUTHSERVICE_200_SUCCESS`).
     ```json
     {
-      "sucess": true,
+      "success": true,
       "data": {
-        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
-        "expires_in": 86400
-      }
+        "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+      },
+      "code": [326]
     }
     ```
-  - `400 Bad Request`: Credenciais incorretas ou e-mail pendente de validação.
+  - `400 Bad Request`: Campos obrigatórios vazios (`26`, `27`) ou senha incorreta (`30` — `POSTLOGINUSERASYNC_AUTHSERVICE_400_WRONG_PASSWORD`).
+  - `404 Not Found`: Usuário não localizado, bloqueado ou e-mail pendente de validação (multi-código `[28, 29]` — `USER_NOT_FOUND`, `USER_BLOCKED`).
 
 ---
 
@@ -128,8 +133,8 @@ Realiza o login de usuário via SSO Google.
   }
   ```
 - **Respostas:**
-  - `200 OK`: Retorna o Token JWT.
-  - `400 Bad Request`: Falha na autenticação junto ao provedor.
+  - `200 OK`: Retorna o Token JWT dentro de `ResponseApiSucess` (`327` — `POSTLOGINUSERSSOASYNC_AUTHSERVICE_200_SUCCESS`).
+  - `400 Bad Request`: Validação (`37`, `38`), provedor não configurado/inativo (multi-código `[34, 35]`), erro na resposta do provedor (`36`), vínculo SSO inexistente (`31`) ou usuário bloqueado/não encontrado (multi-código `[32, 33]`).
 
 ---
 
@@ -144,8 +149,9 @@ Confirma a ativação da conta do usuário informando o PIN de 6 dígitos enviad
   }
   ```
 - **Respostas:**
-  - `200 OK`: Conta ativada com sucesso (`status_id = 2`).
-  - `400 Bad Request`: PIN incorreto ou expirado.
+  - `200 OK`: Conta ativada com sucesso (`status_id = 2`) (`64` — `POSTVALIDATEEMAILASYNC_AUTHSERVICE_200_USER_VALIDATED`).
+  - `400 Bad Request`: Validação (`57`–`59`), conta já validada/bloqueada (`61`), PIN divergente (`63`) ou erro ao atualizar status (`65`).
+  - `404 Not Found`: Usuário não encontrado (`60`) ou token não localizado no cache (`62`).
 
 ---
 
@@ -159,8 +165,9 @@ Solicita o reenvio do e-mail de ativação de conta com um novo PIN temporário.
   }
   ```
 - **Respostas:**
-  - `200 OK`: E-mail de validação reenviado.
-  - `400 Bad Request`: E-mail não localizado.
+  - `200 OK`: E-mail de validação reenviado com novo PIN (`71` — `POSTVALIDATEEMAILSENDASYNC_AUTHSERVICE_200_TOKEN_CREATED`).
+  - `400 Bad Request`: E-mail vazio/inválido (`66`, `67`), usuário já validado/bloqueado (`69`) ou token já ativo em cache (`70`).
+  - `404 Not Found`: Usuário não localizado (`68` — `POSTVALIDATEEMAILSENDASYNC_AUTHSERVICE_404_USER_NOT_FOUND`).
 
 ---
 
@@ -168,18 +175,28 @@ Solicita o reenvio do e-mail de ativação de conta com um novo PIN temporário.
 Retorna o Termo de Uso ativo vigente para exibição na tela de cadastro.
 
 - **Respostas:**
-  - `200 OK`: Retorna os dados do termo (`title`, `description`, `content`, `version`, `code`).
+  - `200 OK`: Retorna `ResponseApiSucess` com `AcceptTermsViews` (`title`, `description`, `content`, `version`, `code`) e `code: [328]` (`GETACCEPTTERMSASYNC_AUTHSERVICE_200_SUCCESS`).
+  - `400 Bad Request`: Termo de cadastro vigente não encontrado (`72` — `GETACCEPTTERMSASYNC_AUTHSERVICE_400_TERMS_NOT_FOUND`).
 
 ---
 
 ## 🛠️ 3. Endpoints Administrativos (`/api/admin/v1/HealthCheck`)
+
+Todos os endpoints administrativos de verificação de saúde retornam os envelopes padronizados `ResponseApiSucess` e `ResponseApiError` com códigos dedicados da região `#region HealthCheck` (`343..350`). Rotas anotadas com `[Authorize]` retornam `401 Unauthorized` (`358`) ou `403 Forbidden` (`359`) via `ApiResponsePipelineExtensions` quando o token JWT falha.
 
 ### 10. `GET /api/admin/v1/HealthCheck`
 Verifica a saúde básica do microsserviço de autenticação.
 
 - **Autorização:** Livre (`[AllowAnonymous]`).
 - **Respostas:**
-  - `200 OK`: Retorna `{"message": "Alive"}`.
+  - `200 OK`: Retorna `ResponseApiSucess` com `code: [343]` (`HEALTHCHECK_AUTHSERVICE_200_ALIVE`).
+    ```json
+    {
+      "success": true,
+      "data": { "message": "Alive" },
+      "code": [343]
+    }
+    ```
 
 ---
 
@@ -188,8 +205,9 @@ Valida conectividade com o nó Master do PostgreSQL (`AuthOrigin`).
 
 - **Headers:** `Authorization: Bearer <token_jwt>`
 - **Respostas:**
-  - `200 OK`: Retorna `{"test_mainNode": 1}`.
-  - `400 Bad Request`: Falha na conexão com nó principal.
+  - `200 OK`: Retorna `ResponseApiSucess` com `{"test_mainNode": 1}` e `code: [344]` (`HEALTHCHECK_AUTHSERVICE_200_PGSQL_MAIN_NODE_OK`).
+  - `400 Bad Request`: Falha na consulta ao nó principal (`ResponseApiError` com `code: [345]` — `HEALTHCHECK_AUTHSERVICE_400_PGSQL_MAIN_NODE_UNAVAILABLE`).
+  - `401 Unauthorized` / `403 Forbidden`: Falha JWT (`358` / `359`).
 
 ---
 
@@ -198,8 +216,9 @@ Valida conectividade com o nó Réplica do PostgreSQL (`AuthReplica`).
 
 - **Headers:** `Authorization: Bearer <token_jwt>`
 - **Respostas:**
-  - `200 OK`: Retorna `{"test_replicaNode": 1}`.
-  - `400 Bad Request`: Falha na conexão com réplica de leitura.
+  - `200 OK`: Retorna `ResponseApiSucess` com `{"test_replicaNode": 1}` e `code: [346]` (`HEALTHCHECK_AUTHSERVICE_200_PGSQL_REPLICA_NODE_OK`).
+  - `400 Bad Request`: Falha na consulta à réplica de leitura (`ResponseApiError` com `code: [347]` — `HEALTHCHECK_AUTHSERVICE_400_PGSQL_REPLICA_NODE_UNAVAILABLE`).
+  - `401 Unauthorized` / `403 Forbidden`: Falha JWT (`358` / `359`).
 
 ---
 
@@ -208,8 +227,9 @@ Valida gravação e leitura no cache Redis (`AuthDbCacheService`).
 
 - **Headers:** `Authorization: Bearer <token_jwt>`
 - **Respostas:**
-  - `200 OK`: Cache operacional.
-  - `400 Bad Request`: Falha de comunicação com o Redis.
+  - `200 OK`: Cache operacional (`ResponseApiSucess` com `code: [348]` — `HEALTHCHECK_AUTHSERVICE_200_CACHE_MAIN_NODE_OK`).
+  - `400 Bad Request`: Falha de comunicação com o Redis (`ResponseApiError` com `code: [349]` — `HEALTHCHECK_AUTHSERVICE_400_CACHE_MAIN_NODE_UNAVAILABLE`).
+  - `401 Unauthorized` / `403 Forbidden`: Falha JWT (`358` / `359`).
 
 ---
 
@@ -219,4 +239,58 @@ Dispara teste de envio de e-mail através do serviço SMTP configurado (`SmtpMod
 - **Headers:** `Authorization: Bearer <token_jwt>`
 - **Corpo da Requisição:** `"Joe.Black@example.com"`
 - **Respostas:**
-  - `200 OK`: Requisição de disparo enviada.
+  - `200 OK`: Requisição de disparo enviada (`ResponseApiSucess` com `data: "Test email sent successfully."` e `code: [350]` — `HEALTHCHECK_AUTHSERVICE_200_SMTP_SENT`).
+  - `400 Bad Request`: Payload inválido no model binding (`356` — `API_400_INVALID_REQUEST_MODEL`).
+  - `401 Unauthorized` / `403 Forbidden`: Falha JWT (`358` / `359`).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Ops as Operador / Monitoramento
+    box ASP.NET Core Pipeline (Auth)
+        participant JwtMw as JwtBearer Middleware
+        participant Controller as HealthCheckController (Auth)
+    end
+    box Infraestrutura Auth
+        participant PG as PostgreSQL (AuthOrigin / AuthReplica)
+        participant Redis as AuthDbCacheService (Redis)
+        participant Smtp as SmtpModel (SMTP)
+    end
+
+    alt GET /api/admin/v1/HealthCheck (AllowAnonymous)
+        Ops ->>+ Controller: GET /api/admin/v1/HealthCheck
+        Controller -->>- Ops: 200 OK (ResponseApiSucess code [343])
+    else Rotas Protegidas (Authorize)
+        Ops ->>+ JwtMw: GET pgsql / cache ou POST smtp (Bearer JWT)
+        alt Token Ausente ou Inválido
+            JwtMw -->> Ops: 401 Unauthorized (ResponseApiError code [358])
+        else Acesso Negado
+            JwtMw -->> Ops: 403 Forbidden (ResponseApiError code [359])
+        else Token Válido
+            JwtMw ->>+ Controller: Encaminha requisição administrativa
+            alt Verificação PGSQL Main ou Replica
+                Controller ->>+ PG: SELECT 1 (Dapper)
+                PG -->>- Controller: dataFrame ou null
+                alt Nó Disponível
+                    Controller -->> Ops: 200 OK (ResponseApiSucess code [344] ou [346])
+                else Nó Indisponível
+                    Controller -->> Ops: 400 Bad Request (ResponseApiError code [345] ou [347])
+                end
+            else Verificação Redis Cache
+                Controller ->>+ Redis: TestCacheServiceAsync("test", "example")
+                Redis -->>- Controller: resultado ou null
+                alt Cache Disponível
+                    Controller -->> Ops: 200 OK (ResponseApiSucess code [348])
+                else Cache Indisponível
+                    Controller -->> Ops: 400 Bad Request (ResponseApiError code [349])
+                end
+            else Teste SMTP (POST /smtp)
+                Controller ->>+ Smtp: TestSendEmailAsync(email)
+                Smtp -->>- Controller: Envio concluído
+                Controller -->> Ops: 200 OK (ResponseApiSucess code [350])
+            end
+            deactivate Controller
+        end
+        deactivate JwtMw
+    end
+```

@@ -16,13 +16,13 @@ namespace NievoEasyFin.Application.Interfaces.Validator
         {
             RuleFor(x => x.Name)
                 .NotEmpty()
-                    .WithErrorCode(EnumErrosApi.POSTACCOUNTSBANKS_CORESERVICE_400_EMPTY_NAME.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.POSTACCOUNTSBANKS_CORESERVICE_400_EMPTY_NAME).ToString());
 
             RuleFor(x => (int)x.BankType)
                 .NotEmpty()
-                    .WithErrorCode(EnumErrosApi.POSTACCOUNTSBANKS_CORESERVICE_400_EMPTY_BANKTYPE.ToString())
+                    .WithErrorCode(((int)EnumErrosApi.POSTACCOUNTSBANKS_CORESERVICE_400_EMPTY_BANKTYPE).ToString())
                 .GreaterThanOrEqualTo(1)
-                    .WithErrorCode(EnumErrosApi.POSTACCOUNTSBANKS_CORESERVICE_400_LESS_THAN_0_BANKTYPE.ToString());
+                    .WithErrorCode(((int)EnumErrosApi.POSTACCOUNTSBANKS_CORESERVICE_400_LESS_THAN_0_BANKTYPE).ToString());
         }
     }
 }

@@ -41,6 +41,9 @@ public class PostValidateEmailAsyncTest : AuthenticatorServiceTestBase
         var notFound = (NotFoundObjectResult)result;
         var response = (ResponseApiError)notFound.Value!;
         response.Messages.Should().Contain(e => e.Contains("not have an account") || e.Contains("email is incorrect"));
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_404_USER_NOT_FOUND);
+        LogTestResult(nameof(PostValidateEmailAsync_WhenUserNotFound_ReturnsNotFound), result, passed: true);
     }
 
     [Fact(DisplayName = "PostValidateEmailAsync: When user already active, returns BadRequest")]
@@ -67,6 +70,9 @@ public class PostValidateEmailAsyncTest : AuthenticatorServiceTestBase
         var badRequest = (BadRequestObjectResult)result;
         var response = (ResponseApiError)badRequest.Value!;
         response.Messages.Should().Contain(e => e.Contains("already been validated") || e.Contains("blocked"));
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_404_USER_BLOCKED_OR_VALIDATED);
+        LogTestResult(nameof(PostValidateEmailAsync_WhenUserAlreadyActive_ReturnsBadRequest), result, passed: true);
     }
 
     [Fact(DisplayName = "PostValidateEmailAsync: When token not found in cache, returns NotFound")]
@@ -99,6 +105,9 @@ public class PostValidateEmailAsyncTest : AuthenticatorServiceTestBase
         var notFound = (NotFoundObjectResult)result;
         var response = (ResponseApiError)notFound.Value!;
         response.Messages.Should().Contain(e => e.Contains("found one token") || e.Contains("not possible"));
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_404_TOKEN_NOTFOUND_IN_CACHE);
+        LogTestResult(nameof(PostValidateEmailAsync_WhenTokenNotFoundInCache_ReturnsNotFound), result, passed: true);
     }
 
     [Fact(DisplayName = "PostValidateEmailAsync: When token mismatch, returns BadRequest")]
@@ -134,6 +143,9 @@ public class PostValidateEmailAsyncTest : AuthenticatorServiceTestBase
         var badRequest = (BadRequestObjectResult)result;
         var response = (ResponseApiError)badRequest.Value!;
         response.Messages.Should().Contain(e => e.Contains("does not match") || e.Contains("try again"));
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_404_WRONG_TOKEN);
+        LogTestResult(nameof(PostValidateEmailAsync_WhenTokenMismatch_ReturnsBadRequest), result, passed: true);
     }
     #endregion
 
@@ -182,10 +194,12 @@ public class PostValidateEmailAsyncTest : AuthenticatorServiceTestBase
 
         result.Should().BeOfType<OkObjectResult>();
         var okResult = (OkObjectResult)result;
-        okResult.Value.Should().BeOfType<ResponseApiSucess>();
+        var successResponse = okResult.Value.Should().BeOfType<ResponseApiSucess>().Subject;
+        successResponse.Code.Should().Equal((int)EnumErrosApi.POSTVALIDATEEMAILASYNC_AUTHSERVICE_200_USER_VALIDATED);
 
         var updatedUser = await replica.Users.AsNoTracking().FirstAsync(u => u.Id == user.Id);
         updatedUser.StatusId.Should().Be((int)EnumUserStatus.ACTIVE);
+        LogTestResult(nameof(PostValidateEmailAsync_WithValidToken_ReturnsOkAndActivatesUser), result, passed: true);
     }
     #endregion
 }

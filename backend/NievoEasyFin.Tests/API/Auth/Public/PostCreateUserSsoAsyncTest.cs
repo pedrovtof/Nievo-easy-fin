@@ -2,6 +2,7 @@ using NievoEasyFin.Tests.Mocks.Helpers;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using NievoEasyFin.Application.Interfaces.Enum;
 using NievoEasyFin.Application.Interfaces.Request;
 using NievoEasyFin.Application.Interfaces.Response;
 using NievoEasyFin.Tests.Mocks.Database;
@@ -72,9 +73,10 @@ public class PostCreateUserSsoAsyncTest : UsersServiceTestBase
         // Assert
         result.Should().BeOfType<OkObjectResult>();
         var okResult = (OkObjectResult)result;
-        okResult.Value.Should().BeOfType<ResponseApiSucess>();
+        var successResponse = okResult.Value.Should().BeOfType<ResponseApiSucess>().Subject;
+        successResponse.Code.Should().Equal((int)EnumErrosApi.POSTCREATEUSERSSOASYNC_AUTHSERVICE_200_USER_ALREADY_EXISTS);
 
-        Output.WriteLine("Validation passed: returned Ok for existing SSO user");
+        LogTestResult(nameof(PostCreateUserSsoAsync_WhenUserAlreadyExists_ReturnsOk), result, passed: true);
     }
 
     [Fact(DisplayName = "PostCreateUserSsoAsync: When new user returns Created")]
@@ -136,7 +138,8 @@ public class PostCreateUserSsoAsyncTest : UsersServiceTestBase
         result.Should().BeOfType<ObjectResult>();
         var objectResult = (ObjectResult)result;
         objectResult.StatusCode.Should().Be(201);
-        objectResult.Value.Should().BeOfType<ResponseApiSucess>();
+        var successResponse = objectResult.Value.Should().BeOfType<ResponseApiSucess>().Subject;
+        successResponse.Code.Should().Equal((int)EnumErrosApi.POSTCREATEUSERSSOASYNC_AUTHSERVICE_201_CREATED);
 
         var userInDb = await authReplica.Users.FirstOrDefaultAsync(u => u.Email == userEmail);
         userInDb.Should().NotBeNull();
@@ -145,7 +148,7 @@ public class PostCreateUserSsoAsyncTest : UsersServiceTestBase
         var ssoLink = await authReplica.UserProvider.FirstOrDefaultAsync(ups => ups.Sub == subId && ups.UserId == userInDb.Id);
         ssoLink.Should().NotBeNull();
 
-        Output.WriteLine("Validation passed: returned Created for new SSO user");
+        LogTestResult(nameof(PostCreateUserSsoAsync_WhenNewUser_ReturnsCreated), result, passed: true);
     }
 
     #endregion
@@ -177,8 +180,13 @@ public class PostCreateUserSsoAsyncTest : UsersServiceTestBase
         var badRequest = (BadRequestObjectResult)result;
         var response = (ResponseApiError)badRequest.Value!;
         response.Messages.Should().Contain(e => e.Contains("unknown") || e.Contains("not configured") || e.Contains("não configurado"));
+        response.Errors.Should().Be(2);
+        response.Code.Should().Equal(
+            (int)EnumErrosApi.POSTCREATEUSERSSOASYNC_AUTHSERVICE_400_PROVIDER_NOT_CONFIGURED,
+            (int)EnumErrosApi.POSTCREATEUSERSSOASYNC_AUTHSERVICE_400_PROVIDER_INACTIVE
+        );
 
-        Output.WriteLine("Validation passed: returned BadRequest for unknown provider");
+        LogTestResult(nameof(PostCreateUserSsoAsync_WhenProviderNotFound_ReturnsBadRequest), result, passed: true);
     }
 
     [Fact(DisplayName = "PostCreateUserSsoAsync: When terms not accepted returns BadRequest")]
@@ -206,8 +214,10 @@ public class PostCreateUserSsoAsyncTest : UsersServiceTestBase
         var badRequest = (BadRequestObjectResult)result;
         var response = (ResponseApiError)badRequest.Value!;
         response.Messages.Should().NotBeEmpty();
+        response.Errors.Should().Be(response.Messages.Count);
+        response.Code.Should().Equal((int)EnumErrosApi.POSTCREATEUSERSSOASYNC_AUTHSERVICE_400_TERMS_NOT_ACCEPTED);
 
-        Output.WriteLine("Validation passed: returned BadRequest when terms not accepted");
+        LogTestResult(nameof(PostCreateUserSsoAsync_WhenTermsNotAccepted_ReturnsBadRequest), result, passed: true);
     }
 
     [Fact(DisplayName = "PostCreateUserSsoAsync: When host is empty returns BadRequest")]
@@ -231,8 +241,11 @@ public class PostCreateUserSsoAsyncTest : UsersServiceTestBase
         var result = await service.PostCreateUserSsoAsync(request);
 
         // Assert
-        result.Should().BeOfType<BadRequestObjectResult>();
-        Output.WriteLine("Validation passed: returned BadRequest for empty host");
+        var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
+        var response = badRequest.Value.Should().BeOfType<ResponseApiError>().Subject;
+        response.Errors.Should().Be(response.Messages.Count);
+        response.Code.Should().Equal((int)EnumErrosApi.POSTCREATEUSERSSOASYNC_AUTHSERVICE_400_HOST_NULL_OR_EMPTY);
+        LogTestResult(nameof(PostCreateUserSsoAsync_WhenHostIsEmpty_ReturnsBadRequest), result, passed: true);
     }
 
     [Fact(DisplayName = "PostCreateUserSsoAsync: When UserAgent is empty returns BadRequest")]
@@ -256,8 +269,11 @@ public class PostCreateUserSsoAsyncTest : UsersServiceTestBase
         var result = await service.PostCreateUserSsoAsync(request);
 
         // Assert
-        result.Should().BeOfType<BadRequestObjectResult>();
-        Output.WriteLine("Validation passed: returned BadRequest for empty UserAgent");
+        var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
+        var response = badRequest.Value.Should().BeOfType<ResponseApiError>().Subject;
+        response.Errors.Should().Be(response.Messages.Count);
+        response.Code.Should().Equal((int)EnumErrosApi.POSTCREATEUSERSSOASYNC_AUTHSERVICE_400_USER_AGENT_NULL_OR_EMPTY);
+        LogTestResult(nameof(PostCreateUserSsoAsync_WhenUserAgentIsEmpty_ReturnsBadRequest), result, passed: true);
     }
 
     #endregion

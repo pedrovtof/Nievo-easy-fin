@@ -38,7 +38,7 @@ public class GetUserDetailsAsyncTest : AccountsTestBase
             Phone = 119888877,
             UserStatus = "ACTIVE"
         };
-        var okResult = BuildOk(new GetUserDetailsResponse(view));
+        var okResult = BuildOk(new GetUserDetailsResponse(view), EnumErrosApi.GETUSERDETAILSASYNC_CORESERVICE_200_SUCCESS);
 
         MockService.GetUserDetails(Arg.Any<GetUserDetailsRequest>())
                    .Returns(Task.FromResult<IActionResult>(okResult));
@@ -52,12 +52,13 @@ public class GetUserDetailsAsyncTest : AccountsTestBase
         // Assert
         var objectResult = result.Should().BeOfType<OkObjectResult>().Subject;
         var apiSuccess = objectResult.Value.Should().BeOfType<ResponseApiSucess>().Subject;
+        apiSuccess.Code.Should().Equal((int)EnumErrosApi.GETUSERDETAILSASYNC_CORESERVICE_200_SUCCESS);
         var data = apiSuccess.Data.Should().BeOfType<GetUserDetailsResponse>().Subject;
         data.Name.Should().Be(view.Name);
         data.Email.Should().Be(view.Email);
         data.Phone.Should().Be(view.Phone);
         data.UserStatus.Should().Be(view.UserStatus);
-        Output.WriteLine("\n Validated success on GetUserDetails \n");
+        LogTestResult(nameof(GetUserDetailsAsync_ValidRequest_ReturnsOk), result, passed: true);
     }
 
     #endregion
@@ -94,7 +95,9 @@ public class GetUserDetailsAsyncTest : AccountsTestBase
         var responseValue = objectResult.Value.Should().BeOfType<ResponseApiError>().Subject;
 
         responseValue.Messages.Should().Contain(enumError.GetDescription());
-        Output.WriteLine($"\n Validated error: {scenario} ({enumError}) \n");
+        responseValue.Errors.Should().Be(1);
+        responseValue.Code.Should().Equal((int)enumError);
+        LogTestResult($"{nameof(GetUserDetailsAsync_ErrorScenario_ReturnsBadRequest)} ({scenario} / {enumError})", result, passed: true);
     }
 
     /// <summary>
@@ -120,7 +123,9 @@ public class GetUserDetailsAsyncTest : AccountsTestBase
         var responseValue = objectResult.Value.Should().BeOfType<ResponseApiError>().Subject;
 
         responseValue.Messages.Should().Contain(EnumErrosApi.GETUSERDETAILSYASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription());
-        Output.WriteLine("\n Validated 404 NotFound on GetUserDetails \n");
+        responseValue.Errors.Should().Be(1);
+        responseValue.Code.Should().Equal((int)EnumErrosApi.GETUSERDETAILSYASYNC_CORESERVICE_404_USER_NOT_FOUND);
+        LogTestResult(nameof(GetUserDetailsAsync_UserNotFound_ReturnsNotFound), result, passed: true);
     }
 
     #endregion

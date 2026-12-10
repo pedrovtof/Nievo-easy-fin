@@ -2,6 +2,7 @@ using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Moq;
+using NievoEasyFin.Application.Interfaces.Enum;
 using NievoEasyFin.Application.Interfaces.Response;
 using NievoEasyFin.Tests.Mocks.Database;
 using NievoEasyFin.Tests.Mocks.Fakers;
@@ -65,10 +66,13 @@ public class PatchResetPasswordAsyncTest : UsersServiceTestBase
             var error = (ResponseApiError)notFound.Value!;
             throw new Exception($"Patch Password failed with NOT FOUND: {string.Join(", ", error.Messages)}");
         }
-        result.Should().BeOfType<OkObjectResult>();
+        var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
+        var successResponse = okResult.Value.Should().BeOfType<ResponseApiSucess>().Subject;
+        successResponse.Code.Should().Equal((int)EnumErrosApi.PATCHRESETPASSWORDASYNC_AUTHSERVICE_200_PASSWORD_CHANGED);
 
         var updatedUser = await replica.Users.AsNoTracking().FirstAsync(u => u.Id == user.Id);
         updatedUser.Password.Should().NotBe("OldPasswordHash");
+        LogTestResult(nameof(PatchResetPasswordAsync_WithValidToken_ReturnsOk), result, passed: true);
     }
     #endregion
 }

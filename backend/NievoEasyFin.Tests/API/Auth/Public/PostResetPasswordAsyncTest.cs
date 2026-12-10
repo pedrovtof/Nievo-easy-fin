@@ -1,6 +1,7 @@
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
 using Moq;
+using NievoEasyFin.Application.Interfaces.Enum;
 using NievoEasyFin.Application.Interfaces.Response;
 using NievoEasyFin.Tests.Mocks.Database;
 using NievoEasyFin.Tests.Mocks.Fakers;
@@ -61,9 +62,12 @@ public class PostResetPasswordAsyncTest : UsersServiceTestBase
         result.Should().BeOfType<ObjectResult>();
         var objectResult = (ObjectResult)result;
         objectResult.StatusCode.Should().Be(201);
+        var successResponse = objectResult.Value.Should().BeOfType<ResponseApiSucess>().Subject;
+        successResponse.Code.Should().Equal((int)EnumErrosApi.POSTRESETPASSWORDASYNC_AUTHSERVICE_201_USER_TOKEN);
 
         smtpMock.WasResetTokenMailCalled.Should().BeTrue();
         smtpMock.LastEmailSentTo.Should().Be(user.Email);
+        LogTestResult(nameof(PostResetPasswordAsync_WhenUserExists_ReturnsCreated), result, passed: true);
     }
     #endregion
 }

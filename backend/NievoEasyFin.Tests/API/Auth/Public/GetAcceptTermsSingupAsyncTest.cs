@@ -56,6 +56,8 @@ public class GetAcceptTermsSingupAsyncTest : AuthenticatorServiceTestBase
         var okResult = (OkObjectResult)result;
         var response = okResult.Value.Should().BeOfType<ResponseApiSucess>().Subject;
         response.Data.Should().BeOfType<AcceptTermsViews>();
+        response.Code.Should().Equal((int)EnumErrosApi.GETACCEPTTERMSASYNC_AUTHSERVICE_200_SUCCESS);
+        LogTestResult(nameof(GetAcceptTermsSingupAsync_WhenTermsExist_ReturnsOkWithAcceptTermsViews), result, passed: true);
     }
     #endregion
 
@@ -81,6 +83,9 @@ public class GetAcceptTermsSingupAsyncTest : AuthenticatorServiceTestBase
         response.Messages.Should().Contain(
             EnumErrosApi.GETACCEPTTERMSASYNC_AUTHSERVICE_400_TERMS_NOT_FOUND.GetDescription()
         );
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.GETACCEPTTERMSASYNC_AUTHSERVICE_400_TERMS_NOT_FOUND);
+        LogTestResult(nameof(GetAcceptTermsSingupAsync_WhenTermsNotFound_ReturnsBadRequest), result, passed: true);
     }
     #endregion
 }

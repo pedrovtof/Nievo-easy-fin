@@ -33,6 +33,8 @@ public class PutUserCardAsyncTest : AccountsServiceTestBase
         var badRequest = result.Should().BeOfType<BadRequestObjectResult>().Subject;
         var response = badRequest.Value.Should().BeOfType<ResponseApiError>().Subject;
         response.Messages.Should().Contain(EnumErrosApi.PUTUSERCARDASYNC_CORESERVICE_400_EMPTY_EMAIL.GetDescription());
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.PUTUSERCARDASYNC_CORESERVICE_400_EMPTY_EMAIL);
         LogTestResult(nameof(PutUserCard_WhenEmailIsEmpty_ReturnsBadRequest), result, passed: true);
     }
 
@@ -133,6 +135,8 @@ public class PutUserCardAsyncTest : AccountsServiceTestBase
         var notFound = result.Should().BeOfType<NotFoundObjectResult>().Subject;
         var response = notFound.Value.Should().BeOfType<ResponseApiError>().Subject;
         response.Messages.Should().Contain(EnumErrosApi.PUTUSERCARDASYNC_CORESERVICE_404_USER_NOT_FOUND.GetDescription());
+        response.Errors.Should().Be(1);
+        response.Code.Should().Equal((int)EnumErrosApi.PUTUSERCARDASYNC_CORESERVICE_404_USER_NOT_FOUND);
         LogTestResult(nameof(PutUserCard_WhenUserNotFound_ReturnsNotFound), result, passed: true);
     }
 
@@ -315,6 +319,7 @@ public class PutUserCardAsyncTest : AccountsServiceTestBase
 
         var okResult = result.Should().BeOfType<OkObjectResult>().Subject;
         var apiSuccess = okResult.Value.Should().BeOfType<ResponseApiSucess>().Subject;
+        apiSuccess.Code.Should().Equal((int)EnumErrosApi.PUTUSERCARDASYNC_CORESERVICE_200_UPDATED);
         var payload = apiSuccess.Data.Should().BeOfType<PutUserCardResponse>().Subject;
         payload.Code.Should().Be((int)EnumErrosApi.PUTUSERCARDASYNC_CORESERVICE_200_UPDATED);
         payload.Message.Should().Be(EnumErrosApi.PUTUSERCARDASYNC_CORESERVICE_200_UPDATED.GetDescription());

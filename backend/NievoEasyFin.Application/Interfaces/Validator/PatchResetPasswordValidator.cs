@@ -19,20 +19,20 @@ public class PatchResetPasswordValidator : AbstractValidator<PatchResetPasswordR
     {
         RuleFor(x => x.Email)
             .NotEmpty()
-                .WithErrorCode(EnumErrosApi.PATCHRESETPASSWORDASYNC_AUTHSERVICE_400_INVALID_EMAIL.ToString())
+                .WithErrorCode(((int)EnumErrosApi.PATCHRESETPASSWORDASYNC_AUTHSERVICE_400_EMAIL_NULL_OR_EMPTY).ToString())
             .EmailAddress()
-                .WithErrorCode(EnumErrosApi.PATCHRESETPASSWORDASYNC_AUTHSERVICE_400_EMAIL_NULL_OR_EMPTY.ToString());
+                .WithErrorCode(((int)EnumErrosApi.PATCHRESETPASSWORDASYNC_AUTHSERVICE_400_INVALID_EMAIL).ToString());
 
         RuleFor(x => x.PinToken)
             .NotEmpty()
-                .WithErrorCode(EnumErrosApi.PATCHRESETPASSWORDASYNC_AUTHSERVICE_400_INVALID_TOKEN_FORMAT.ToString());
+                .WithErrorCode(((int)EnumErrosApi.PATCHRESETPASSWORDASYNC_AUTHSERVICE_400_INVALID_TOKEN_FORMAT).ToString());
 
         RuleFor(x => x.Password)
             .NotEmpty()
-                .WithErrorCode(EnumErrosApi.PATCHRESETPASSWORDASYNC_AUTHSERVICE_400_PASSWORD_EMPTY_NULL.ToString())
+                .WithErrorCode(((int)EnumErrosApi.PATCHRESETPASSWORDASYNC_AUTHSERVICE_400_PASSWORD_EMPTY_NULL).ToString())
             .Length(6, 12)
-                .WithErrorCode(EnumErrosApi.PATCHRESETPASSWORDASYNC_AUTHSERVICE_400_PASSWORD_WITH_WRONG_LENGHT.ToString())
-            .Must((x) => _passwordValidatorHelper.ValidatePasswordRegex(x))
-                .WithErrorCode(EnumErrosApi.PATCHRESETPASSWORDASYNC_AUTHSERVICE_400_PASSWORD_WRONG_FORMAT.ToString());
+                .WithErrorCode(((int)EnumErrosApi.PATCHRESETPASSWORDASYNC_AUTHSERVICE_400_PASSWORD_WITH_WRONG_LENGHT).ToString())
+            .Must(x => x != null && _passwordValidatorHelper.ValidatePasswordRegex(x))
+                .WithErrorCode(((int)EnumErrosApi.PATCHRESETPASSWORDASYNC_AUTHSERVICE_400_PASSWORD_WRONG_FORMAT).ToString());
     }
 }
