@@ -7,7 +7,7 @@ Em conformidade com os princípios **SOLID** (Princípio da Responsabilidade Ún
 - **`AuthenticatorController`** (`/api/public/v1/Authenticator`): Consome `IAuthenticatorService` para operações de autenticação de sessão (`singin`), validação de e-mail por PIN e consulta aos termos de uso vigentes.
 - **`HealthCheckController`** (`/api/admin/v1/HealthCheck`): Endpoints administrativos de verificação de nós de banco de dados, cache Redis e serviço SMTP.
 
-> **Padronização de Envelopes e `EnumErrosApi`:** Todos os endpoints deste serviço retornam `ResponseApiSucess` (`{ "success": true, "data": ..., "code": [<enumId>] }`) ou `ResponseApiError` (`{ "error": true, "messages": [...], "errors": N, "code": [<enumId>, ...] }`). Falhas globais de model binding (`356`), validação sem mapeamento (`357`), autenticação JWT (`358`), autorização (`359`) e exceções internas (`360`) são padronizadas via `ApiResponsePipelineExtensions` (detalhes em [Envelopes de Resposta e Pipeline Global](padrao_respostas_enum_id.md)).
+> **Padronização de Envelopes e `EnumErrosApi`:** Todos os endpoints deste serviço retornam `ResponseApiSucess` (`{ "success": true, "data": ..., "code": [<enumId>] }`) ou `ResponseApiError` (`{ "error": true, "messages": [...], "errors": N, "code": [<enumId>, ...] }`). Falhas globais de model binding (`356`), validação sem mapeamento (`357`), autenticação JWT (`358`), autorização (`359`) e exceções internas (`360`) são padronizadas via `GlobalExceptionMiddleware` e `ApiResponsePipelineExtensions` (detalhes em [Envelopes de Resposta e Pipeline Global](padrao_respostas_enum_id.md)).
 
 ---
 
@@ -42,7 +42,7 @@ Cria uma nova conta de usuário tradicional por e-mail e senha.
 ---
 
 ### 2. `POST /api/public/v1/Users/singup-sso`
-Cria ou vincula uma conta de usuário utilizando login social (Google OAuth, mapeado pelo enumerador `EnumSsoProvider.GOOGLE = 1` com ID determinístico semeado na migração `cfc9672516f6_insert_basicos.py` em `journey.sso_provider`, assim como `EnumUserStatus` `1..3` em `user_details.user_status`).
+Cria ou vincula uma conta de usuário utilizando login social (Google OAuth, mapeado pelo enumerador `EnumSsoProvider.GOOGLE = 1` com ID determinístico semeado na migração `cfc9672516f6_insert_basicos.py` em `journey.sso_provider`, assim como `EnumUserStatus` `1..3` em `user_details.user_status`). A consulta do provedor ativo em `journey.sso_provider` e a validação do token Google OAuth2 são realizadas pela instância *scoped* de `SSoProviderAuth` vinculada ao `AuthReplica` da requisição.
 
 - **Headers Obrigatórios:** `User-Agent`, `Host`.
 - **Corpo da Requisição:**
@@ -123,7 +123,7 @@ Realiza a autenticação de um usuário tradicional (e-mail e senha).
 ---
 
 ### 6. `POST /api/public/v1/Authenticator/singin-sso`
-Realiza o login de usuário via SSO Google.
+Realiza o login de usuário via SSO Google, utilizando `SSoProviderAuth` em escopo de requisição (`AddScoped`) com `AuthReplica` isolado para validar o provedor ativo em `journey.sso_provider` e verificar o token (`tokeninfo`/`userinfo`) na API do Google.
 
 - **Corpo da Requisição:**
   ```json

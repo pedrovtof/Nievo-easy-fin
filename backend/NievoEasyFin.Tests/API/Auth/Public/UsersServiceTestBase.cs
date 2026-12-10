@@ -37,7 +37,7 @@ public abstract class UsersServiceTestBase : IDisposable
 
     public void Dispose()
     {
-        // No need to stop server here as it's static, but could reset
+        _wireMockServer.Reset();
     }
 
     protected AuthUserService CreateService(

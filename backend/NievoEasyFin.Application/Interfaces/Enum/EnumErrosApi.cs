@@ -2210,7 +2210,7 @@ public enum EnumErrosApi
     /// <summary>
     /// An unhandled server error occurred while processing the request.
     /// </summary>
-    [Description("An unexpected internal error occurred. Please try again later.")]
+    [Description("Ops, our system could may be with problems, try again later.")]
     API_500_INTERNAL_SERVER_ERROR,
 
     #endregion

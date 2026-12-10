@@ -293,6 +293,7 @@ public class ResponseEnvelopeAndPipelineTest
 
         response.Error.Should().BeTrue();
         response.Errors.Should().Be(1);
+        response.Messages.Should().Equal("Ops, our system could may be with problems, try again later.");
         response.Messages.Should().Equal(EnumErrosApi.API_500_INTERNAL_SERVER_ERROR.GetDescription());
         response.Code.Should().Equal((int)EnumErrosApi.API_500_INTERNAL_SERVER_ERROR);
 

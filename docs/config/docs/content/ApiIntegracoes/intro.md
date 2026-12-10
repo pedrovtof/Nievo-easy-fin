@@ -90,7 +90,7 @@ Registrado em `NievoEasyFin.Auth/Startup.cs` e `NievoEasyFin.Core/Startup.cs`, o
 - **`400 Bad Request` (`357` — `API_400_VALIDATION_ERROR`):** fallback seguro de `ResponseApiError.ResolveValidationErrorCode` para falhas de validação sem mapeamento numérico ou nominal em `EnumErrosApi`.
 - **`401 Unauthorized` (`358` — `API_401_UNAUTHORIZED`):** `JwtBearerEvents.OnChallenge` quando o token JWT está ausente, inválido ou expirado.
 - **`403 Forbidden` (`359` — `API_403_FORBIDDEN`):** `JwtBearerEvents.OnForbidden` quando o chamador autenticado não possui permissão.
-- **`500 Internal Server Error` (`360` — `API_500_INTERNAL_SERVER_ERROR`):** middleware `UseStandardizedApiExceptionHandler()` para exceções não tratadas.
+- **`500 Internal Server Error` (`360` — `API_500_INTERNAL_SERVER_ERROR`):** middleware `GlobalExceptionMiddleware` registrado via `UseGlobalExceptionMiddleware()` (com alias compatível `UseStandardizedApiExceptionHandler()`) para exceções não tratadas, retornando mensagem genérica sem expor detalhes internos.
 
 > Para detalhes técnicos completos, catálogo de códigos `326..360`, diagrama de classes, diagrama de sequência do pipeline e árvore de decisão de resolução de códigos, consulte **[Envelopes de Resposta e Pipeline Global (Enum ID)](padrao_respostas_enum_id.md)**.
 

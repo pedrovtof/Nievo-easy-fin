@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-10 - [FIX] - Make SSoProviderAuth DbContext instance-scoped and harden SSO tests (#63)
+
+Detalhes:
+
+- Change _AuthReplicaNodeDatabase in NievoEasyFin.Application/Infrastructure/Auth/SSoProviderAuth.cs from static AuthReplica? to instance-scoped private readonly AuthReplica with ArgumentNullException.ThrowIfNull guard and change GOOGLE_API_USER_INFO, GOOGLE_API_TOKEN_INFO, and GOOGLE_ID_CLIENT to instance-scoped readonly fields to eliminate race conditions in parallel test execution and production DbContext concurrency; add SSoProviderAuthTest (3 xUnit tests covering null guard, sequential isolation, and concurrent isolation under Task.WhenAll with 50 parallel checks); harden PostCreateUserSsoAsyncTest, PostLoginUserSsoAsyncTest, UsersServiceTestBase, and AuthenticatorServiceTestBase with WithBodyAsJson, consistent GOOGLE_ID_CLIENT usage, unexpected-failure diagnostics, and WireMockServer.Reset() on Dispose; update autenticacao_seguranca.md (Google SSO sequence diagram and SSoProviderAuth instance-isolation class diagram), auth_endpoints.md, ApiIntegracoes/intro.md, BoasPraticas/intro.md, and README.MD (English section synchronized with GlobalExceptionMiddleware) - pedrovotf - 2026-12-10 - #63 - PENDING
+
+2026-12-10 - [NEW] - Implement GlobalExceptionMiddleware in Core and Auth APIs (#63)
+
+Detalhes:
+
+- Create GlobalExceptionMiddleware in NievoEasyFin.Application/Middlewares with structured ILogger diagnostics, RequestAborted cancellation handling, Response.HasStarted guard, and standardized HTTP 500 ResponseApiError output without leaking internal exception details; update EnumErrosApi.API_500_INTERNAL_SERVER_ERROR (ID 360) description to "Ops, our system could may be with problems, try again later."; add UseGlobalExceptionMiddleware extension and Response.Clear() guard in ApiResponsePipelineExtensions (preserving UseStandardizedApiExceptionHandler compatibility); register app.UseGlobalExceptionMiddleware() in both NievoEasyFin.Auth/Startup.cs and NievoEasyFin.Core/Startup.cs; add GlobalExceptionMiddlewareTest (7 xUnit test cases) and update ResponseEnvelopeAndPipelineTest; update padrao_respostas_enum_id.md (including Mermaid class, sequence, and decision flow diagrams) and README.MD - pedrovotf - 2026-12-10 - #63 - PENDING
+
 2026-12-10 - [NEW] - Add EnumErrosApi numeric code array to all Auth and Core API responses (#70)
 
 Detalhes:

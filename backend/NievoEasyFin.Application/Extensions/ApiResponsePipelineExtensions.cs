@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using NievoEasyFin.Application.Interfaces.Enum;
 using NievoEasyFin.Application.Interfaces.Response;
+using NievoEasyFin.Application.Middlewares;
 
 namespace NievoEasyFin.Application.Extensions;
 
@@ -70,6 +71,18 @@ public static class ApiResponsePipelineExtensions
     }
 
     /// <summary>
+    /// Registers <see cref="GlobalExceptionMiddleware"/> in the HTTP request pipeline to catch unhandled
+    /// exceptions, log diagnostics server-side, and return a standardized 500 Internal Server Error
+    /// <see cref="ResponseApiError"/> envelope carrying <see cref="EnumErrosApi.API_500_INTERNAL_SERVER_ERROR"/>.
+    /// </summary>
+    /// <param name="app">The application request pipeline builder.</param>
+    /// <returns>The updated <see cref="IApplicationBuilder"/>.</returns>
+    public static IApplicationBuilder UseGlobalExceptionMiddleware(this IApplicationBuilder app)
+    {
+        return app.UseMiddleware<GlobalExceptionMiddleware>();
+    }
+
+    /// <summary>
     /// Registers middleware that catches unhandled exceptions and returns a standardized 500 Internal Server Error
     /// <see cref="ResponseApiError"/> envelope carrying <see cref="EnumErrosApi.API_500_INTERNAL_SERVER_ERROR"/>.
     /// </summary>
@@ -77,17 +90,7 @@ public static class ApiResponsePipelineExtensions
     /// <returns>The updated <see cref="IApplicationBuilder"/>.</returns>
     public static IApplicationBuilder UseStandardizedApiExceptionHandler(this IApplicationBuilder app)
     {
-        return app.Use(async (context, next) =>
-        {
-            try
-            {
-                await next();
-            }
-            catch (Exception)
-            {
-                await WriteInternalServerErrorAsync(context);
-            }
-        });
+        return app.UseGlobalExceptionMiddleware();
     }
 
     /// <summary>
@@ -99,6 +102,7 @@ public static class ApiResponsePipelineExtensions
         if (context.Response.HasStarted)
             return;
 
+        context.Response.Clear();
         context.Response.StatusCode = StatusCodes.Status500InternalServerError;
         context.Response.ContentType = "application/json";
 

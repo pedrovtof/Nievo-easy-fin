@@ -59,11 +59,16 @@ public class PostCreateUserSsoAsyncTest : UsersServiceTestBase
 
         _wireMockServer
             .Given(Request.Create().WithPath("/tokeninfo").UsingGet())
-            .RespondWith(Response.Create().WithStatusCode(200).WithBody($"{{\"aud\": \"{googleClientId}\"}}"));
+            .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(new { aud = googleClientId }));
 
         _wireMockServer
             .Given(Request.Create().WithPath("/userinfo").UsingGet())
-            .RespondWith(Response.Create().WithStatusCode(200).WithBody($"{{\"sub\": \"{subId}\", \"email\": \"{user.Email}\", \"name\": \"{user.Name}\"}}"));
+            .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(new
+            {
+                sub = subId,
+                email = user.Email,
+                name = user.Name
+            }));
 
         var service = CreateService(authOrigin, authReplica);
 
@@ -71,6 +76,12 @@ public class PostCreateUserSsoAsyncTest : UsersServiceTestBase
         var result = await service.PostCreateUserSsoAsync(request);
 
         // Assert
+        if (result is BadRequestObjectResult badRequest)
+        {
+            LogTestResult(nameof(PostCreateUserSsoAsync_WhenUserAlreadyExists_ReturnsOk), result, passed: false);
+            var error = (ResponseApiError)badRequest.Value!;
+            throw new Exception($"Create User SSO (existing user) failed with: {string.Join(", ", error.Messages)}");
+        }
         result.Should().BeOfType<OkObjectResult>();
         var okResult = (OkObjectResult)result;
         var successResponse = okResult.Value.Should().BeOfType<ResponseApiSucess>().Subject;
@@ -118,11 +129,16 @@ public class PostCreateUserSsoAsyncTest : UsersServiceTestBase
 
         _wireMockServer
             .Given(Request.Create().WithPath("/tokeninfo").UsingGet())
-            .RespondWith(Response.Create().WithStatusCode(200).WithBody($"{{\"aud\": \"{googleClientId}\"}}"));
+            .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(new { aud = googleClientId }));
 
         _wireMockServer
             .Given(Request.Create().WithPath("/userinfo").UsingGet())
-            .RespondWith(Response.Create().WithStatusCode(200).WithBody($"{{\"sub\": \"{subId}\", \"email\": \"{userEmail}\", \"name\": \"{userName}\"}}"));
+            .RespondWith(Response.Create().WithStatusCode(200).WithBodyAsJson(new
+            {
+                sub = subId,
+                email = userEmail,
+                name = userName
+            }));
 
         var service = CreateService(authOrigin, authReplica);
 
@@ -132,6 +148,7 @@ public class PostCreateUserSsoAsyncTest : UsersServiceTestBase
         // Assert
         if (result is BadRequestObjectResult badRequest)
         {
+            LogTestResult(nameof(PostCreateUserSsoAsync_WhenNewUser_ReturnsCreated), result, passed: false);
             var error = (ResponseApiError)badRequest.Value!;
             throw new Exception($"Create User SSO failed with: {string.Join(", ", error.Messages)}");
         }
