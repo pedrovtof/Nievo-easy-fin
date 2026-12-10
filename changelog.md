@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-10 - [NEW] - Implement GlobalExceptionMiddleware in Core and Auth APIs (#63)
+
+Detalhes:
+
+- Create GlobalExceptionMiddleware in NievoEasyFin.Application/Middlewares with structured ILogger diagnostics, RequestAborted cancellation handling, Response.HasStarted guard, and standardized HTTP 500 ResponseApiError output without leaking internal exception details; update EnumErrosApi.API_500_INTERNAL_SERVER_ERROR (ID 360) description to "Ops, our system could may be with problems, try again later."; add UseGlobalExceptionMiddleware extension and Response.Clear() guard in ApiResponsePipelineExtensions (preserving UseStandardizedApiExceptionHandler compatibility); register app.UseGlobalExceptionMiddleware() in both NievoEasyFin.Auth/Startup.cs and NievoEasyFin.Core/Startup.cs; add GlobalExceptionMiddlewareTest (7 xUnit test cases) and update ResponseEnvelopeAndPipelineTest; update padrao_respostas_enum_id.md (including Mermaid class, sequence, and decision flow diagrams) and README.MD - pedrovotf - 2026-12-10 - #63 - PENDING
+
 2026-12-10 - [NEW] - Add EnumErrosApi numeric code array to all Auth and Core API responses (#70)
 
 Detalhes:

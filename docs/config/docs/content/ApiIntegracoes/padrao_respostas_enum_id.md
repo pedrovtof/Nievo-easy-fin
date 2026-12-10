@@ -53,6 +53,19 @@ Serializado a partir de `NievoEasyFin.Application.Interfaces.Response.ResponseAp
 | `errors` | `int` | Contagem total de erros (`Messages.Count`). |
 | `code` | `List<int>` | Identificadores numéricos de `EnumErrosApi` alinhados 1:1 por índice com `messages`. |
 
+Exemplo de resposta genérica **HTTP 500** emitida pelo `GlobalExceptionMiddleware` em exceções não tratadas:
+
+```json
+{
+  "error": true,
+  "messages": [
+    "Ops, our system could may be with problems, try again later."
+  ],
+  "errors": 1,
+  "code": [360]
+}
+```
+
 ### 2.3 Paginação (`ResponsePaginationBase<T>`)
 
 Todas as listagens paginadas retornam `ResponsePaginationBase<T>` dentro da propriedade `data` de `ResponseApiSucess`, acompanhadas do respectivo código `*_200_SUCCESS` em `code`:
@@ -118,10 +131,19 @@ classDiagram
         +ResponsePaginationBase(page: int, pageSize: int, records: int, view: List~T~)
     }
 
+    class GlobalExceptionMiddleware {
+        <<middleware>>
+        -RequestDelegate _next
+        -ILogger~GlobalExceptionMiddleware~ _logger
+        +GlobalExceptionMiddleware(next: RequestDelegate, logger: ILogger~GlobalExceptionMiddleware~)
+        +InvokeAsync(context: HttpContext) Task
+    }
+
     class ApiResponsePipelineExtensions {
         <<service>>
         +BuildInvalidModelStateResult(context: ActionContext) IActionResult
         +CreateStandardizedJwtBearerEvents() JwtBearerEvents
+        +UseGlobalExceptionMiddleware(app: IApplicationBuilder) IApplicationBuilder
         +UseStandardizedApiExceptionHandler(app: IApplicationBuilder) IApplicationBuilder
         +WriteInternalServerErrorAsync(context: HttpContext) Task
     }
@@ -162,6 +184,8 @@ classDiagram
 
     AuthStartup ..> ApiResponsePipelineExtensions : registers pipeline hooks
     CoreStartup ..> ApiResponsePipelineExtensions : registers pipeline hooks
+    ApiResponsePipelineExtensions ..> GlobalExceptionMiddleware : registers via UseGlobalExceptionMiddleware
+    GlobalExceptionMiddleware ..> ApiResponsePipelineExtensions : calls WriteInternalServerErrorAsync
     ApiResponsePipelineExtensions ..> ResponseApiError : constructs standardized error
     ApiResponsePipelineExtensions ..> EnumErrosApi : maps 356 358 359 360
     ResponseApiSucess ..> EnumErrosApi : stores numeric code list
@@ -181,7 +205,7 @@ sequenceDiagram
     autonumber
     actor Client as Cliente (Frontend / Integrador)
     box ASP.NET Core HTTP Pipeline
-        participant ExMw as UseStandardizedApiExceptionHandler
+        participant ExMw as GlobalExceptionMiddleware
         participant JwtMw as JwtBearer Middleware
         participant ModelBind as InvalidModelStateResponseFactory
     end
@@ -219,7 +243,14 @@ sequenceDiagram
                 Controller -->> Client: 400 / 404 (ResponseApiError)
             else Exceção Não Tratada no Processamento
                 Service -->> ExMw: Exception propagada
-                ExMw -->> Client: 500 Internal Server Error (ResponseApiError code [360])
+                alt Cancelamento pelo Cliente (RequestAborted)
+                    ExMw ->> ExMw: LogInformation (sem resposta 500)
+                else Response.HasStarted == true
+                    ExMw ->> ExMw: LogError + LogWarning (não sobrescreve resposta)
+                else Resposta Ainda Não Iniciada
+                    ExMw ->> ExMw: LogError + Response.Clear()
+                    ExMw -->> Client: 500 Internal Server Error (ResponseApiError code [360])
+                end
             else Operação Concluída com Sucesso
                 Service ->> Service: new ResponseApiSucess(data, enumSuccessCode)
                 Service -->> Controller: 200 OK ou 201 Created
@@ -256,7 +287,12 @@ flowchart TD
 
     check_model -->|"Sim"| run_action["Executa Controller e Service"]
     run_action --> check_ex{"Ocorreu exceção não tratada?"}
-    check_ex -->|"Sim"| end_500(["Fim: HTTP 500 - ResponseApiError code [360]"])
+    check_ex -->|"Sim"| check_abort{"OperationCanceledException e RequestAborted?"}
+    check_abort -->|"Sim"| end_aborted(["Fim: LogInformation - requisição cancelada pelo cliente"])
+    check_abort -->|"Não"| log_ex["GlobalExceptionMiddleware registra LogError server-side"]
+    log_ex --> check_started{"Response.HasStarted == true?"}
+    check_started -->|"Sim"| end_started(["Fim: LogWarning - resposta já iniciada, não sobrescreve"])
+    check_started -->|"Não"| end_500(["Fim: Response.Clear() -> HTTP 500 - ResponseApiError code [360]"])
 
     check_ex -->|"Não"| run_val["Executa FluentValidation (40 validadores)"]
     run_val --> is_val_ok{"ValidationResult.IsValid == true?"}
@@ -333,12 +369,13 @@ Os códigos pré-existentes (`0..325`) foram mantidos inalterados para preservar
 | `357` | `API_400_VALIDATION_ERROR` | `400` | Fallback seguro em `ResponseApiError.ResolveValidationErrorCode` quando a falha não possui código mapeado |
 | `358` | `API_401_UNAUTHORIZED` | `401` | `ApiResponsePipelineExtensions.CreateStandardizedJwtBearerEvents` (`OnChallenge`) |
 | `359` | `API_403_FORBIDDEN` | `403` | `ApiResponsePipelineExtensions.CreateStandardizedJwtBearerEvents` (`OnForbidden`) |
-| `360` | `API_500_INTERNAL_SERVER_ERROR` | `500` | `ApiResponsePipelineExtensions.UseStandardizedApiExceptionHandler` (`WriteInternalServerErrorAsync`) |
+| `360` | `API_500_INTERNAL_SERVER_ERROR` | `500` | `GlobalExceptionMiddleware` (`ApiResponsePipelineExtensions.UseGlobalExceptionMiddleware` / `WriteInternalServerErrorAsync`) |
 
 ---
 
 ## 7. Arquivos de Implementação Relacionados
 
+- `backend/NievoEasyFin.Application/Middlewares/GlobalExceptionMiddleware.cs`
 - `backend/NievoEasyFin.Application/Interfaces/Response/ResponseApiSucess.cs`
 - `backend/NievoEasyFin.Application/Interfaces/Response/ResponseApiError.cs`
 - `backend/NievoEasyFin.Application/Interfaces/Response/ResponsePaginationBase.cs`
