@@ -8,11 +8,19 @@
 @import '@fontsource/inter/500.css';
 @import '@fontsource/inter/700.css';
 
+:root {
+  --app-background-default: #f4f6f8;
+}
+
+:root[data-theme='dark'] {
+  --app-background-default: #1a1c1e;
+}
+
 body {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
-  background-color: #f7f9fc;
+  background-color: var(--app-background-default);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }

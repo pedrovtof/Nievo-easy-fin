@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo, useMemo } from 'react';
 import { Alert, Box, CircularProgress, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
@@ -17,6 +17,11 @@ import {
   CancelActionButton,
   ConfirmActionButton,
 } from './styles';
+
+/**
+ * Snappy fade transition timings shared across delete confirmation modal renders.
+ */
+const MODAL_TRANSITION_DURATION = { enter: 120, exit: 90 };
 
 /**
  * EntityDeleteModal View Template
@@ -44,7 +49,7 @@ import {
  * @param {Function} props.onConfirm - Callback invoked when the user confirms removal.
  * @returns {JSX.Element} The rendered EntityDeleteModal dialog.
  */
-const EntityDeleteModalView = ({
+const EntityDeleteModalView = memo(({
   open = false,
   titleId,
   descriptionId,
@@ -62,134 +67,145 @@ const EntityDeleteModalView = ({
   confirmingLabel,
   onClose,
   onConfirm,
-}) => (
-  <StyledDeleteDialog
-    open={Boolean(open)}
-    onClose={submitting ? undefined : onClose}
-    aria-labelledby={titleId}
-    aria-describedby={descriptionId}
-    aria-modal="true"
-    maxWidth={false}
-    PaperProps={{
+}) => {
+  const paperProps = useMemo(
+    () => ({
       role: 'dialog',
       'aria-modal': 'true',
       'aria-labelledby': titleId,
       'aria-describedby': descriptionId,
-    }}
-  >
-    <DeleteModalHeader>
-      <Box display="flex" alignItems="flex-start" gap={1.75} minWidth={0}>
-        <WarningIconBadge aria-hidden="true">
-          <DeleteOutlineIcon fontSize="small" />
-        </WarningIconBadge>
-        <Box minWidth={0}>
-          <DeleteModalTitle component="h2" id={titleId}>
-            {title}
-          </DeleteModalTitle>
-          {entityLabel && <DeleteEntityTag>{entityLabel}</DeleteEntityTag>}
+    }),
+    [titleId, descriptionId]
+  );
+
+  return (
+    <StyledDeleteDialog
+      open={Boolean(open)}
+      onClose={submitting ? undefined : onClose}
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
+      aria-modal="true"
+      maxWidth={false}
+      disableScrollLock
+      transitionDuration={MODAL_TRANSITION_DURATION}
+      PaperProps={paperProps}
+    >
+      <DeleteModalHeader>
+        <Box display="flex" alignItems="flex-start" gap={1.75} minWidth={0}>
+          <WarningIconBadge aria-hidden="true">
+            <DeleteOutlineIcon fontSize="small" />
+          </WarningIconBadge>
+          <Box minWidth={0}>
+            <DeleteModalTitle component="h2" id={titleId}>
+              {title}
+            </DeleteModalTitle>
+            {entityLabel && <DeleteEntityTag>{entityLabel}</DeleteEntityTag>}
+          </Box>
         </Box>
-      </Box>
-      <CloseIconButton
-        type="button"
-        aria-label={closeAriaLabel}
-        onClick={onClose}
-        disabled={submitting}
-      >
-        <CloseIcon sx={{ fontSize: 20 }} />
-      </CloseIconButton>
-    </DeleteModalHeader>
+        <CloseIconButton
+          type="button"
+          aria-label={closeAriaLabel}
+          onClick={onClose}
+          disabled={submitting}
+        >
+          <CloseIcon sx={{ fontSize: 20 }} />
+        </CloseIconButton>
+      </DeleteModalHeader>
 
-    <DeleteModalBody>
-      {feedback && (
-        <Alert severity={feedback.type || 'error'} sx={{ borderRadius: 2 }}>
-          {feedback.message}
-        </Alert>
-      )}
+      <DeleteModalBody>
+        {feedback && (
+          <Alert severity={feedback.type || 'error'} sx={{ borderRadius: 2 }}>
+            {feedback.message}
+          </Alert>
+        )}
 
-      {entityName && (
-        <TargetEntityBanner>
-          <Typography
-            variant="subtitle2"
-            fontWeight={700}
-            color="text.primary"
-            sx={{ wordBreak: 'break-word' }}
-          >
-            {entityName}
-          </Typography>
-          {entityMeta && (
+        {entityName && (
+          <TargetEntityBanner>
             <Typography
-              variant="caption"
-              color="text.secondary"
+              variant="subtitle2"
+              fontWeight={700}
+              color="text.primary"
               sx={{ wordBreak: 'break-word' }}
             >
-              {entityMeta}
+              {entityName}
             </Typography>
-          )}
-        </TargetEntityBanner>
-      )}
-
-      <ImpactNoticeBox id={descriptionId}>
-        <WarningAmberRoundedIcon
-          sx={{
-            fontSize: 20,
-            color: 'error.main',
-            mt: 0.15,
-            flexShrink: 0,
-          }}
-        />
-        <Box minWidth={0}>
-          <Typography
-            sx={{
-              fontFamily: '"Inter", sans-serif',
-              fontSize: '0.75rem',
-              fontWeight: 700,
-              textTransform: 'uppercase',
-              letterSpacing: '0.04em',
-              color: 'error.main',
-              mb: 0.5,
-            }}
-          >
-            {impactHeading}
-          </Typography>
-          <Typography
-            variant="body2"
-            sx={{
-              fontFamily: '"Inter", sans-serif',
-              fontSize: '0.84rem',
-              lineHeight: 1.55,
-              color: 'text.primary',
-            }}
-          >
-            {description}
-          </Typography>
-        </Box>
-      </ImpactNoticeBox>
-    </DeleteModalBody>
-
-    <DeleteModalFooter>
-      <CancelActionButton
-        type="button"
-        onClick={onClose}
-        disabled={submitting}
-      >
-        {cancelLabel}
-      </CancelActionButton>
-      <ConfirmActionButton
-        type="button"
-        onClick={onConfirm}
-        disabled={submitting}
-      >
-        {submitting ? (
-          <Box display="inline-flex" alignItems="center" gap={1}>
-            <CircularProgress size={14} color="inherit" />
-            <span>{confirmingLabel}</span>
-          </Box>
-        ) : (
-          confirmLabel
+            {entityMeta && (
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ wordBreak: 'break-word' }}
+              >
+                {entityMeta}
+              </Typography>
+            )}
+          </TargetEntityBanner>
         )}
-      </ConfirmActionButton>
-    </DeleteModalFooter>
-  </StyledDeleteDialog>
-);
+
+        <ImpactNoticeBox id={descriptionId}>
+          <WarningAmberRoundedIcon
+            sx={{
+              fontSize: 20,
+              color: 'error.main',
+              mt: 0.15,
+              flexShrink: 0,
+            }}
+          />
+          <Box minWidth={0}>
+            <Typography
+              sx={{
+                fontFamily: '"Inter", sans-serif',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.04em',
+                color: 'error.main',
+                mb: 0.5,
+              }}
+            >
+              {impactHeading}
+            </Typography>
+            <Typography
+              variant="body2"
+              sx={{
+                fontFamily: '"Inter", sans-serif',
+                fontSize: '0.84rem',
+                lineHeight: 1.55,
+                color: 'text.primary',
+              }}
+            >
+              {description}
+            </Typography>
+          </Box>
+        </ImpactNoticeBox>
+      </DeleteModalBody>
+
+      <DeleteModalFooter>
+        <CancelActionButton
+          type="button"
+          onClick={onClose}
+          disabled={submitting}
+        >
+          {cancelLabel}
+        </CancelActionButton>
+        <ConfirmActionButton
+          type="button"
+          onClick={onConfirm}
+          disabled={submitting}
+        >
+          {submitting ? (
+            <Box display="inline-flex" alignItems="center" gap={1}>
+              <CircularProgress size={14} color="inherit" />
+              <span>{confirmingLabel}</span>
+            </Box>
+          ) : (
+            confirmLabel
+          )}
+        </ConfirmActionButton>
+      </DeleteModalFooter>
+    </StyledDeleteDialog>
+  );
+});
+
+EntityDeleteModalView.displayName = 'EntityDeleteModalView';
 
 export default EntityDeleteModalView;

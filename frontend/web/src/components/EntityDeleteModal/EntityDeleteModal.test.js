@@ -11,13 +11,18 @@ const __dirname = path.dirname(__filename);
  * Unit and contract test suite for the reusable EntityDeleteModal component
  * and localized consequence messaging across all 5 core entity modules.
  */
-test('EntityDeleteModal styles match The Silent Navigator Light and Dark design tokens without opaque borders', () => {
+test('EntityDeleteModal styles match The Silent Navigator Light and Dark design tokens using a fast scrim without backdrop-filter blur', () => {
   const stylesSource = fs.readFileSync(path.join(__dirname, 'styles.js'), 'utf-8');
 
   assert.match(stylesSource, /maxWidth:\s*480/);
   assert.match(stylesSource, /borderRadius:\s*16/);
   assert.match(stylesSource, /overflow:\s*'hidden'/);
-  assert.match(stylesSource, /backdropFilter:\s*isDark\s*\?\s*'blur\(12px\)'\s*:\s*'blur\(4px\)'/);
+  assert.match(stylesSource, /contain:\s*'layout paint style'/);
+  assert.match(
+    stylesSource,
+    /backgroundColor:\s*isDark\s*\?\s*'rgba\(15, 20, 26, 0\.72\)'\s*:\s*'rgba\(15, 23, 42, 0\.45\)'/
+  );
+  assert.doesNotMatch(stylesSource, /\bbackdropFilter\b/);
   assert.match(stylesSource, /backgroundColor:\s*isDark\s*\?\s*'#283140'\s*:\s*'#ffffff'/);
   assert.match(stylesSource, /1px solid rgba\(143, 160, 184, 0\.14\)/);
   assert.match(stylesSource, /fontFamily:\s*'"Manrope", sans-serif'/);
@@ -30,10 +35,16 @@ test('EntityDeleteModal styles match The Silent Navigator Light and Dark design 
   assert.doesNotMatch(stylesSource, /1px solid #/);
 });
 
-test('EntityDeleteModal View renders explanatory notice above CANCEL and CONFIRM buttons with accessibility and submitting lock', () => {
+test('EntityDeleteModal View and Controller apply performance guards and render explanatory notice above CANCEL and CONFIRM buttons with accessibility and submitting lock', () => {
   const viewSource = fs.readFileSync(path.join(__dirname, 'View.jsx'), 'utf-8');
   const controllerSource = fs.readFileSync(path.join(__dirname, 'index.jsx'), 'utf-8');
 
+  assert.match(viewSource, /const MODAL_TRANSITION_DURATION = \{ enter: 120, exit: 90 \};/);
+  assert.match(viewSource, /disableScrollLock/);
+  assert.match(viewSource, /transitionDuration=\{MODAL_TRANSITION_DURATION\}/);
+  assert.match(viewSource, /const paperProps = useMemo\(/);
+  assert.match(viewSource, /PaperProps=\{paperProps\}/);
+  assert.match(viewSource, /const EntityDeleteModalView\s*=\s*memo\(/);
   assert.match(viewSource, /role:\s*'dialog'/);
   assert.match(viewSource, /'aria-modal':\s*'true'/);
   assert.match(viewSource, /aria-labelledby=\{titleId\}/);
@@ -48,6 +59,8 @@ test('EntityDeleteModal View renders explanatory notice above CANCEL and CONFIRM
   const footerIndex = viewSource.indexOf('<DeleteModalFooter');
   assert.ok(noticeIndex !== -1 && footerIndex !== -1 && noticeIndex < footerIndex);
 
+  assert.match(controllerSource, /const EntityDeleteModal\s*=\s*memo\(/);
+  assert.match(controllerSource, /if\s*\(!open\)\s*\{\s*return null;\s*\}/);
   assert.match(controllerSource, /if\s*\(submitting\)\s*return;/);
   assert.match(controllerSource, /t\('EntityDeleteModal\.cancel'\)/);
   assert.match(controllerSource, /t\('EntityDeleteModal\.confirm'\)/);

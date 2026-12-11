@@ -120,22 +120,25 @@ const Banks = () => {
     fetchAll();
   }, [fetchAll]);
 
-  const handleOpenModal = (preselectedBankId = null) => {
-    setFeedback(null);
-    setFormData({
-      selectedBankId: preselectedBankId || catalogBanks[0]?.bank_id || '',
-      nickname: '',
-    });
-    setModalOpen(true);
-  };
+  const handleOpenModal = useCallback(
+    (preselectedBankId = null) => {
+      setFeedback(null);
+      setFormData({
+        selectedBankId: preselectedBankId || catalogBanks[0]?.bank_id || '',
+        nickname: '',
+      });
+      setModalOpen(true);
+    },
+    [catalogBanks]
+  );
 
-  const handleCloseModal = () => {
+  const handleCloseModal = useCallback(() => {
     setModalOpen(false);
-  };
+  }, []);
 
-  const handleFormChange = (field, value) => {
+  const handleFormChange = useCallback((field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
-  };
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -165,39 +168,39 @@ const Banks = () => {
     }
   };
 
-  const handleOpenEditModal = (bank) => {
+  const handleOpenEditModal = useCallback((bank) => {
     setEditingBank(bank);
     setEditFormData({ nickname: bank.nick_name || bank.name || '' });
     setEditFeedback(null);
     setEditModalOpen(true);
-  };
+  }, []);
 
-  const handleCloseEditModal = () => {
+  const handleCloseEditModal = useCallback(() => {
     setEditModalOpen(false);
     setEditingBank(null);
     setEditFeedback(null);
-  };
+  }, []);
 
-  const handleEditFormChange = (field, value) => {
+  const handleEditFormChange = useCallback((field, value) => {
     setEditFormData((prev) => ({ ...prev, [field]: value }));
-  };
+  }, []);
 
-  const handleCloseNotification = () => {
+  const handleCloseNotification = useCallback(() => {
     setNotification((prev) => ({ ...prev, open: false }));
-  };
+  }, []);
 
-  const handleOpenDeleteModal = (bank) => {
+  const handleOpenDeleteModal = useCallback((bank) => {
     setDeletingBank(bank);
     setDeleteFeedback(null);
     setDeleteModalOpen(true);
-  };
+  }, []);
 
-  const handleCloseDeleteModal = () => {
+  const handleCloseDeleteModal = useCallback(() => {
     if (deleteSubmitting) return;
     setDeleteModalOpen(false);
     setDeletingBank(null);
     setDeleteFeedback(null);
-  };
+  }, [deleteSubmitting]);
 
   const handleConfirmDelete = async () => {
     const bankName = resolveDeleteBankName(deletingBank);

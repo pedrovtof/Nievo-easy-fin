@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { memo, useCallback, useId } from 'react';
 import { useText } from '../../hooks/useText';
 import EntityEditModalView, { EntityEditToggleCard } from './View';
 import { EntityEditFieldRow, EntityEditContextBanner } from './styles';
@@ -8,14 +8,15 @@ export { EntityEditFieldRow, EntityEditContextBanner, EntityEditToggleCard };
 /**
  * EntityEditModal Controller
  * Reusable modal container aligned with the Stitch "Entity Edit Modal Template".
- * Normalizes localized labels, prevents dismissal during submission, and intentionally
- * omits any Delete/Inactivate action unless an explicit `onDelete` callback is provided.
+ * Normalizes localized labels, skips Dialog tree mounting while closed, prevents dismissal
+ * during submission, and intentionally omits any Delete/Inactivate action unless an explicit
+ * `onDelete` callback is provided.
  *
  * @param {Object} props - Modal configuration properties.
  * @param {boolean} [props.open=false] - Controls whether the modal is open.
  * @param {string} [props.title] - Optional override for the modal header title.
  * @param {string} [props.subtitle] - Contextual subtitle describing the update target.
- * @param {string} [props.entityLabel] - Active entity pill displayed in the header context bar.
+ * @param {string} [props.entityLabel] - Active entity name displayed centered in the header context bar.
  * @param {Object|null} [props.feedback=null] - Optional inline alert feedback ({ type, message }).
  * @param {boolean} [props.submitting=false] - Indicates an active update request.
  * @param {string} [props.cancelLabel] - Optional override for the Cancel button text.
@@ -26,9 +27,9 @@ export { EntityEditFieldRow, EntityEditContextBanner, EntityEditToggleCard };
  * @param {Function} [props.onSubmit] - Callback invoked when the form is submitted.
  * @param {Function|null} [props.onDelete=null] - Optional delete callback; omitted by default.
  * @param {React.ReactNode} props.children - Form controls rendered inside the modal body.
- * @returns {JSX.Element} The rendered EntityEditModal component.
+ * @returns {JSX.Element|null} The rendered EntityEditModal component, or null while closed.
  */
-const EntityEditModal = ({
+const EntityEditModal = memo(({
   open = false,
   title,
   subtitle = '',
@@ -47,20 +48,27 @@ const EntityEditModal = ({
   const { t } = useText();
   const titleId = useId();
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     if (submitting) return;
     if (typeof onClose === 'function') {
       onClose();
     }
-  };
+  }, [submitting, onClose]);
 
-  const handleSubmit = (event) => {
-    event.preventDefault();
-    if (submitting) return;
-    if (typeof onSubmit === 'function') {
-      onSubmit(event);
-    }
-  };
+  const handleSubmit = useCallback(
+    (event) => {
+      event.preventDefault();
+      if (submitting) return;
+      if (typeof onSubmit === 'function') {
+        onSubmit(event);
+      }
+    },
+    [submitting, onSubmit]
+  );
+
+  if (!open) {
+    return null;
+  }
 
   return (
     <EntityEditModalView
@@ -84,6 +92,8 @@ const EntityEditModal = ({
       {children}
     </EntityEditModalView>
   );
-};
+});
+
+EntityEditModal.displayName = 'EntityEditModal';
 
 export default EntityEditModal;

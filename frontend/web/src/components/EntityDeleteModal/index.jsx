@@ -1,12 +1,13 @@
-import React, { useId } from 'react';
+import React, { memo, useCallback, useId } from 'react';
 import { useText } from '../../hooks/useText';
 import EntityDeleteModalView from './View';
 
 /**
  * EntityDeleteModal Controller
  * Reusable removal/cancellation confirmation dialog aligned with "The Silent Navigator"
- * design system. Normalizes localized labels, explains entity-specific cascade rules above
- * the CANCEL and CONFIRM actions, and blocks accidental dismissal during submission.
+ * design system. Normalizes localized labels, skips Dialog tree mounting while closed,
+ * explains entity-specific cascade rules above the CANCEL and CONFIRM actions, and blocks
+ * accidental dismissal during submission.
  *
  * @param {Object} props - Modal configuration properties.
  * @param {boolean} [props.open=false] - Controls whether the confirmation modal is open.
@@ -23,9 +24,9 @@ import EntityDeleteModalView from './View';
  * @param {string} [props.confirmingLabel] - Optional override for the submitting state text.
  * @param {Function} [props.onClose] - Callback invoked to cancel and close the modal.
  * @param {Function} [props.onConfirm] - Callback invoked when the user clicks CONFIRM.
- * @returns {JSX.Element} The rendered EntityDeleteModal component.
+ * @returns {JSX.Element|null} The rendered EntityDeleteModal component, or null while closed.
  */
-const EntityDeleteModal = ({
+const EntityDeleteModal = memo(({
   open = false,
   title,
   entityLabel = '',
@@ -45,19 +46,23 @@ const EntityDeleteModal = ({
   const titleId = useId();
   const descriptionId = useId();
 
-  const handleClose = () => {
+  const handleClose = useCallback(() => {
     if (submitting) return;
     if (typeof onClose === 'function') {
       onClose();
     }
-  };
+  }, [submitting, onClose]);
 
-  const handleConfirm = () => {
+  const handleConfirm = useCallback(() => {
     if (submitting) return;
     if (typeof onConfirm === 'function') {
       onConfirm();
     }
-  };
+  }, [submitting, onConfirm]);
+
+  if (!open) {
+    return null;
+  }
 
   return (
     <EntityDeleteModalView
@@ -80,6 +85,8 @@ const EntityDeleteModal = ({
       onConfirm={handleConfirm}
     />
   );
-};
+});
+
+EntityDeleteModal.displayName = 'EntityDeleteModal';
 
 export default EntityDeleteModal;

@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-11 - [FIX] - Fix frontend Header dark-mode surface, EntityEditModal layout, and modal rendering performance (#82)
+
+Detalhes:
+
+- Create frontend/web/src/components/Header/helpers.js (hexToRgba and resolveHeaderThemeStyles) and refactor Header/styles.js and Header/View.jsx with elevation={0}, theme-aware frosted glass surface (rgba(35, 37, 39, 0.85) with blur(20px) in Dark Mode), WCAG 2.1 AA+ contrast tokens, GreetingTitle, GreetingSubtitle, StatusChip, NotificationIconButton, surface-matched NotificationBadge ring, and accessible aria-label/title attributes; synchronize document.documentElement data-theme in ThemeContext.jsx with --app-background-default (#1a1c1e dark / #f4f6f8 light) in index.css to eliminate white body bleed-through; refactor EntityEditModal and EntityDeleteModal (single centered EntitySwitcherTrack with role="note" removing EntitySwitcherPill center divider, fast translucent scrim removing fullscreen backdrop-filter blur, contain: layout paint style, disableScrollLock, MODAL_TRANSITION_DURATION { enter: 120, exit: 90 }, React.memo, and early unmount when closed); make useText() referentially stable via Object.freeze({ t: translateText }); isolate background list rendering with React.memo (*MainContent), conditional lazy modal mounting, useCallback, cached Intl.DateTimeFormat formatters, and memoized Set/Map lookups and MenuItem lists across Banks, Budget, Cards, Categories, and Transactions pages; add 6 unit/contract tests in Header/Header.test.js and update EntityEditModal.test.js and EntityDeleteModal.test.js (67/67 passing); update docs/config/docs/content/Frontend/intro.md (Sections 5-9 and Mermaid decision flow/sequence diagrams), docs/config/docs/content/BoasPraticas/intro.md (Section 3), docs/config/docs/index.md, and README.MD (PT-BR and EN-US) - pedrovotf - 2026-12-11 - #82 - PENDING
+
 2026-12-10 - [FIX] - Make SSoProviderAuth DbContext instance-scoped and harden SSO tests (#63)
 
 Detalhes:
