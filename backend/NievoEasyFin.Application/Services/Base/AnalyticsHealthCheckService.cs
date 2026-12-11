@@ -14,13 +14,13 @@ public class AnalyticsHealthCheckService : Controller, IAnalyticsHealthCheckServ
     /// Validates whether the Analytics API server is alive and returns a standardized success response.
     /// </summary>
     /// <returns>An <see cref="IActionResult"/> wrapping <see cref="GetAnalyticsHealthCheckResponse"/> inside <see cref="ResponseApiSucess"/>.</returns>
-    public Task<IActionResult> HealthCheckAsync()
+    public async Task<IActionResult> HealthCheckAsync()
     {
         var response = new GetAnalyticsHealthCheckResponse("Alive");
         IActionResult result = Ok(new ResponseApiSucess(
             response,
             EnumErrosApi.HEALTHCHECK_ANALYTICSSERVICE_200_ALIVE
         ));
-        return Task.FromResult(result);
+        return await Task.FromResult(result);
     }
 }

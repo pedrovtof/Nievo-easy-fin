@@ -102,7 +102,7 @@ public class Startup
         services.AddAuthorization();
 
         Console.WriteLine("Creating Transient services");
-        services.AddTransient<JsonWebTokenConfiguration>();
+        services.AddSingleton<JsonWebTokenConfiguration>();
 
         Console.WriteLine("Creating context services");
 

@@ -196,7 +196,7 @@ public class HealthCheckControllerAnalyticsTest
 
         var jwtConfigDescriptor = services.FirstOrDefault(s => s.ServiceType == typeof(JsonWebTokenConfiguration));
         jwtConfigDescriptor.Should().NotBeNull();
-        jwtConfigDescriptor!.Lifetime.Should().Be(ServiceLifetime.Transient);
+        jwtConfigDescriptor!.Lifetime.Should().Be(ServiceLifetime.Singleton);
 
         var jwtServiceDescriptor = services.FirstOrDefault(s => s.ServiceType == typeof(JsonWebTokenService));
         jwtServiceDescriptor.Should().NotBeNull();
@@ -207,7 +207,9 @@ public class HealthCheckControllerAnalyticsTest
             healthCheckService = healthCheckDescriptor.ImplementationType!.Name,
             healthCheckLifetime = healthCheckDescriptor.Lifetime.ToString(),
             jwtConfigurationRegistered = true,
-            jwtServiceRegistered = true
+            jwtConfigurationLifetime = jwtConfigDescriptor.Lifetime.ToString(),
+            jwtServiceRegistered = true,
+            jwtServiceLifetime = jwtServiceDescriptor.Lifetime.ToString()
         }, passed: true);
     }
 

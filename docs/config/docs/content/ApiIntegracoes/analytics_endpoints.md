@@ -108,7 +108,7 @@ classDiagram
     AnalyticsHealthCheckService ..> EnumErrosApi : returns 361
     Startup ..> IAnalyticsHealthCheckService : registers Scoped
     Startup ..> AnalyticsHealthCheckService : binds implementation
-    Startup ..> JsonWebTokenConfiguration : registers Transient
+    Startup ..> JsonWebTokenConfiguration : registers Singleton
     Startup ..> JsonWebTokenService : registers Scoped
     Startup ..> ApiResponsePipelineExtensions : configures pipeline
     ApiResponsePipelineExtensions ..> GlobalExceptionMiddleware : registers
@@ -217,7 +217,7 @@ sequenceDiagram
 | **Controllers e ModelState** | `InvalidModelStateResponseFactory = ApiResponsePipelineExtensions.BuildInvalidModelStateResult` | Padroniza falhas de *model binding* em `ResponseApiError` com código `356`. |
 | **Swagger / OpenAPI v1** | `ConfigureSwagger(services)` + `UseSwagger()` / `UseSwaggerUI()` em `Development` | Publica a especificação `"NievoEasyFin Analytics API"` (`v1`), XML docs e autenticação `Bearer` JWT. |
 | **Autenticação JWT** | `AddJwtBearer(...)` + `CreateStandardizedJwtBearerEvents()` | Valida emissor, audiência, assinatura e tempo de vida (skew de 5 minutos), padronizando `401` (`358`) e `403` (`359`). |
-| **Injeção de Dependências** | `Transient`: `JsonWebTokenConfiguration`; `Scoped`: `JsonWebTokenService`, `IAnalyticsHealthCheckService -> AnalyticsHealthCheckService` | Garante isolamento de escopo por requisição e baixo acoplamento via interface. |
+| **Injeção de Dependências** | `Singleton`: `JsonWebTokenConfiguration`; `Scoped`: `JsonWebTokenService`, `IAnalyticsHealthCheckService -> AnalyticsHealthCheckService` | Compartilha a configuração de JWT em instância única (`Singleton`) e garante isolamento de escopo por requisição (`Scoped`) com baixo acoplamento via interface. |
 | **Exceções Globais** | `app.UseGlobalExceptionMiddleware()` | Captura exceções não tratadas e retorna `500 Internal Server Error` com `ResponseApiError` (`360`). |
 
 ---

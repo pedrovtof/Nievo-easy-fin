@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-11 - [REFACTOR] - Register Analytics JsonWebTokenConfiguration as Singleton and make AnalyticsHealthCheckService.HealthCheckAsync async (#87)
+
+Detalhes:
+
+- Change JsonWebTokenConfiguration registration in backend/NievoEasyFin.Analytics/Startup.cs from AddTransient to AddSingleton; convert AnalyticsHealthCheckService.HealthCheckAsync() in backend/NievoEasyFin.Application/Services/Base/ to async Task<IActionResult> awaiting the standardized result (HTTP 200 contract and EnumErrosApi code 361 preserved); update HealthCheckControllerAnalyticsTest to assert ServiceLifetime.Singleton and log jwtConfigurationLifetime/jwtServiceLifetime (dotnet test - 423/423 passing); update docs/config/docs/content/ApiIntegracoes/analytics_endpoints.md (Mermaid class diagram and Startup DI table) and docs/config/docs/content/AtualizacoesHistorico/intro.md (Issue #87 DI description) - pedrovotf - 2026-12-11 - #87 - PENDING
+
 2026-12-11 - [NEW] - Create NievoEasyFin.Analytics .NET 10 Web API project, health check endpoint, tests, docs, and Postman LOCAL sync (#87)
 
 Detalhes:
