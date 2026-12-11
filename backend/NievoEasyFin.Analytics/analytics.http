@@ -1,0 +1,6 @@
+@analytics_HostAddress = http://localhost:5204
+
+GET {{analytics_HostAddress}}/api/admin/v1/HealthCheck
+Accept: application/json
+
+###

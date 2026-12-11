@@ -36,6 +36,7 @@
     <ProjectReference Include="../NievoEasyFin.Auth/auth.csproj" />
     <ProjectReference Include="..\NievoEasyFin.Application\application.csproj" />
     <ProjectReference Include="../NievoEasyFin.Core/core.csproj" />
+    <ProjectReference Include="..\NievoEasyFin.Analytics\analytics.csproj" />
   </ItemGroup>
 
 

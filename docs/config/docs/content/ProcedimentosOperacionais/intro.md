@@ -53,6 +53,10 @@ Em terminais separados (ou em segundo plano), execute os serviços em modo `dotn
   ```bash
   make dotnet-run-core
   ```
+- **Microsserviço de Analytics (`NievoEasyFin.Analytics` — HTTP `http://localhost:5204` / HTTPS `https://localhost:7282`):**
+  ```bash
+  make dotnet-run-analytics
+  ```
 
 ### Etapa 3: Executar o Frontend Web (React / Vite)
 Instala as dependências e inicia o servidor de desenvolvimento do Vite com HMR na porta `5173`:

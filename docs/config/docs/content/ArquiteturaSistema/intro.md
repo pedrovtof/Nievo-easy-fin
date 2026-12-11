@@ -19,6 +19,7 @@ flowchart TD
     subgraph Backend["Serviços Backend"]
         AuthService["NievoEasyFin.Auth (C# / .NET 10) - Port 8081"]
         CoreService["NievoEasyFin.Core (C# / .NET 10) - Port 8082"]
+        AnalyticsService["NievoEasyFin.Analytics (C# / .NET 10) - Local Port 5204"]
         DataService["Data Service (Python / Flask) - Port 8083"]
     end
 
@@ -71,7 +72,14 @@ flowchart TD
   - Lançamentos e transações de pagamento no schema `payment`.
   - Pipeline HTTP padronizado via `ApiResponsePipelineExtensions` (`Startup.cs`), garantindo envelopes `ResponseApiSucess` e `ResponseApiError` com `code: [<enumId>]` em todos os endpoints públicos, privados, `HealthCheck` (`351..355`) e interceptadores globais (`356..360`).
 
-### 3. Microsserviço de Análise e Inteligência (`Data Service`)
+### 3. Microsserviço de Analytics (`NievoEasyFin.Analytics`)
+- **Tecnologia:** C# / .NET 10 (`backend/NievoEasyFin.Analytics/analytics.csproj`, portas locais `http://localhost:5204` e `https://localhost:7282`, execução via `make dotnet-run-analytics`, alinhado a `DOCKER_NAME_ANALYTICS=analytics`).
+- **Responsabilidades:**
+  - Microsserviço `.NET` dedicado às operações analíticas (*Analytics*) referenciando a camada compartilhada `NievoEasyFin.Application`.
+  - Disponibiliza o endpoint administrativo de disponibilidade `GET /api/admin/v1/HealthCheck` (`[AllowAnonymous]`) via `HealthCheckController` e `IAnalyticsHealthCheckService` / `AnalyticsHealthCheckService`, retornando `GetAnalyticsHealthCheckResponse` (`{ "message": "Alive" }`) com código `361` (`HEALTHCHECK_ANALYTICSSERVICE_200_ALIVE`).
+  - Pipeline HTTP padronizado via `ApiResponsePipelineExtensions` e `GlobalExceptionMiddleware` (`Startup.cs`), Swagger v1 (`"NievoEasyFin Analytics API"` com XML docs e Bearer JWT), FluentValidation (`CascadeMode.Stop`) e interceptadores globais (`356..360`).
+
+### 4. Microsserviço de Análise e Inteligência (`Data Service`)
 - **Tecnologia:** Python / Flask.
 - **Responsabilidades:**
   - Processamento analítico de alto desempenho sobre o histórico financeiro.

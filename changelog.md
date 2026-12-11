@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-11 - [REFACTOR] - Register Analytics JsonWebTokenConfiguration as Singleton and make AnalyticsHealthCheckService.HealthCheckAsync async (#87)
+
+Detalhes:
+
+- Change JsonWebTokenConfiguration registration in backend/NievoEasyFin.Analytics/Startup.cs from AddTransient to AddSingleton; convert AnalyticsHealthCheckService.HealthCheckAsync() in backend/NievoEasyFin.Application/Services/Base/ to async Task<IActionResult> awaiting the standardized result (HTTP 200 contract and EnumErrosApi code 361 preserved); update HealthCheckControllerAnalyticsTest to assert ServiceLifetime.Singleton and log jwtConfigurationLifetime/jwtServiceLifetime (dotnet test - 423/423 passing); update docs/config/docs/content/ApiIntegracoes/analytics_endpoints.md (Mermaid class diagram and Startup DI table) and docs/config/docs/content/AtualizacoesHistorico/intro.md (Issue #87 DI description) - pedrovotf - 2026-12-11 - #87 - PENDING
+
+2026-12-11 - [NEW] - Create NievoEasyFin.Analytics .NET 10 Web API project, health check endpoint, tests, docs, and Postman LOCAL sync (#87)
+
+Detalhes:
+
+- Create new .NET 10 Web API project backend/NievoEasyFin.Analytics/ (analytics.csproj, Program.cs, Startup.cs with GlobalExceptionMiddleware, standardized response pipeline, JWT Bearer auth, CORS, Swagger, and DI registration, Controllers/Admin/v1/HealthCheckController.cs exposing GET /api/admin/v1/HealthCheck, Properties/launchSettings.json on HTTP 5204 / HTTPS 7282, appsettings.json, appsettings.Development.json, and analytics.http), register it in backend/NievoEasyFin.slnx, and reference it in backend/NievoEasyFin.Tests/test.csproj; add GetAnalyticsHealthCheckResponse, IAnalyticsHealthCheckService, and AnalyticsHealthCheckService in NievoEasyFin.Application and append EnumErrosApi.HEALTHCHECK_ANALYTICSSERVICE_200_ALIVE (ID 361, preserving IDs 0-360); add make dotnet-run-analytics target in makefile and fix dotnet-run-core description comment; add HealthCheckControllerAnalyticsTest (5 xUnit tests) and update ResponseEnvelopeAndPipelineTest and AllEndpointsEnumCodeContractTest (423/423 tests passing); create docs/config/docs/content/ApiIntegracoes/analytics_endpoints.md (with Mermaid class and sequence diagrams), update docs/config/mkdocs.yml, 8 MkDocs pages (index.md, ArquiteturaSistema/intro.md, ApiIntegracoes/intro.md, ApiIntegracoes/padrao_respostas_enum_id.md, ProcedimentosOperacionais/intro.md, BoasPraticas/intro.md, AtualizacoesHistorico/intro.md, FluxosNegocio/about.md), and README.MD (PT-BR and EN-US), and synchronize GET /api/admin/v1/HealthCheck to Postman workspace "Nievo easy fin" (Analytics collection and LOCAL environment variables host_analytics, host_port_analytics, bearer_token_analytics, creation-only) - pedrovotf - 2026-12-11 - #87 - PENDING
+
 2026-12-11 - [BUILD] - Add GitHub Actions CI workflow for frontend tests, portable test glob, and make web-test target (#89)
 
 Detalhes:

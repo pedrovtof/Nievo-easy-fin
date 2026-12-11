@@ -565,5 +565,23 @@ public class AllEndpointsEnumCodeContractTest : AccountsServiceTestBase
         LogTestResult(nameof(Core_AllGetEndpoints_ReturnExactSuccessEnumCodes), situationResult, passed: true);
     }
 
+    [Fact(DisplayName = "Analytics HealthCheck endpoint returns exact HEALTHCHECK_ANALYTICSSERVICE_200_ALIVE enum code inside ResponseApiSucess.Code")]
+    public async Task Analytics_HealthCheck_ReturnsExactSuccessEnumCode()
+    {
+        var controller = new NievoEasyFin.Analytics.Controllers.Admin.HealthCheckController(new AnalyticsHealthCheckService());
+
+        var result = await controller.HealthCheckAsync();
+
+        var success = AssertSuccessEnvelope(
+            result,
+            200,
+            EnumErrosApi.HEALTHCHECK_ANALYTICSSERVICE_200_ALIVE
+        );
+        success.Data.Should().BeOfType<GetAnalyticsHealthCheckResponse>()
+            .Which.Message.Should().Be("Alive");
+
+        LogTestResult(nameof(Analytics_HealthCheck_ReturnsExactSuccessEnumCode), result, passed: true);
+    }
+
     #endregion
 }
