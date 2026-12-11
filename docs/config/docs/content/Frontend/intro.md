@@ -358,3 +358,48 @@ flowchart TD
     render_dialog --> gpu_scrim["Aplica scrim translúcido rápido sem backdropFilter e contain: layout paint style no Dialog Paper"]
     gpu_scrim --> end_open(["Fim: Modal responsivo sem travamento GPU nem reflow global"])
 ```
+
+---
+
+## 🧪 10. Testes Automatizados e Pipeline de CI (`frontend-tests.yml`)
+
+A qualidade estática, comportamental e de empacotamento do cliente web é verificada localmente e de forma automatizada no GitHub Actions sem dependência de bibliotecas de runner externas, utilizando o test runner nativo do **Node.js** (`node --test`) em conjunto com **ESLint** e **Vite 7**.
+
+### Execução Local e Script Portátil (`package.json` & `makefile`)
+
+- **Requisito de Runtime:** Node.js `^20.19.0 || >=22.12.0` (exigido pelo Vite 7); a pipeline de CI utiliza **Node.js `24.x`**.
+- **Script Portátil em [`frontend/web/package.json`](../../../../../frontend/web/package.json):**
+  ```json
+  "test": "node --test \"src/**/*.test.js\""
+  ```
+  As aspas em torno de `"src/**/*.test.js"` impedem que shells POSIX (`/bin/sh`) expandam o glob parcialmente em apenas 1 nível de subdiretório, delegando a resolução recursiva ao próprio `node --test` com comportamento idêntico em Linux, macOS e Windows.
+- **Atalho no [`makefile`](../../../../../makefile):**
+  ```bash
+  make web-test
+  # executa: npm --prefix ./frontend/web test
+  ```
+
+### Cobertura das Suítes Atuais (`frontend/web/src/`)
+
+Atualmente a suíte reúne **10 arquivos de teste (67 testes automatizados)** distribuídos por componentes compartilhados e páginas:
+
+| Escopo | Arquivos de Teste (`*.test.js`) |
+| :--- | :--- |
+| **Componentes Reutilizáveis (`src/components/`)** | `EntityDeleteModal/EntityDeleteModal.test.js`, `EntityEditModal/EntityEditModal.test.js`, `Header/Header.test.js`, `NotificationPopup/NotificationPopup.test.js` |
+| **Páginas (`src/pages/`)** | `Banks/Banks.test.js`, `Budget/Budget.test.js`, `Cards/Cards.test.js`, `Categories/Categories.test.js`, `Settings/Settings.test.js`, `Transactions/Transactions.test.js` |
+
+### Pipeline Automatizada no GitHub Actions (`.github/workflows/frontend-tests.yml`)
+
+O workflow **`Frontend Tests`** ([`.github/workflows/frontend-tests.yml`](../../../../../.github/workflows/frontend-tests.yml)) espelha a disciplina do workflow de backend e garante validação completa antes da integração de qualquer alteração:
+
+- **Gatilhos:** `pull_request` (sem filtro `paths`, evitando *required status checks* pendentes quando o PR altera apenas outros diretórios) e `workflow_dispatch` (disparo manual).
+- **Segurança & Concorrência:** `permissions: { contents: read }` e `concurrency` agrupada por `${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}` com `cancel-in-progress: true`.
+- **Ambiente & Passos (`ubuntu-latest`, `working-directory: frontend/web`):**
+  1. `actions/checkout@v4`
+  2. `actions/setup-node@v4` (`node-version: '24.x'`, `cache: 'npm'`, `cache-dependency-path: frontend/web/package-lock.json`)
+  3. `npm ci`
+  4. `npm run lint` (`eslint .`)
+  5. `npm test` (`node --test "src/**/*.test.js"`)
+  6. `npm run build` (`vite build`)
+
+> Para o fluxograma de decisão detalhado da pipeline e todos os comandos locais de desenvolvimento e CI/CD, consulte [Procedimentos Operacionais — Ambiente e Desenvolvimento](../ProcedimentosOperacionais/intro.md).

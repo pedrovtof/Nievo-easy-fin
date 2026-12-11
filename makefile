@@ -78,7 +78,7 @@ web-exec: ## Initialize the web application
 	npm --prefix $(FRONTEND_PATH) run dev   	
 
 web-test: ## Execute test for web
-	@echo "Not implemented"
+	npm --prefix $(FRONTEND_PATH) test
 
 docker-build: ## Build images
 		@echo "Not implemented" # docker build -t 

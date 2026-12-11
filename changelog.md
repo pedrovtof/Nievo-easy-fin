@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-11 - [BUILD] - Add GitHub Actions CI workflow for frontend tests, portable test glob, and make web-test target (#89)
+
+Detalhes:
+
+- Create .github/workflows/frontend-tests.yml (Frontend Tests workflow triggered on pull_request and workflow_dispatch with read-only contents permissions, per-PR/ref concurrency cancel-in-progress, ubuntu-latest, Node.js 24.x with npm cache via frontend/web/package-lock.json, running npm ci, npm run lint, npm test, and npm run build inside frontend/web); update frontend/web/package.json test script to node --test "src/**/*.test.js" to avoid partial /bin/sh glob expansion and guarantee recursive discovery of all 10 test files (67 tests); implement make web-test target in makefile delegating to npm --prefix $(FRONTEND_PATH) test; update docs/config/docs/content/ProcedimentosOperacionais/intro.md (including Mermaid pipeline flowchart), docs/config/docs/content/BoasPraticas/intro.md, docs/config/docs/content/Frontend/intro.md (Section 10), docs/config/docs/index.md, docs/config/docs/content/AtualizacoesHistorico/intro.md, and README.MD (PT-BR and EN-US) - pedrovotf - 2026-12-11 - #89 - PENDING
+
 2026-12-11 - [FIX] - Fix frontend Header dark-mode surface, EntityEditModal layout, and modal rendering performance (#82)
 
 Detalhes:

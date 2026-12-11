@@ -29,7 +29,11 @@ timeline
 
 ## 📜 Histórico Detalhado por Milestones e Pull Requests
 
-### 📅 Dezembro / 2026 — Enumeradores Tipados de Domínio (#58) e Atualização de Entidades Core (#79)
+### 📅 Dezembro / 2026 — Pipeline de CI do Frontend (#89), Enumeradores Tipados de Domínio (#58) e Atualização de Entidades Core (#79)
+* **Issue #89 — Pipeline de CI para Testes do Frontend (`frontend-tests.yml`):**
+  - **GitHub Actions (`.github/workflows/frontend-tests.yml`):** Criação do workflow `Frontend Tests` acionado em `pull_request` (sem filtro `paths`, espelhando `.github/workflows/backend-tests.yml`) e `workflow_dispatch`, com `permissions: { contents: read }`, `concurrency` agrupada por PR/branch com `cancel-in-progress: true`, Node.js `24.x` + cache `npm` (`frontend/web/package-lock.json`) e execução sequencial de `npm ci`, `npm run lint`, `npm test` e `npm run build` em `frontend/web`.
+  - **Portabilidade dos Testes & Automação Local:** Proteção do glob em `frontend/web/package.json` (`"test": "node --test \"src/**/*.test.js\""`) para descoberta recursiva portátil das 10 suítes (67 testes) e implementação do alvo `make web-test` no `makefile`.
+
 * **Issue #58 — Branch `feature/board-4-card-58-entity-type-enums`:**
   - **Enumeradores Tipados de Domínio (`NievoEasyFin.Application/Interfaces/Enum/`):** Criação dos 7 enumeradores alinhados às tabelas de domínio do PostgreSQL (`EnumBankType`, `EnumBankCardType`, `EnumBankCardFlag`, `EnumSchedulerType` com sentinela `DEFAULT = 0` `[Description("Default")]`, `EnumSsoProvider`, `EnumTransactionStatus` e `EnumTransactionType`), complementando `EnumTransactionSituation` e `EnumUserStatus`.
   - **Alinhamento de Contratos, Validadores, Models e Serviços Core:**

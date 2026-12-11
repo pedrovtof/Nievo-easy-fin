@@ -23,7 +23,7 @@ O objetivo principal desta documentação é apresentar detalhadamente toda a es
 - **[Transações e Situação de Caixa](content/FluxosNegocio/transacoes_pagamentos.md):** Lançamento, consulta filtrada e atualização parcial (`PATCH`) de transações financeiras (`payment.transaction`), limpeza de vínculos (`card: 0` / `scheduler: 0`) e normalização de sinal (`Entrada` / `Saida`).
 
 ### 💻 3. Frontend
-- **[Arquitetura e Componentes](content/Frontend/intro.md):** Aplicação React 19 + Vite 7 + MUI (Material UI), padrão MVC (`index`, `View`, `styles`, `api`, `helpers`), `Header` com superfície *frosted glass* adaptativa (**Ethos Clarity** Light & **Nocturnal Calm** Dark, contraste WCAG AA+) e sincronização global `data-theme`, modais reutilizáveis `EntityEditModal` (faixa de contexto única centralizada) e `EntityDeleteModal` otimizados com *scrim* translúcido rápido (sem `backdropFilter` em tela cheia), `contain: 'layout paint style'`, `disableScrollLock`, montagem preguiçosa, `useText()` estável e isolamento de listas `*MainContent` com `React.memo`, rotas protegidas/públicas e suporte completo a dados simulados (`mockData`).
+- **[Arquitetura e Componentes](content/Frontend/intro.md):** Aplicação React 19 + Vite 7 + MUI (Material UI), padrão MVC (`index`, `View`, `styles`, `api`, `helpers`), `Header` com superfície *frosted glass* adaptativa (**Ethos Clarity** Light & **Nocturnal Calm** Dark, contraste WCAG AA+) e sincronização global `data-theme`, modais reutilizáveis `EntityEditModal` (faixa de contexto única centralizada) e `EntityDeleteModal` otimizados com *scrim* translúcido rápido (sem `backdropFilter` em tela cheia), `contain: 'layout paint style'`, `disableScrollLock`, montagem preguiçosa, `useText()` estável e isolamento de listas `*MainContent` com `React.memo`, rotas protegidas/públicas, suporte completo a dados simulados (`mockData`), suíte de testes automatizados (`node --test`, `make web-test`) e pipeline de CI no GitHub Actions (`.github/workflows/frontend-tests.yml`).
 
 ### 🔌 4. APIs e Integrações
 - **[Visão Geral e Kong Gateway](content/ApiIntegracoes/intro.md):** Padrões RESTful, headers obrigatórios (`Host`, `User-Agent`, `Authorization`), controle de versão de API e visão geral dos envelopes JSON (`ResponseApiSucess`, `ResponseApiError`).
@@ -32,7 +32,7 @@ O objetivo principal desta documentação é apresentar detalhadamente toda a es
 - **[Endpoints de Contas, Cartões, Metas, Categorias e Pagamentos (Core)](content/ApiIntegracoes/core_endpoints.md):** Especificação completa das rotas públicas (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`), privadas e administrativas (`HealthCheck`) do microsserviço Core com códigos `EnumErrosApi`.
 
 ### 🛠️ 5. Procedimentos Operacionais
-- **[Ambiente e Desenvolvimento](content/ProcedimentosOperacionais/intro.md):** Requisitos, configuração de variáveis de ambiente (`.env`), comandos do `Makefile` e pipeline automatizada de testes em CI/CD (GitHub Actions).
+- **[Ambiente e Desenvolvimento](content/ProcedimentosOperacionais/intro.md):** Requisitos, configuração de variáveis de ambiente (`.env`), comandos do `Makefile` (`dotnet-test`, `web-test`, `web-exec`, `infra-up`) e pipelines automatizadas de testes Backend e Frontend em CI/CD (GitHub Actions).
 - **[Docker, Clusters e Migrações](content/ProcedimentosOperacionais/docker_migracoes.md):** Execução do Docker Compose (`infra-up`), configuração do cluster PostgreSQL master-replica, cluster ClickHouse com Zookeeper, migrações Alembic/EF Core e servidor local de documentação MkDocs.
 
 ### 📏 6. Boas Práticas e Padrões Técnicos
@@ -55,6 +55,10 @@ make dotnet-run-core
 
 # Executar o frontend React/Vite
 make web-exec
+
+# Executar suítes de testes automatizados (Backend e Frontend)
+make dotnet-test
+make web-test
 
 # Subir servidor local da documentação MkDocs (porta 6030)
 make docs-up
