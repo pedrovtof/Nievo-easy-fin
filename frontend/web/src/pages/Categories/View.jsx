@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo, useMemo } from 'react';
 import {
   Typography,
   Box,
@@ -38,72 +38,37 @@ import {
 } from './styles';
 
 /**
- * Categories View Template
- * Pure presentation layer displaying user categories, creation dialog with exclusive linkage,
- * and Stitch-aligned EntityEditModal for partial category updates.
+ * Memoized main content section for the Categories page.
+ * Isolates hierarchy rows and stat cards from edit/delete/create modal state updates
+ * and resolves parent names in O(1) time via a memoized lookup Map.
  *
- * @param {Object} props - Properties passed from the Categories controller.
- * @returns {JSX.Element} The rendered visual layer of the Categories page.
+ * @param {Object} props - Active categories list, action handlers, and translation helper.
+ * @returns {JSX.Element} The rendered Categories main content.
  */
-const CategoriesView = ({
+const CategoriesMainContent = memo(({
   categories,
-  goals,
-  loading,
-  error,
-  modalOpen,
-  submitting,
-  feedback,
-  formData,
   onOpenModal,
-  onCloseModal,
-  onFormChange,
-  onSubmit,
-  editModalOpen,
-  editingCategory,
-  editFormData,
-  editSubmitting,
-  editFeedback,
   onOpenEditModal,
-  onCloseEditModal,
-  onEditFormChange,
-  onEditSubmit,
-  deleteModalOpen,
-  deletingCategory,
-  deleteSubmitting,
-  deleteFeedback,
   onOpenDeleteModal,
-  onCloseDeleteModal,
-  onConfirmDelete,
-  notification,
-  onCloseNotification,
+  t,
 }) => {
-  const { t } = useText();
-
-  if (loading) {
-    return (
-      <Box display="flex" justifyContent="center" p={6}>
-        <CircularProgress />
-      </Box>
-    );
-  }
-
-  if (error) {
-    return <Alert severity="error">{error}</Alert>;
-  }
-
-  const rootCount = categories.filter((c) => !c.parent_category).length;
-  const subCount = categories.filter((c) => Boolean(c.parent_category)).length;
-  const availableParentCategories = categories.filter(
-    (c) => Number(c.id) !== Number(editingCategory?.id)
-  );
+  const { rootCount, subCount, categoriesById } = useMemo(() => {
+    let roots = 0;
+    let subs = 0;
+    const map = new Map();
+    for (const c of categories) {
+      map.set(Number(c.id), c);
+      if (c.parent_category) {
+        subs += 1;
+      } else {
+        roots += 1;
+      }
+    }
+    return { rootCount: roots, subCount: subs, categoriesById: map };
+  }, [categories]);
 
   return (
-    <CategoriesWrapper>
-      <NotificationPopup
-        notification={notification}
-        onClose={onCloseNotification}
-      />
-
+    <>
       <Box display="flex" justifyContent="space-between" alignItems="flex-end" flexWrap="wrap" gap={2}>
         <Box maxWidth={620}>
           <Typography variant="h2" color="primary">
@@ -165,7 +130,7 @@ const CategoriesView = ({
           <CategoryList>
             {categories.map((cat, idx) => {
               const parentObj = cat.parent_category
-                ? categories.find((p) => Number(p.id) === Number(cat.parent_category))
+                ? categoriesById.get(Number(cat.parent_category)) || null
                 : null;
 
               return (
@@ -264,95 +229,192 @@ const CategoriesView = ({
           </CategoryList>
         )}
       </Box>
+    </>
+  );
+});
 
-      <Dialog open={modalOpen} onClose={onCloseModal} maxWidth="sm" fullWidth>
-        <form onSubmit={onSubmit}>
-          <DialogTitle sx={{ fontFamily: '"Manrope", sans-serif', fontWeight: 700 }}>
-            {t('Categories.addCategory')}
-          </DialogTitle>
-          <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 3, pt: 2 }}>
-            <Typography variant="body2" color="secondary">
-              Each category must be exclusively linked to either a Financial Goal or an existing Parent Category.
-            </Typography>
-            {feedback && <Alert severity={feedback.type}>{feedback.message}</Alert>}
+CategoriesMainContent.displayName = 'CategoriesMainContent';
 
-            <TextField
-              label="Category Name"
-              placeholder="e.g., Groceries & Market"
-              value={formData.name}
-              onChange={(e) => onFormChange('name', e.target.value)}
-              fullWidth
-              required
-            />
+/**
+ * Categories View Template
+ * Pure presentation layer displaying user categories, creation dialog with exclusive linkage,
+ * and Stitch-aligned EntityEditModal for partial category updates.
+ *
+ * @param {Object} props - Properties passed from the Categories controller.
+ * @returns {JSX.Element} The rendered visual layer of the Categories page.
+ */
+const CategoriesView = ({
+  categories,
+  goals,
+  loading,
+  error,
+  modalOpen,
+  submitting,
+  feedback,
+  formData,
+  onOpenModal,
+  onCloseModal,
+  onFormChange,
+  onSubmit,
+  editModalOpen,
+  editingCategory,
+  editFormData,
+  editSubmitting,
+  editFeedback,
+  onOpenEditModal,
+  onCloseEditModal,
+  onEditFormChange,
+  onEditSubmit,
+  deleteModalOpen,
+  deletingCategory,
+  deleteSubmitting,
+  deleteFeedback,
+  onOpenDeleteModal,
+  onCloseDeleteModal,
+  onConfirmDelete,
+  notification,
+  onCloseNotification,
+}) => {
+  const { t } = useText();
 
-            <TextField
-              label="Description"
-              placeholder="Brief note about what belongs in this category"
-              value={formData.description}
-              onChange={(e) => onFormChange('description', e.target.value)}
-              fullWidth
-            />
+  const availableParentCategories = useMemo(
+    () => categories.filter((c) => Number(c.id) !== Number(editingCategory?.id)),
+    [categories, editingCategory]
+  );
 
-            <Box>
-              <FormLabel sx={{ fontWeight: 600, fontSize: '0.875rem' }}>
-                Linkage Type (Exclusive)
-              </FormLabel>
-              <RadioGroup
-                row
-                value={formData.linkMode}
-                onChange={(e) => onFormChange('linkMode', e.target.value)}
-              >
-                <FormControlLabel value="goal" control={<Radio />} label="Link to Financial Goal" />
-                <FormControlLabel
-                  value="parent"
-                  control={<Radio />}
-                  label="Link to Parent Category"
-                  disabled={categories.length === 0}
-                />
-              </RadioGroup>
-            </Box>
+  const goalMenuItems = useMemo(
+    () =>
+      goals.map((g) => (
+        <MenuItem key={g.id} value={g.id}>
+          {g.name} ({g.is_percent ? `${g.amount}%` : `R$ ${g.amount}`})
+        </MenuItem>
+      )),
+    [goals]
+  );
 
-            {formData.linkMode === 'goal' ? (
+  const editParentMenuItems = useMemo(
+    () =>
+      availableParentCategories.map((c) => (
+        <MenuItem key={c.id} value={Number(c.id)}>
+          {c.name}
+        </MenuItem>
+      )),
+    [availableParentCategories]
+  );
+
+  if (loading) {
+    return (
+      <Box display="flex" justifyContent="center" p={6}>
+        <CircularProgress />
+      </Box>
+    );
+  }
+
+  if (error) {
+    return <Alert severity="error">{error}</Alert>;
+  }
+
+  return (
+    <CategoriesWrapper>
+      <NotificationPopup
+        notification={notification}
+        onClose={onCloseNotification}
+      />
+
+      <CategoriesMainContent
+        categories={categories}
+        onOpenModal={onOpenModal}
+        onOpenEditModal={onOpenEditModal}
+        onOpenDeleteModal={onOpenDeleteModal}
+        t={t}
+      />
+
+      <Dialog open={modalOpen} onClose={onCloseModal} maxWidth="sm" fullWidth disableScrollLock>
+        {modalOpen && (
+          <form onSubmit={onSubmit}>
+            <DialogTitle sx={{ fontFamily: '"Manrope", sans-serif', fontWeight: 700 }}>
+              {t('Categories.addCategory')}
+            </DialogTitle>
+            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 3, pt: 2 }}>
+              <Typography variant="body2" color="secondary">
+                Each category must be exclusively linked to either a Financial Goal or an existing Parent Category.
+              </Typography>
+              {feedback && <Alert severity={feedback.type}>{feedback.message}</Alert>}
+
               <TextField
-                select
-                label="Target Financial Goal"
-                value={formData.goalId}
-                onChange={(e) => onFormChange('goalId', e.target.value)}
+                label="Category Name"
+                placeholder="e.g., Groceries & Market"
+                value={formData.name}
+                onChange={(e) => onFormChange('name', e.target.value)}
                 fullWidth
                 required
-              >
-                {goals.map((g) => (
-                  <MenuItem key={g.id} value={g.id}>
-                    {g.name} ({g.is_percent ? `${g.amount}%` : `R$ ${g.amount}`})
-                  </MenuItem>
-                ))}
-              </TextField>
-            ) : (
+              />
+
               <TextField
-                select
-                label="Parent Category"
-                value={formData.parentCategoryId}
-                onChange={(e) => onFormChange('parentCategoryId', e.target.value)}
+                label="Description"
+                placeholder="Brief note about what belongs in this category"
+                value={formData.description}
+                onChange={(e) => onFormChange('description', e.target.value)}
                 fullWidth
-                required
-              >
-                {categories.map((c) => (
-                  <MenuItem key={c.id} value={Number(c.id)}>
-                    {c.name}
-                  </MenuItem>
-                ))}
-              </TextField>
-            )}
-          </DialogContent>
-          <DialogActions sx={{ p: 3 }}>
-            <Button onClick={onCloseModal} color="secondary">
-              {t('Common.cancel')}
-            </Button>
-            <Button type="submit" variant="contained" color="primary" disabled={submitting}>
-              {submitting ? t('Common.loading') : t('Common.save')}
-            </Button>
-          </DialogActions>
-        </form>
+              />
+
+              <Box>
+                <FormLabel sx={{ fontWeight: 600, fontSize: '0.875rem' }}>
+                  Linkage Type (Exclusive)
+                </FormLabel>
+                <RadioGroup
+                  row
+                  value={formData.linkMode}
+                  onChange={(e) => onFormChange('linkMode', e.target.value)}
+                >
+                  <FormControlLabel value="goal" control={<Radio />} label="Link to Financial Goal" />
+                  <FormControlLabel
+                    value="parent"
+                    control={<Radio />}
+                    label="Link to Parent Category"
+                    disabled={categories.length === 0}
+                  />
+                </RadioGroup>
+              </Box>
+
+              {formData.linkMode === 'goal' ? (
+                <TextField
+                  select
+                  label="Target Financial Goal"
+                  value={formData.goalId}
+                  onChange={(e) => onFormChange('goalId', e.target.value)}
+                  fullWidth
+                  required
+                >
+                  {goalMenuItems}
+                </TextField>
+              ) : (
+                <TextField
+                  select
+                  label="Parent Category"
+                  value={formData.parentCategoryId}
+                  onChange={(e) => onFormChange('parentCategoryId', e.target.value)}
+                  fullWidth
+                  required
+                >
+                  {categories.map((c) => (
+                    <MenuItem key={c.id} value={Number(c.id)}>
+                      {c.name}
+                    </MenuItem>
+                  ))}
+                </TextField>
+              )}
+            </DialogContent>
+            <DialogActions sx={{ p: 3 }}>
+              <Button onClick={onCloseModal} color="secondary">
+                {t('Common.cancel')}
+              </Button>
+              <Button type="submit" variant="contained" color="primary" disabled={submitting}>
+                {submitting ? t('Common.loading') : t('Common.save')}
+              </Button>
+            </DialogActions>
+          </form>
+        )}
       </Dialog>
 
       <EntityEditModal
@@ -364,80 +426,76 @@ const CategoriesView = ({
         submitting={editSubmitting}
         feedback={editFeedback}
       >
-        <TextField
-          label="Category Name"
-          placeholder="e.g., Groceries & Market"
-          value={editFormData.name}
-          onChange={(e) => onEditFormChange('name', e.target.value)}
-          inputProps={{ minLength: 2, maxLength: 99 }}
-          fullWidth
-          required
-        />
-
-        <TextField
-          label="Description"
-          placeholder="Brief note about what belongs in this category"
-          value={editFormData.description}
-          onChange={(e) => onEditFormChange('description', e.target.value)}
-          inputProps={{ maxLength: 255 }}
-          fullWidth
-          multiline
-          rows={2}
-        />
-
-        <Box>
-          <FormLabel sx={{ fontWeight: 600, fontSize: '0.8rem', color: 'text.secondary' }}>
-            Linkage Type (Exclusive)
-          </FormLabel>
-          <RadioGroup
-            row
-            value={editFormData.linkMode}
-            onChange={(e) => onEditFormChange('linkMode', e.target.value)}
-          >
-            <FormControlLabel
-              value="goal"
-              control={<Radio size="small" />}
-              label="Financial Goal"
+        {editModalOpen && (
+          <>
+            <TextField
+              label="Category Name"
+              placeholder="e.g., Groceries & Market"
+              value={editFormData.name}
+              onChange={(e) => onEditFormChange('name', e.target.value)}
+              inputProps={{ minLength: 2, maxLength: 99 }}
+              fullWidth
+              required
             />
-            <FormControlLabel
-              value="parent"
-              control={<Radio size="small" />}
-              label="Parent Category"
-              disabled={availableParentCategories.length === 0}
-            />
-          </RadioGroup>
-        </Box>
 
-        {editFormData.linkMode === 'goal' ? (
-          <TextField
-            select
-            label="Target Financial Goal"
-            value={editFormData.goalId}
-            onChange={(e) => onEditFormChange('goalId', e.target.value)}
-            fullWidth
-            required
-          >
-            {goals.map((g) => (
-              <MenuItem key={g.id} value={g.id}>
-                {g.name} ({g.is_percent ? `${g.amount}%` : `R$ ${g.amount}`})
-              </MenuItem>
-            ))}
-          </TextField>
-        ) : (
-          <TextField
-            select
-            label="Parent Category"
-            value={editFormData.parentCategoryId}
-            onChange={(e) => onEditFormChange('parentCategoryId', e.target.value)}
-            fullWidth
-            required
-          >
-            {availableParentCategories.map((c) => (
-              <MenuItem key={c.id} value={Number(c.id)}>
-                {c.name}
-              </MenuItem>
-            ))}
-          </TextField>
+            <TextField
+              label="Description"
+              placeholder="Brief note about what belongs in this category"
+              value={editFormData.description}
+              onChange={(e) => onEditFormChange('description', e.target.value)}
+              inputProps={{ maxLength: 255 }}
+              fullWidth
+              multiline
+              rows={2}
+            />
+
+            <Box>
+              <FormLabel sx={{ fontWeight: 600, fontSize: '0.8rem', color: 'text.secondary' }}>
+                Linkage Type (Exclusive)
+              </FormLabel>
+              <RadioGroup
+                row
+                value={editFormData.linkMode}
+                onChange={(e) => onEditFormChange('linkMode', e.target.value)}
+              >
+                <FormControlLabel
+                  value="goal"
+                  control={<Radio size="small" />}
+                  label="Financial Goal"
+                />
+                <FormControlLabel
+                  value="parent"
+                  control={<Radio size="small" />}
+                  label="Parent Category"
+                  disabled={availableParentCategories.length === 0}
+                />
+              </RadioGroup>
+            </Box>
+
+            {editFormData.linkMode === 'goal' ? (
+              <TextField
+                select
+                label="Target Financial Goal"
+                value={editFormData.goalId}
+                onChange={(e) => onEditFormChange('goalId', e.target.value)}
+                fullWidth
+                required
+              >
+                {goalMenuItems}
+              </TextField>
+            ) : (
+              <TextField
+                select
+                label="Parent Category"
+                value={editFormData.parentCategoryId}
+                onChange={(e) => onEditFormChange('parentCategoryId', e.target.value)}
+                fullWidth
+                required
+              >
+                {editParentMenuItems}
+              </TextField>
+            )}
+          </>
         )}
       </EntityEditModal>
 

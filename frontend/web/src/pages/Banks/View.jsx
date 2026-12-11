@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo, useMemo } from 'react';
 import {
   Typography,
   Box,
@@ -35,66 +35,33 @@ import {
 } from './styles';
 
 /**
- * Banks View Template
- * Pure presentation layer displaying the user's linked bank accounts, institution catalog,
- * creation dialog, and Stitch-aligned EntityEditModal for updating linked bank nicknames.
+ * Memoized main content section for the Banks page.
+ * Isolates the linked accounts grid and institution catalog from edit/delete/create modal
+ * state updates so opening or typing in EntityEditModal does not re-render background cards.
  *
- * @param {Object} props - Properties passed from the Banks controller.
- * @returns {JSX.Element} The rendered visual layer of the Banks page.
+ * @param {Object} props - Linked accounts, catalog list, action handlers, and translation helper.
+ * @returns {JSX.Element} The rendered page header, metrics, linked accounts, and catalog.
  */
-const BanksView = ({
+const BanksMainContent = memo(({
   userBanks,
   catalogBanks,
-  loading,
-  error,
-  modalOpen,
-  submitting,
-  feedback,
-  formData,
   onOpenModal,
-  onCloseModal,
-  onFormChange,
-  onSubmit,
-  editModalOpen,
-  editingBank,
-  editFormData,
-  editSubmitting,
-  editFeedback,
   onOpenEditModal,
-  onCloseEditModal,
-  onEditFormChange,
-  onEditSubmit,
-  deleteModalOpen,
-  deletingBank,
-  deleteSubmitting,
-  deleteFeedback,
   onOpenDeleteModal,
-  onCloseDeleteModal,
-  onConfirmDelete,
-  notification,
-  onCloseNotification,
+  t,
 }) => {
-  const { t } = useText();
-
-  if (loading) {
-    return (
-      <Box display="flex" justifyContent="center" p={6}>
-        <CircularProgress />
-      </Box>
-    );
-  }
-
-  if (error) {
-    return <Alert severity="error">{error}</Alert>;
-  }
+  const linkedBankNames = useMemo(
+    () =>
+      new Set(
+        userBanks
+          .map((ub) => ub.name?.toLowerCase())
+          .filter(Boolean)
+      ),
+    [userBanks]
+  );
 
   return (
-    <BanksWrapper>
-      <NotificationPopup
-        notification={notification}
-        onClose={onCloseNotification}
-      />
-
+    <>
       <Box display="flex" justifyContent="space-between" alignItems="flex-end" flexWrap="wrap" gap={2}>
         <Box maxWidth={600}>
           <Typography variant="h2" color="primary">
@@ -232,8 +199,8 @@ const BanksView = ({
         </Typography>
         <Box display="flex" flexDirection="column" gap={2}>
           {catalogBanks.map((inst) => {
-            const isLinked = userBanks.some(
-              (ub) => ub.name?.toLowerCase() === inst.name?.toLowerCase()
+            const isLinked = Boolean(
+              inst.name && linkedBankNames.has(inst.name.toLowerCase())
             );
             return (
               <CatalogCard key={inst.bank_id}>
@@ -270,51 +237,128 @@ const BanksView = ({
           })}
         </Box>
       </Box>
+    </>
+  );
+});
 
-      <Dialog open={modalOpen} onClose={onCloseModal} maxWidth="sm" fullWidth>
-        <form onSubmit={onSubmit}>
-          <DialogTitle sx={{ fontFamily: '"Manrope", sans-serif', fontWeight: 700 }}>
-            {t('Banks.addBank')}
-          </DialogTitle>
-          <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 3, pt: 2 }}>
-            <Typography variant="body2" color="secondary">
-              Select a supported institution from the catalog and assign a personal nickname for easy identification.
-            </Typography>
-            {feedback && <Alert severity={feedback.type}>{feedback.message}</Alert>}
+BanksMainContent.displayName = 'BanksMainContent';
 
-            <TextField
-              select
-              label="Financial Institution"
-              value={formData.selectedBankId}
-              onChange={(e) => onFormChange('selectedBankId', e.target.value)}
-              fullWidth
-              required
-            >
-              {catalogBanks.map((bank) => (
-                <MenuItem key={bank.bank_id} value={bank.bank_id}>
-                  {bank.name} ({bank.bank_type_name})
-                </MenuItem>
-              ))}
-            </TextField>
+/**
+ * Banks View Template
+ * Pure presentation layer displaying the user's linked bank accounts, institution catalog,
+ * creation dialog, and Stitch-aligned EntityEditModal for updating linked bank nicknames.
+ *
+ * @param {Object} props - Properties passed from the Banks controller.
+ * @returns {JSX.Element} The rendered visual layer of the Banks page.
+ */
+const BanksView = ({
+  userBanks,
+  catalogBanks,
+  loading,
+  error,
+  modalOpen,
+  submitting,
+  feedback,
+  formData,
+  onOpenModal,
+  onCloseModal,
+  onFormChange,
+  onSubmit,
+  editModalOpen,
+  editingBank,
+  editFormData,
+  editSubmitting,
+  editFeedback,
+  onOpenEditModal,
+  onCloseEditModal,
+  onEditFormChange,
+  onEditSubmit,
+  deleteModalOpen,
+  deletingBank,
+  deleteSubmitting,
+  deleteFeedback,
+  onOpenDeleteModal,
+  onCloseDeleteModal,
+  onConfirmDelete,
+  notification,
+  onCloseNotification,
+}) => {
+  const { t } = useText();
 
-            <TextField
-              label="Account Nickname"
-              placeholder="e.g., Family Checking Account"
-              value={formData.nickname}
-              onChange={(e) => onFormChange('nickname', e.target.value)}
-              fullWidth
-              required
-            />
-          </DialogContent>
-          <DialogActions sx={{ p: 3 }}>
-            <Button onClick={onCloseModal} color="secondary">
-              {t('Common.cancel')}
-            </Button>
-            <Button type="submit" variant="contained" color="primary" disabled={submitting}>
-              {submitting ? t('Common.loading') : t('Common.save')}
-            </Button>
-          </DialogActions>
-        </form>
+  if (loading) {
+    return (
+      <Box display="flex" justifyContent="center" p={6}>
+        <CircularProgress />
+      </Box>
+    );
+  }
+
+  if (error) {
+    return <Alert severity="error">{error}</Alert>;
+  }
+
+  return (
+    <BanksWrapper>
+      <NotificationPopup
+        notification={notification}
+        onClose={onCloseNotification}
+      />
+
+      <BanksMainContent
+        userBanks={userBanks}
+        catalogBanks={catalogBanks}
+        onOpenModal={onOpenModal}
+        onOpenEditModal={onOpenEditModal}
+        onOpenDeleteModal={onOpenDeleteModal}
+        t={t}
+      />
+
+      <Dialog open={modalOpen} onClose={onCloseModal} maxWidth="sm" fullWidth disableScrollLock>
+        {modalOpen && (
+          <form onSubmit={onSubmit}>
+            <DialogTitle sx={{ fontFamily: '"Manrope", sans-serif', fontWeight: 700 }}>
+              {t('Banks.addBank')}
+            </DialogTitle>
+            <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 3, pt: 2 }}>
+              <Typography variant="body2" color="secondary">
+                Select a supported institution from the catalog and assign a personal nickname for easy identification.
+              </Typography>
+              {feedback && <Alert severity={feedback.type}>{feedback.message}</Alert>}
+
+              <TextField
+                select
+                label="Financial Institution"
+                value={formData.selectedBankId}
+                onChange={(e) => onFormChange('selectedBankId', e.target.value)}
+                fullWidth
+                required
+              >
+                {catalogBanks.map((bank) => (
+                  <MenuItem key={bank.bank_id} value={bank.bank_id}>
+                    {bank.name} ({bank.bank_type_name})
+                  </MenuItem>
+                ))}
+              </TextField>
+
+              <TextField
+                label="Account Nickname"
+                placeholder="e.g., Family Checking Account"
+                value={formData.nickname}
+                onChange={(e) => onFormChange('nickname', e.target.value)}
+                fullWidth
+                required
+              />
+            </DialogContent>
+            <DialogActions sx={{ p: 3 }}>
+              <Button onClick={onCloseModal} color="secondary">
+                {t('Common.cancel')}
+              </Button>
+              <Button type="submit" variant="contained" color="primary" disabled={submitting}>
+                {submitting ? t('Common.loading') : t('Common.save')}
+              </Button>
+            </DialogActions>
+          </form>
+        )}
       </Dialog>
 
       <EntityEditModal
@@ -326,39 +370,43 @@ const BanksView = ({
         submitting={editSubmitting}
         feedback={editFeedback}
       >
-        {editingBank && (
-          <EntityEditContextBanner>
-            <Box>
-              <Typography variant="caption" color="text.secondary" display="block">
-                Financial Institution
-              </Typography>
-              <Typography variant="subtitle2" fontWeight={700} color="text.primary">
-                {editingBank.name}
-              </Typography>
-            </Box>
-            {editingBank.bank_type && (
-              <Chip
-                label={editingBank.bank_type}
-                size="small"
-                sx={{
-                  bgcolor: 'surface.high',
-                  color: 'text.primary',
-                  fontWeight: 600,
-                }}
-              />
+        {editModalOpen && (
+          <>
+            {editingBank && (
+              <EntityEditContextBanner>
+                <Box>
+                  <Typography variant="caption" color="text.secondary" display="block">
+                    Financial Institution
+                  </Typography>
+                  <Typography variant="subtitle2" fontWeight={700} color="text.primary">
+                    {editingBank.name}
+                  </Typography>
+                </Box>
+                {editingBank.bank_type && (
+                  <Chip
+                    label={editingBank.bank_type}
+                    size="small"
+                    sx={{
+                      bgcolor: 'surface.high',
+                      color: 'text.primary',
+                      fontWeight: 600,
+                    }}
+                  />
+                )}
+              </EntityEditContextBanner>
             )}
-          </EntityEditContextBanner>
-        )}
 
-        <TextField
-          label="Account Nickname"
-          placeholder="e.g., Family Checking Account"
-          value={editFormData.nickname}
-          onChange={(e) => onEditFormChange('nickname', e.target.value)}
-          inputProps={{ maxLength: 150 }}
-          fullWidth
-          required
-        />
+            <TextField
+              label="Account Nickname"
+              placeholder="e.g., Family Checking Account"
+              value={editFormData.nickname}
+              onChange={(e) => onEditFormChange('nickname', e.target.value)}
+              inputProps={{ maxLength: 150 }}
+              fullWidth
+              required
+            />
+          </>
+        )}
       </EntityEditModal>
 
       <EntityDeleteModal

@@ -166,38 +166,41 @@ const Cards = () => {
     fetchWalletCards();
   }, [fetchWalletCards]);
 
-  const handleFilterChange = (field, value) => {
+  const handleFilterChange = useCallback((field, value) => {
     setFilters((prev) => ({ ...prev, [field]: value }));
-  };
+  }, []);
 
-  const handleOpenModal = (catalogItem = null) => {
-    setFeedback(null);
-    if (catalogItem) {
-      const matchedBank = banks.find(
-        (b) => b.name?.toLowerCase() === catalogItem.bank?.toLowerCase()
-      );
-      setFormData({
-        bank_id: matchedBank?.bank_id || banks[0]?.bank_id || 1,
-        card_id: catalogItem.id,
-        nickname: catalogItem.card_name || '',
-        expire_at: '2029-12-31',
-      });
-    } else {
-      setFormData({
-        bank_id: banks[0]?.bank_id || 1,
-        card_id: catalogCards[0]?.id || 1,
-        nickname: '',
-        expire_at: '2029-12-31',
-      });
-    }
-    setModalOpen(true);
-  };
+  const handleOpenModal = useCallback(
+    (catalogItem = null) => {
+      setFeedback(null);
+      if (catalogItem) {
+        const matchedBank = banks.find(
+          (b) => b.name?.toLowerCase() === catalogItem.bank?.toLowerCase()
+        );
+        setFormData({
+          bank_id: matchedBank?.bank_id || banks[0]?.bank_id || 1,
+          card_id: catalogItem.id,
+          nickname: catalogItem.card_name || '',
+          expire_at: '2029-12-31',
+        });
+      } else {
+        setFormData({
+          bank_id: banks[0]?.bank_id || 1,
+          card_id: catalogCards[0]?.id || 1,
+          nickname: '',
+          expire_at: '2029-12-31',
+        });
+      }
+      setModalOpen(true);
+    },
+    [banks, catalogCards]
+  );
 
-  const handleCloseModal = () => setModalOpen(false);
+  const handleCloseModal = useCallback(() => setModalOpen(false), []);
 
-  const handleFormChange = (field, value) => {
+  const handleFormChange = useCallback((field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
-  };
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -221,7 +224,7 @@ const Cards = () => {
     }
   };
 
-  const handleOpenEditModal = (card) => {
+  const handleOpenEditModal = useCallback((card) => {
     setEditingCard(card);
     setEditFormData({
       nickname: card.user_bank_card_nickname || '',
@@ -229,35 +232,35 @@ const Cards = () => {
     });
     setEditFeedback(null);
     setEditModalOpen(true);
-  };
+  }, []);
 
-  const handleCloseEditModal = () => {
+  const handleCloseEditModal = useCallback(() => {
     setEditModalOpen(false);
     setEditingCard(null);
     setEditFeedback(null);
-  };
+  }, []);
 
-  const handleEditFormChange = (field, value) => {
+  const handleEditFormChange = useCallback((field, value) => {
     setEditFormData((prev) => ({ ...prev, [field]: value }));
-  };
+  }, []);
 
-  const handleCloseNotification = () => {
+  const handleCloseNotification = useCallback(() => {
     setNotification((prev) => ({ ...prev, open: false }));
-  };
+  }, []);
 
-  const handleOpenDeleteModal = (card) => {
+  const handleOpenDeleteModal = useCallback((card) => {
     if (!canDeleteUserCard(card)) return;
     setDeletingCard(card);
     setDeleteFeedback(null);
     setDeleteModalOpen(true);
-  };
+  }, []);
 
-  const handleCloseDeleteModal = () => {
+  const handleCloseDeleteModal = useCallback(() => {
     if (deleteSubmitting) return;
     setDeleteModalOpen(false);
     setDeletingCard(null);
     setDeleteFeedback(null);
-  };
+  }, [deleteSubmitting]);
 
   const handleConfirmDelete = async () => {
     if (!canDeleteUserCard(deletingCard)) {

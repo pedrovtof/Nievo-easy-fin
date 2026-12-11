@@ -3,16 +3,16 @@ import { Box, Button, Dialog, IconButton, Switch, Typography } from '@mui/materi
 
 /**
  * Styled MUI Dialog implementing the Stitch "Entity Edit Modal Template".
- * Applies glassmorphism backdrop blur and tonal elevation for both Light (Ethos Clarity)
- * and Dark (Nocturnal Calm) modes without heavy opaque borders.
+ * Uses a fast translucent scrim instead of fullscreen backdrop-filter blur to avoid
+ * expensive multi-pass GPU compositing over the frosted Header, while isolating
+ * dialog paint/layout work for both Light (Ethos Clarity) and Dark (Nocturnal Calm) modes.
  */
 export const StyledEntityDialog = styled(Dialog)(({ theme }) => {
   const isDark = theme.palette.mode === 'dark';
 
   return {
     '& .MuiBackdrop-root': {
-      backgroundColor: isDark ? 'rgba(15, 20, 26, 0.8)' : 'rgba(15, 23, 42, 0.4)',
-      backdropFilter: isDark ? 'blur(12px)' : 'blur(4px)',
+      backgroundColor: isDark ? 'rgba(15, 20, 26, 0.72)' : 'rgba(15, 23, 42, 0.45)',
     },
     '& .MuiDialog-paper': {
       width: '100%',
@@ -20,6 +20,7 @@ export const StyledEntityDialog = styled(Dialog)(({ theme }) => {
       margin: theme.spacing(2),
       borderRadius: 16,
       overflow: 'hidden',
+      contain: 'layout paint style',
       backgroundImage: 'none',
       backgroundColor: isDark ? '#283140' : '#ffffff',
       border: isDark ? '1px solid rgba(143, 160, 184, 0.14)' : 'none',
@@ -91,48 +92,32 @@ export const CloseIconButton = styled(IconButton)(({ theme }) => {
 });
 
 /**
- * Outer padding wrapper for the Entity Type segmented pill bar.
+ * Outer padding wrapper for the Entity Type context bar.
  */
 export const EntitySwitcherSection = styled(Box)(({ theme }) => ({
   padding: theme.spacing(0, 3, 2.5),
 }));
 
 /**
- * Tonal segmented track housing the active entity indicator pill.
+ * Single tonal context bar displaying the active entity name centered without an inner pill background.
  */
 export const EntitySwitcherTrack = styled(Box)(({ theme }) => {
   const isDark = theme.palette.mode === 'dark';
 
   return {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(3, 1fr)',
-    gap: theme.spacing(0.5),
-    padding: theme.spacing(0.5),
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: theme.spacing(1.5, 2),
     borderRadius: 12,
-    backgroundColor: isDark ? '#181D26' : '#f2f4f4',
-  };
-});
-
-/**
- * Elevated active pill highlighting the entity currently being edited.
- */
-export const EntitySwitcherPill = styled(Box)(({ theme }) => {
-  const isDark = theme.palette.mode === 'dark';
-
-  return {
-    gridColumn: 2,
-    padding: theme.spacing(1, 1.5),
-    borderRadius: 8,
     fontFamily: '"Inter", sans-serif',
     fontSize: '0.75rem',
     fontWeight: 600,
+    lineHeight: 1.4,
     textAlign: 'center',
     userSelect: 'none',
-    backgroundColor: isDark ? '#31353d' : '#ffffff',
+    backgroundColor: isDark ? '#181D26' : '#f2f4f4',
     color: isDark ? '#dfe2ec' : '#2d3435',
-    boxShadow: isDark
-      ? '0px 1px 3px rgba(0, 0, 0, 0.28)'
-      : '0px 1px 2px rgba(45, 52, 53, 0.08)',
   };
 });
 

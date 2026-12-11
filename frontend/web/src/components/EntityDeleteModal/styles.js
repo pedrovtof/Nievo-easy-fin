@@ -3,16 +3,16 @@ import { Box, Button, Dialog, IconButton, Typography } from '@mui/material';
 
 /**
  * Styled MUI Dialog aligned with "The Silent Navigator" design system for removal confirmations.
- * Applies glassmorphism backdrop blur and tonal elevation for both Light (Ethos Clarity)
- * and Dark (Nocturnal Calm) themes without heavy opaque borders.
+ * Uses a fast translucent scrim instead of fullscreen backdrop-filter blur to prevent
+ * GPU compositing stalls over the frosted Header, while isolating dialog paint/layout work
+ * for both Light (Ethos Clarity) and Dark (Nocturnal Calm) themes without heavy opaque borders.
  */
 export const StyledDeleteDialog = styled(Dialog)(({ theme }) => {
   const isDark = theme.palette.mode === 'dark';
 
   return {
     '& .MuiBackdrop-root': {
-      backgroundColor: isDark ? 'rgba(15, 20, 26, 0.8)' : 'rgba(15, 23, 42, 0.4)',
-      backdropFilter: isDark ? 'blur(12px)' : 'blur(4px)',
+      backgroundColor: isDark ? 'rgba(15, 20, 26, 0.72)' : 'rgba(15, 23, 42, 0.45)',
     },
     '& .MuiDialog-paper': {
       width: '100%',
@@ -20,6 +20,7 @@ export const StyledDeleteDialog = styled(Dialog)(({ theme }) => {
       margin: theme.spacing(2),
       borderRadius: 16,
       overflow: 'hidden',
+      contain: 'layout paint style',
       backgroundImage: 'none',
       backgroundColor: isDark ? '#283140' : '#ffffff',
       border: isDark ? '1px solid rgba(143, 160, 184, 0.14)' : 'none',

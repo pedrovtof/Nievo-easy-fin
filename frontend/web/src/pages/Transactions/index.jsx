@@ -248,11 +248,11 @@ const Transactions = () => {
     fetchTransactions();
   }, [fetchTransactions]);
 
-  const handleFilterChange = (field, value) => {
+  const handleFilterChange = useCallback((field, value) => {
     setFilters((prev) => ({ ...prev, [field]: value }));
-  };
+  }, []);
 
-  const handleResetFilters = () => {
+  const handleResetFilters = useCallback(() => {
     setFilters({
       transaction_status_id: '',
       transaction_situation_id: '',
@@ -260,9 +260,9 @@ const Transactions = () => {
       category: '',
       user_bank_card: '',
     });
-  };
+  }, []);
 
-  const handleOpenModal = () => {
+  const handleOpenModal = useCallback(() => {
     setFeedback(null);
     setFormData({
       name: '',
@@ -278,13 +278,13 @@ const Transactions = () => {
       scheduler: 0,
     });
     setModalOpen(true);
-  };
+  }, [categories, statuses, situations, types, banks]);
 
-  const handleCloseModal = () => setModalOpen(false);
+  const handleCloseModal = useCallback(() => setModalOpen(false), []);
 
-  const handleFormChange = (field, value) => {
+  const handleFormChange = useCallback((field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
-  };
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -323,50 +323,53 @@ const Transactions = () => {
     }
   };
 
-  const handleOpenEditModal = (tx) => {
-    const mapped = mapTransactionToEditForm(tx, {
-      statuses,
-      situations,
-      types,
-      schedulers,
-      banks,
-      cards,
-    });
-    setEditingTransaction(tx);
-    setInitialEditForm(mapped);
-    setEditFormData(mapped);
-    setEditFeedback(null);
-    setEditModalOpen(true);
-  };
+  const handleOpenEditModal = useCallback(
+    (tx) => {
+      const mapped = mapTransactionToEditForm(tx, {
+        statuses,
+        situations,
+        types,
+        schedulers,
+        banks,
+        cards,
+      });
+      setEditingTransaction(tx);
+      setInitialEditForm(mapped);
+      setEditFormData(mapped);
+      setEditFeedback(null);
+      setEditModalOpen(true);
+    },
+    [statuses, situations, types, schedulers, banks, cards]
+  );
 
-  const handleCloseEditModal = () => {
+  const handleCloseEditModal = useCallback(() => {
     setEditModalOpen(false);
     setEditingTransaction(null);
     setInitialEditForm(null);
     setEditFeedback(null);
-  };
+  }, []);
 
-  const handleEditFormChange = (field, value) => {
+  const handleEditFormChange = useCallback((field, value) => {
     setEditFormData((prev) => ({ ...prev, [field]: value }));
-  };
+  }, []);
 
-  const handleCloseNotification = () => {
+  const handleCloseNotification = useCallback(() => {
     setNotification((prev) => ({ ...prev, open: false }));
-  };
+  }, []);
 
-  const handleOpenDeleteModal = (tx) => {
+  const handleOpenDeleteModal = useCallback((tx) => {
     if (isTransactionCancelled(tx)) return;
     setDeletingTransaction(tx);
     setDeleteFeedback(null);
     setDeleteModalOpen(true);
-  };
+  }, []);
 
-  const handleCloseDeleteModal = () => {
+  const handleCloseDeleteModal = useCallback(() => {
     if (deleteSubmitting) return;
     setDeleteModalOpen(false);
     setDeletingTransaction(null);
     setDeleteFeedback(null);
-  };
+  }, [deleteSubmitting]);
 
   const handleConfirmDelete = async () => {
     if (isTransactionCancelled(deletingTransaction)) {

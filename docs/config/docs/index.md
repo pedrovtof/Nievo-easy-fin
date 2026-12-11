@@ -23,7 +23,7 @@ O objetivo principal desta documentação é apresentar detalhadamente toda a es
 - **[Transações e Situação de Caixa](content/FluxosNegocio/transacoes_pagamentos.md):** Lançamento, consulta filtrada e atualização parcial (`PATCH`) de transações financeiras (`payment.transaction`), limpeza de vínculos (`card: 0` / `scheduler: 0`) e normalização de sinal (`Entrada` / `Saida`).
 
 ### 💻 3. Frontend
-- **[Arquitetura e Componentes](content/Frontend/intro.md):** Aplicação React 19 + Vite 7 + MUI (Material UI), padrão MVC (`index`, `View`, `styles`, `api`, `helpers`), modal reutilizável `EntityEditModal` (`Ethos Clarity` Light & `Nocturnal Calm` Dark) sem botão de inativação, rotas protegidas/públicas e suporte completo a dados simulados (`mockData`).
+- **[Arquitetura e Componentes](content/Frontend/intro.md):** Aplicação React 19 + Vite 7 + MUI (Material UI), padrão MVC (`index`, `View`, `styles`, `api`, `helpers`), `Header` com superfície *frosted glass* adaptativa (**Ethos Clarity** Light & **Nocturnal Calm** Dark, contraste WCAG AA+) e sincronização global `data-theme`, modais reutilizáveis `EntityEditModal` (faixa de contexto única centralizada) e `EntityDeleteModal` otimizados com *scrim* translúcido rápido (sem `backdropFilter` em tela cheia), `contain: 'layout paint style'`, `disableScrollLock`, montagem preguiçosa, `useText()` estável e isolamento de listas `*MainContent` com `React.memo`, rotas protegidas/públicas e suporte completo a dados simulados (`mockData`).
 
 ### 🔌 4. APIs e Integrações
 - **[Visão Geral e Kong Gateway](content/ApiIntegracoes/intro.md):** Padrões RESTful, headers obrigatórios (`Host`, `User-Agent`, `Authorization`), controle de versão de API e visão geral dos envelopes JSON (`ResponseApiSucess`, `ResponseApiError`).

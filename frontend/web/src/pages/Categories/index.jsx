@@ -124,7 +124,7 @@ const Categories = () => {
     fetchAll();
   }, [fetchAll]);
 
-  const handleOpenModal = () => {
+  const handleOpenModal = useCallback(() => {
     setFeedback(null);
     setFormData({
       name: '',
@@ -134,13 +134,13 @@ const Categories = () => {
       parentCategoryId: categories[0]?.id || '',
     });
     setModalOpen(true);
-  };
+  }, [goals, categories]);
 
-  const handleCloseModal = () => setModalOpen(false);
+  const handleCloseModal = useCallback(() => setModalOpen(false), []);
 
-  const handleFormChange = (field, value) => {
+  const handleFormChange = useCallback((field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
-  };
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -164,39 +164,42 @@ const Categories = () => {
     }
   };
 
-  const handleOpenEditModal = (category) => {
-    setEditingCategory(category);
-    setEditFormData(mapCategoryToEditForm(category, goals, categories));
-    setEditFeedback(null);
-    setEditModalOpen(true);
-  };
+  const handleOpenEditModal = useCallback(
+    (category) => {
+      setEditingCategory(category);
+      setEditFormData(mapCategoryToEditForm(category, goals, categories));
+      setEditFeedback(null);
+      setEditModalOpen(true);
+    },
+    [goals, categories]
+  );
 
-  const handleCloseEditModal = () => {
+  const handleCloseEditModal = useCallback(() => {
     setEditModalOpen(false);
     setEditingCategory(null);
     setEditFeedback(null);
-  };
+  }, []);
 
-  const handleEditFormChange = (field, value) => {
+  const handleEditFormChange = useCallback((field, value) => {
     setEditFormData((prev) => ({ ...prev, [field]: value }));
-  };
+  }, []);
 
-  const handleCloseNotification = () => {
+  const handleCloseNotification = useCallback(() => {
     setNotification((prev) => ({ ...prev, open: false }));
-  };
+  }, []);
 
-  const handleOpenDeleteModal = (category) => {
+  const handleOpenDeleteModal = useCallback((category) => {
     setDeletingCategory(category);
     setDeleteFeedback(null);
     setDeleteModalOpen(true);
-  };
+  }, []);
 
-  const handleCloseDeleteModal = () => {
+  const handleCloseDeleteModal = useCallback(() => {
     if (deleteSubmitting) return;
     setDeleteModalOpen(false);
     setDeletingCategory(null);
     setDeleteFeedback(null);
-  };
+  }, [deleteSubmitting]);
 
   const handleConfirmDelete = async () => {
     const { id } = buildDeleteUserCategoryParams(deletingCategory);

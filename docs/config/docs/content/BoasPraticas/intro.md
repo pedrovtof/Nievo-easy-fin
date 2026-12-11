@@ -52,9 +52,10 @@ Todo o design de contratos e controllers deve respeitar rigorosamente os princí
 
 ## 💻 3. Padrões do Frontend (React / Vite / MUI)
 
-- **Estrutura Modular por Componente:** Manter a separação de responsabilidades no padrão de 4 arquivos (`index.jsx`, `View.jsx`, `styles.js`, `api.js`).
-- **Hooks Personalizados:** Encapsular lógicas reutilizáveis em Hooks React (ex: `useText` para internacionalização e mensagens de UI).
-- **Consistência de Estilo:** Utilizar componentes da biblioteca MUI (`@mui/material`) e estilizá-los prioritariamente via props `sx` ou `styled()` do MUI, evitando CSS global disperso.
+- **Estrutura Modular por Componente:** Manter a separação de responsabilidades no padrão modular (`index.jsx`, `View.jsx`, `styles.js`, `api.js` e, quando houver lógica pura auxiliar, `helpers.js` + suíte `*.test.js` via `node --test`).
+- **Hooks Personalizados com Estabilidade Referencial:** Encapsular lógicas reutilizáveis em Hooks React garantindo referências estáveis quando repassadas a filhos memoizados (ex: `useText` retornando um objeto congelado `Object.freeze({ t: translateText })` para internacionalização e mensagens de UI).
+- **Consistência de Estilo, Temas Dual Light/Dark e Contraste WCAG AA+:** Utilizar componentes da biblioteca MUI (`@mui/material`) e estilizá-los prioritariamente via `styled()` ou `sx` consumindo tokens de `theme.js` (**Ethos Clarity** Light e **Nocturnal Calm** Dark), mantendo sincronização do atributo `data-theme` em `document.documentElement` com `--app-background-default` em `index.css` e resolução centralizada de tokens no `Header` (`resolveHeaderThemeStyles` / `hexToRgba`) sem fundos claros fixos ou bordas hex opacas.
+- **Performance e Isolamento de Renderização em Modais:** Evitar `backdropFilter: blur` em tela cheia nos backdrops de modais sobre superfícies *frosted* (preferir *scrim* translúcido rápido + `contain: 'layout paint style'` em `.MuiDialog-paper` + `disableScrollLock` + `transitionDuration` curto `{ enter: 120, exit: 90 }`), desmontar modais fechados antecipadamente (`if (!open) return null;`) com filhos condicionais (`{modalOpen && ...}` / `{editModalOpen && ...}`), isolar listas e grids de fundo com subcomponentes `*MainContent` em `React.memo` combinados a callbacks `useCallback`, cachear instâncias de `Intl.DateTimeFormat` em escopo de módulo e memoizar estruturas de lookup `O(1)` (`Set` / `Map`) e listas `MenuItem`.
 
 ---
 

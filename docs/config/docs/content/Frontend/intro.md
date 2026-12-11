@@ -95,8 +95,8 @@ sequenceDiagram
 
 ## 🎨 5. Tema e Suporte Completo a Dados Simulados (`mockData.js`)
 
-- **Contexto de Tema (`ThemeContext.jsx` e `theme/theme.js`):** Permite a alternância dinâmica entre modo claro (**Ethos Clarity** / Light Mode) e modo escuro (**Nocturnal Calm** / Dark Mode) persistida em `localStorage`, incluindo o ajuste do token `primary.dim` do tema escuro para `#a3adbe`.
-- **Mapeamento de Textos (`locales/texts.json`):** Centralização das strings e títulos de todas as seções da Sidebar, páginas e rótulos dos modais reutilizáveis (`EntityEditModal.*` e `EntityDeleteModal.*`, além das mensagens de consequência por entidade) para suporte a internacionalização via hook `useText()`.
+- **Contexto de Tema (`ThemeContext.jsx`, `theme/theme.js` e `index.css`):** Permite a alternância dinâmica entre modo claro (**Ethos Clarity** / Light Mode) e modo escuro (**Nocturnal Calm** / Dark Mode) persistida em `localStorage`, incluindo o ajuste do token `primary.dim` do tema escuro para `#a3adbe`. O `ThemeContextProvider` sincroniza automaticamente `document.documentElement.setAttribute('data-theme', mode)` com a variável CSS global `--app-background-default` em [`src/index.css`](../../../../../frontend/web/src/index.css) (`#f4f6f8` em `:root` e `#1a1c1e` em `:root[data-theme='dark']`), aplicada ao `body` para eliminar qualquer vazamento de fundo claro (*white bleed-through*) atrás de superfícies translúcidas no modo escuro.
+- **Mapeamento de Textos (`locales/texts.json` e `hooks/useText.js`):** Centralização das strings e títulos de todas as seções da Sidebar, páginas e rótulos dos modais reutilizáveis (`EntityEditModal.*` e `EntityDeleteModal.*`, além das mensagens de consequência por entidade) carregados via atributo de importação JSON (`with { type: 'json' }`). O hook [`src/hooks/useText.js`](../../../../../frontend/web/src/hooks/useText.js) retorna um objeto congelado e referencialmente estável (`const TEXT_HOOK_RESULT = Object.freeze({ t: translateText })`), impedindo re-renderizações desnecessárias em componentes filhos memoizados (`React.memo`) que recebem `t` por prop.
 - **Modo Demonstrativo 100% Funcional (`VITE_USE_MOCK=true`):** O interceptador em `src/services/mockData.js` simula em memória todos os endpoints de Autenticação e do Core (`Payment`, `User/banks`, `User/bank-card`, `User/goal`, `User/category`, `Bank`, `Card`), incluindo os **5 handlers de atualização em memória** (`PUT /api/public/v1/User/banks`, `PUT /api/public/v1/User/bank-card`, `PATCH /api/public/v1/User/goal`, `PATCH /api/public/v1/User/category` e `PATCH /api/public/v1/Payment`) e os **5 handlers de remoção/cancelamento em memória** (`DELETE /api/public/v1/User/banks`, `DELETE /api/public/v1/User/bank-card`, `DELETE /api/public/v1/User/goal`, `DELETE /api/public/v1/User/category` e `DELETE /api/public/v1/Payment`), reproduzindo fielmente as cascatas (inativação de cartões/cancelamento de transações na remoção de banco, cancelamento de transações na remoção de cartão, inativação recursiva de subcategorias na remoção de meta/categoria preservando transações, e bloqueio de cancelamento duplicado em transações `Cancelado`), com resumo exposto no `MockGuidePopup`.
 
 ---
@@ -107,16 +107,17 @@ O componente modular [`src/components/EntityEditModal/`](../../../../../frontend
 
 ```text
 src/components/EntityEditModal/
-├── index.jsx              # Controller: normaliza labels i18n, bloqueia fechamento durante envio e omite Delete por padrão
-├── View.jsx               # Template puro MUI + componente auxiliar EntityEditToggleCard
-├── styles.js              # Estilos MUI styled para Ethos Clarity (Light) e Nocturnal Calm (Dark)
-└── EntityEditModal.test.js # Testes automatizados (node --test) cobrindo estrutura, temas e ausência de Delete
+├── index.jsx              # Controller (React.memo): normaliza labels i18n, memoiza handlers (useCallback), retorna null quando fechado (if (!open) return null), bloqueia fechamento durante envio e omite Delete por padrão
+├── View.jsx               # Template puro MUI (React.memo) com paperProps memoizado, disableScrollLock, MODAL_TRANSITION_DURATION ({ enter: 120, exit: 90 }), EntitySwitcherTrack centralizado (role="note") e EntityEditToggleCard (React.memo)
+├── styles.js              # Estilos MUI styled para Ethos Clarity (Light) e Nocturnal Calm (Dark) com scrim translúcido rápido (sem backdropFilter) e contain: 'layout paint style'
+└── EntityEditModal.test.js # Testes automatizados (node --test) cobrindo scrim sem blur, faixa de contexto única, guardas de performance, isolamento nas 5 páginas Core, estabilidade de useText() e ausência de Delete
 ```
 
 ### Principais Características Visuais e Funcionais
-- **Suporte Dual de Tema (`Ethos Clarity` Light & `Nocturnal Calm` Dark):** Backdrop com glassmorphism (`backdropFilter: blur`), superfícies elevadas sem divisores pesados (`#ffffff` no modo claro; `#283140` no modo escuro), inputs tonais (`#f2f4f4` / `#181D26`) e botões de contraste elevado.
-- **Barra Segmentada de Contexto (`EntitySwitcherTrack` / `EntitySwitcherPill`):** Exibe a pílula da entidade ativa sendo editada diretamente abaixo do cabeçalho editorial (`Manrope` + `Inter`).
-- **Blocos Auxiliares Exportados:** `EntityEditFieldRow` (grid responsivo de 2 colunas), `EntityEditContextBanner` (faixa tonal somente leitura para metadados não editáveis como nome da instituição ou bandeira) e `EntityEditToggleCard` (card tonal com `TertiarySwitch` no padrão Stitch).
+- **Suporte Dual de Tema (`Ethos Clarity` Light & `Nocturnal Calm` Dark) com Scrim Rápido:** Substitui o `backdropFilter: blur` em tela cheia por um *scrim* translúcido leve (`rgba(15, 20, 26, 0.72)` no modo escuro; `rgba(15, 23, 42, 0.45)` no modo claro), evitando múltiplas passagens custosas de composição GPU sobre o `Header` *frosted glass*. O papel do diálogo aplica `contain: 'layout paint style'`, superfícies elevadas sem divisores opacos (`#ffffff` no modo claro; `#283140` no modo escuro), inputs tonais (`#f2f4f4` / `#181D26`), `disableScrollLock` e transição ágil (`MODAL_TRANSITION_DURATION = { enter: 120, exit: 90 }`).
+- **Faixa Única de Contexto Centralizada (`EntitySwitcherTrack`):** Exibe o nome da entidade ativa centralizado em um único contêiner tonal (`role="note"`, `aria-label={entityTypeAriaLabel}`, layout flex centralizado com fundo `#f2f4f4` / texto `#2d3435` no modo claro e `#181D26` / `#dfe2ec` no modo escuro) diretamente abaixo do cabeçalho editorial (`Manrope` + `Inter`), sem div interna de pílula (`EntitySwitcherPill` removido) nem semântica de abas (`tablist`/`tab`).
+- **Blocos Auxiliares Exportados:** `EntityEditFieldRow` (grid responsivo de 2 colunas), `EntityEditContextBanner` (faixa tonal somente leitura para metadados não editáveis como nome da instituição ou bandeira) e `EntityEditToggleCard` (card tonal envolto em `React.memo` com `TertiarySwitch` no padrão Stitch).
+- **Guardas de Performance e Desmontagem Antecipada:** Envolto em `React.memo`, retorna `null` imediatamente enquanto `open === false` (evitando montar a árvore/portal do MUI `Dialog` em repouso), recebe formulários filhos construídos sob demanda (`{editModalOpen && (...)}`) e isola a re-renderização das listas de fundo das 5 páginas Core (`*MainContent` em `React.memo`).
 - **Política Sem Inativação / Sem Exclusão:** O botão destrutivo `DeleteButton` só é renderizado quando a prop opcional `onDelete` é explicitamente fornecida. Como a edição das 5 entidades Core não realiza inativação, todas as 5 páginas omitem `onDelete`, exibindo apenas **Cancel** e **Save Changes**.
 - **Feedback Padronizado:** Todas as 5 telas disparam feedback de sucesso/erro via `NotificationPopup` após a conclusão do `PUT`/`PATCH` e recarregam os dados atualizados.
 
@@ -141,11 +142,12 @@ sequenceDiagram
     participant Core as NievoEasyFin.Core
     participant Toast as NotificationPopup
 
-    User ->>+ Page: Clica em Editar em um registro ativo
+    User ->>+ Page: Clica em Editar em um registro ativo (handleOpenEditModal via useCallback)
     Page ->>+ Helpers: Mapeia registro atual para estado inicial do formulário
     Helpers -->>- Page: initialForm
-    Page ->>+ Modal: Abre EntityEditModal (sem onDelete)
-    User ->> Modal: Altera campos e clica em Save Changes
+    Page ->>+ Modal: Monta EntityEditModal (open = true, filhos condicionais editModalOpen, sem onDelete)
+    Note over Page,Modal: *MainContent (React.memo) permanece isolado sem re-renderizar durante abertura ou digitação
+    User ->> Modal: Altera campos (handleEditFormChange) e clica em Save Changes
     Modal ->> Page: onSubmit()
     Page ->>+ Helpers: Monta payload (PUT ou PATCH parcial) e executa validação client-side
     Helpers -->>- Page: payload / erro de validação
@@ -162,12 +164,13 @@ sequenceDiagram
             Page ->> Modal: Exibe mensagem de erro inline
             Page ->> Toast: Notifica falha da atualização
         else Sucesso (200 OK)
-            Page ->>- Modal: Fecha modal
+            Page ->>- Modal: Fecha modal (open = false, desmonta retornando null)
             Page ->>+ Toast: Exibe confirmação de sucesso (3500 ms)
             Toast -->>- User: Feedback visual no topo da tela
             Page ->> Api: Recarrega listagem atualizada
         end
     end
+    deactivate Page
 ```
 
 ---
@@ -178,10 +181,10 @@ O componente modular [`src/components/EntityDeleteModal/`](../../../../../fronte
 
 ```text
 src/components/EntityDeleteModal/
-├── index.jsx                # Controller: normaliza rótulos i18n, IDs ARIA e bloqueia fechamento durante envio
-├── View.jsx                 # Template puro MUI com resumo do alvo, caixa de consequências e ações CANCEL / CONFIRM
-├── styles.js                # Estilos MUI styled para Ethos Clarity (Light) e Nocturnal Calm (Dark)
-└── EntityDeleteModal.test.js # Testes automatizados cobrindo renderização, acessibilidade, temas e callbacks
+├── index.jsx                # Controller (React.memo): normaliza rótulos i18n, memoiza handlers (useCallback), retorna null quando fechado (if (!open) return null), gera IDs ARIA e bloqueia fechamento durante envio
+├── View.jsx                 # Template puro MUI (React.memo) com paperProps memoizado, disableScrollLock, MODAL_TRANSITION_DURATION ({ enter: 120, exit: 90 }), resumo do alvo, caixa de consequências e ações CANCEL / CONFIRM
+├── styles.js                # Estilos MUI styled para Ethos Clarity (Light) e Nocturnal Calm (Dark) com scrim translúcido rápido (sem backdropFilter) e contain: 'layout paint style'
+└── EntityDeleteModal.test.js # Testes automatizados cobrindo scrim sem blur, guardas de performance, renderização, acessibilidade, temas e callbacks
 ```
 
 ### Principais Características Visuais e Funcionais
@@ -190,7 +193,7 @@ src/components/EntityDeleteModal/
 - **Regras Visuais de Elegibilidade:**
   - **`Cards`:** O ícone de lixeira é exibido apenas para cartões ativos (`canDeleteUserCard`).
   - **`Transactions`:** Transações já com status `Cancelado` (`isTransactionCancelled`) permanecem visíveis na listagem com badge destacado e ocultam o ícone de lixeira para evitar tentativas duplicadas.
-- **Acessibilidade e Temas Dual Light/Dark:** Atributos `aria-labelledby`, `aria-describedby` e `aria-modal="true"`, backdrop com glassmorphism, superfícies tonais para **Ethos Clarity** (Light) e **Nocturnal Calm** (Dark) e bloqueio de fechamento enquanto `submitting = true`.
+- **Acessibilidade, Performance e Temas Dual Light/Dark:** Atributos `aria-labelledby`, `aria-describedby` e `aria-modal="true"`, *scrim* translúcido rápido sem `backdropFilter: blur` (`rgba(15, 20, 26, 0.72)` no modo escuro; `rgba(15, 23, 42, 0.45)` no modo claro), contenção CSS `contain: 'layout paint style'`, `disableScrollLock`, transição ágil (`{ enter: 120, exit: 90 }`), desmontagem antecipada `if (!open) return null` com `React.memo`, superfícies tonais para **Ethos Clarity** (Light) e **Nocturnal Calm** (Dark) e bloqueio de fechamento enquanto `submitting = true`.
 
 ### Integração de Remoção por Página (`api.js` + `helpers.js`)
 
@@ -213,13 +216,14 @@ sequenceDiagram
     participant Core as NievoEasyFin.Core
     participant Toast as NotificationPopup
 
-    User ->>+ Page: Clica no ícone de lixeira (DeleteOutlineIcon) em um card elegível
-    Page ->>+ Modal: Abre EntityDeleteModal com resumo do alvo e explicação de impacto acima de CANCEL / CONFIRM
+    User ->>+ Page: Clica no ícone de lixeira (DeleteOutlineIcon) em um card elegível (handleOpenDeleteModal)
+    Page ->>+ Modal: Monta EntityDeleteModal (open = true) com resumo do alvo e impacto acima de CANCEL / CONFIRM
+    Note over Page,Modal: *MainContent (React.memo) permanece isolado sem re-renderizar ao abrir ou fechar o modal
 
     alt Usuário clica em CANCEL ou fecha o diálogo
         User ->> Modal: CANCEL
         Modal -->> Page: onClose()
-        Page ->> Modal: Fecha diálogo sem efetuar chamadas
+        Page ->> Modal: Fecha diálogo (open = false, desmonta retornando null) sem efetuar chamadas
     else Usuário clica em CONFIRM
         User ->> Modal: CONFIRM
         Modal ->> Page: onConfirm()
@@ -234,10 +238,123 @@ sequenceDiagram
             Page ->> Modal: Exibe Alert inline de erro e reabilita botões
             Page ->> Toast: Notifica falha na remoção
         else Sucesso (200 OK)
-            Page ->>- Modal: Fecha modal
+            Page ->>- Modal: Fecha modal (open = false, desmonta retornando null)
             Page ->>+ Toast: Exibe confirmação de sucesso (3500 ms)
             Toast -->>- User: Feedback visual no topo da tela
             Page ->> Api: Recarrega listagem atualizada (mantendo transações Cancelado visíveis)
         end
     end
+    deactivate Page
+```
+
+---
+
+## 🧭 8. Componente Modular `Header` (Superfície Frosted Glass e Contraste WCAG AA+)
+
+O componente modular [`src/components/Header/`](../../../../../frontend/web/src/components/Header/) implementa a barra superior fixa (*sticky frosted glass*) da aplicação sob o Design System **"The Silent Navigator"**, garantindo adaptação tonal determinística entre **Ethos Clarity** (Light) e **Nocturnal Calm** (Dark) com contraste **WCAG 2.1 AA+ (`>= 4.5:1`)** em todos os elementos interativos e tipográficos:
+
+```text
+src/components/Header/
+├── index.jsx       # Controller: carrega dados do usuário via Core API e gerencia ações rápidas (nova transação, notificações, logout)
+├── View.jsx        # Template puro MUI com HeaderContainer (elevation={0}), exports temáticos e atributos aria-label / title
+├── styles.js       # Componentes MUI styled consumindo resolveHeaderThemeStyles (HeaderContainer, GreetingTitle, GreetingSubtitle, StatusChip, NotificationIconButton, NotificationBadge)
+├── helpers.js      # Funções puras hexToRgba(hexColor, alpha) e resolveHeaderThemeStyles(theme) para resolução de tokens Light/Dark
+├── api.js          # Chamada GET /api/public/v1/User/details via coreApi
+└── Header.test.js  # 6 testes automatizados (node --test) validando tokens, contraste WCAG 2.1 AA+ e sincronização data-theme
+```
+
+### Principais Características Visuais, Semânticas e de Acessibilidade
+- **Superfície Frosted Glass Adaptativa (`HeaderContainer`):** Em vez de fundo claro fixo, deriva dinamicamente sua transparência de `palette.background.paper` via `hexToRgba` (`rgba(35, 37, 39, 0.85)` a partir de `#232527` no modo escuro; `rgba(255, 255, 255, 0.8)` no modo claro), mantendo `backdropFilter: 'blur(20px)'`, `elevation={0}`, `backgroundImage: 'none'` (eliminando o overlay claro de elevação padrão do `MuiPaper` no modo escuro) e separação tonal inferior sutil (`1px solid rgba(190, 198, 220, 0.08)` no modo escuro; `none` no modo claro).
+- **Exports Estilizados com Contraste WCAG 2.1 AA+ (`styles.js` + `helpers.js`):** Os estilos inline da `View.jsx` foram substituídos por componentes `styled` dedicados (`GreetingTitle`, `GreetingSubtitle`, `StatusChip`, `NotificationIconButton` e `NotificationBadge`) guiados por `resolveHeaderThemeStyles(theme)`. No modo escuro, o indicador `NotificationBadge` utiliza um anel (`boxShadow`) casado ao `paperColor` (`#232527`), e `NotificationIconButton` oferece feedback tonal no estado `:hover`.
+- **Acessibilidade e Semântica (`View.jsx`):** Define `elevation={0}` explicitamente no `HeaderContainer` e atribui `aria-label` e `title` descritivos aos botões de ação rápida (`Notifications` e `Logout`).
+- **Sincronização Global `data-theme` (`ThemeContext.jsx` ↔ `index.css`):** Ao inicializar ou alternar o tema, `ThemeContextProvider` atualiza `document.documentElement.setAttribute('data-theme', mode)`, ativando `:root[data-theme='dark']` em `index.css` (`--app-background-default: #1a1c1e` vs `#f4f6f8` no modo claro) para impedir qualquer vazamento branco do `body` sob o cabeçalho translúcido.
+- **Verificação Automatizada (`Header.test.js`):** 6 testes unitários e de contrato executados via `node --test` validando a conversão `hexToRgba` (3 e 6 dígitos + fallback seguro), os tokens resolvidos de **Nocturnal Calm** e **Ethos Clarity**, o cálculo matemático de luminância relativa e razão de contraste WCAG 2.1 (`>= 4.5:1`) sobre o fundo composto, a ausência de fundos claros fixos ou bordas hex opacas em `styles.js`/`View.jsx` e a sincronização `data-theme` entre `ThemeContext.jsx` e `index.css`.
+
+### Matriz de Tokens Resolvidos (`resolveHeaderThemeStyles`)
+
+| Token / Elemento | Ethos Clarity (Light) | Nocturnal Calm (Dark) | Componente / Camada |
+| :--- | :--- | :--- | :--- |
+| **Fundo Frosted (`backgroundColor`)** | `rgba(255, 255, 255, 0.8)` (`#ffffff` @ `0.8`) | `rgba(35, 37, 39, 0.85)` (`#232527` @ `0.85`) | `HeaderContainer` (`blur(20px)`, `backgroundImage: none`) |
+| **Borda Inferior (`borderBottom`)** | `none` | `1px solid rgba(190, 198, 220, 0.08)` | `HeaderContainer` |
+| **Saudação (`greetingColor`)** | `#1a1c1e` | `#e3e2e6` | `GreetingTitle` |
+| **Subtítulo (`subtitleColor`)** | `#43474e` | `#c3c6cf` | `GreetingSubtitle` |
+| **Chip de Status (`chipBackground` / `chipColor` / `chipBorder`)** | `#eef0f4` / `#00639e` / `none` | `#35373a` / `#86cbff` / `1px solid rgba(134, 203, 255, 0.24)` | `StatusChip` |
+| **Botão de Notificações (`notificationIconColor` / hover)** | `#43474e` / `rgba(85, 95, 113, 0.08)` | `#c3c6cf` / `rgba(190, 198, 220, 0.12)` | `NotificationIconButton` |
+| **Anel do Indicador (`badgeRingColor`)** | `#ffffff` | `#232527` | `NotificationBadge` |
+| **Ícone de Logout (`logoutIconColor`)** | `#ba1a1a` | `#ffb4ab` | `IconButton` (`color="error"`) |
+| **Fundo Global (`--app-background-default`)** | `#f4f6f8` (`:root`) | `#1a1c1e` (`:root[data-theme='dark']`) | `body` (`index.css` + `ThemeContext.jsx`) |
+
+### Fluxo de Resolução de Tema e Sincronização do `Header`
+
+```mermaid
+flowchart TD
+    start_theme(["Início: Carga da Aplicação ou Alternância de Tema"]) --> read_mode[/"Lê themeMode no localStorage ou dispara toggleColorMode"/]
+    read_mode --> sync_dom["ThemeContextProvider atualiza atributo data-theme em document.documentElement"]
+    sync_dom --> check_mode{"Modo de tema selecionado?"}
+
+    check_mode -->|"dark (Nocturnal Calm)"| dark_css["index.css aplica --app-background-default #1a1c1e no body"]
+    dark_css --> dark_mui[["createTheme executa getDesignTokens para modo dark"]]
+    dark_mui --> dark_tokens["resolveHeaderThemeStyles gera rgba(35, 37, 39, 0.85), backgroundImage none, textos #e3e2e6 / #c3c6cf e StatusChip #35373a / #86cbff"]
+    dark_tokens --> end_dark(["Fim: Header Frosted Dark e Body sincronizados com contraste WCAG AA+"])
+
+    check_mode -->|"light (Ethos Clarity)"| light_css["index.css aplica --app-background-default #f4f6f8 no body"]
+    light_css --> light_mui[["createTheme executa getDesignTokens para modo light"]]
+    light_mui --> light_tokens["resolveHeaderThemeStyles gera rgba(255, 255, 255, 0.8), backgroundImage none, textos #1a1c1e / #43474e e StatusChip #eef0f4 / #00639e"]
+    light_tokens --> end_light(["Fim: Header Frosted Light preservado com contraste WCAG AA+"])
+```
+
+---
+
+## ⚡ 9. Otimização de Performance e Isolamento de Renderização dos Modais
+
+Para eliminar travamentos de abertura e latência durante a digitação nos modais de criação, edição e remoção sobre o `Header` *frosted glass*, toda a camada de diálogos e as 5 telas Core (`Banks`, `Budget`, `Cards`, `Categories` e `Transactions`) adotam uma arquitetura combinada de **isolamento de composição GPU**, **montagem preguiçosa** e **estabilidade referencial em React**:
+
+### Camadas de Otimização Aplicadas
+
+1. **Composição GPU e Layout (`EntityEditModal/styles.js`, `EntityDeleteModal/styles.js` e `View.jsx`):**
+   - **Scrim Translúcido Rápido (sem `backdropFilter` em tela cheia):** Remoção de `backdropFilter: blur(...)` no `.MuiBackdrop-root` de `StyledEntityDialog` e `StyledDeleteDialog`, substituído por `rgba(15, 20, 26, 0.72)` (Dark) e `rgba(15, 23, 42, 0.45)` (Light), evitando múltiplas passagens custosas de composição sobre o `Header` translúcido.
+   - **Contenção CSS (`contain: 'layout paint style'`):** Isola cálculos de layout, pintura e estilo dentro de `.MuiDialog-paper`.
+   - **Sem Travamento Síncrono de Scroll (`disableScrollLock`):** Aplicado nos modais `EntityEditModal`, `EntityDeleteModal` e nos `<Dialog>` de criação das 5 telas Core para eliminar *reflow* global no `body`.
+   - **Transições e Props Estáveis:** Constante compartilhada `MODAL_TRANSITION_DURATION = { enter: 120, exit: 90 }` e `paperProps` memoizado via `useMemo` em ambos os modais reutilizáveis.
+2. **Montagem Preguiçosa e Desmontagem Antecipada:**
+   - `EntityEditModal` e `EntityDeleteModal` (Controllers em `index.jsx`) retornam `null` imediatamente quando `open === false` (`if (!open) return null;`), evitando manter árvores/portais do MUI `Dialog` montados em segundo plano.
+   - Nas 5 telas Core, tanto o formulário interno do `<Dialog>` de criação quanto os campos filhos de `<EntityEditModal>` são construídos condicionalmente apenas quando abertos (`{modalOpen && (...)}` e `{editModalOpen && (...)}`).
+3. **Estabilidade Referencial (`useText.js`, `useCallback` e `React.memo`):**
+   - [`src/hooks/useText.js`](../../../../../frontend/web/src/hooks/useText.js) exporta `useText()` retornando sempre o mesmo objeto imutável `TEXT_HOOK_RESULT = Object.freeze({ t: translateText })`.
+   - Todos os 5 controllers Core estabilizam callbacks de abertura, fechamento, alteração de formulário, filtros e notificação com `useCallback`.
+   - O conteúdo principal de fundo de cada tela é encapsulado em um subcomponente `*MainContent` envolto em `React.memo`, garantindo que abrir modais ou digitar em formulários não re-renderize grades, cards ou catálogos de fundo.
+
+### Matriz de Isolamento e Memoização nas 5 Telas Core
+
+| Página | Subcomponente Isolado (`React.memo`) | Handlers Estabilizados (`index.jsx` / `useCallback`) | Estruturas Memoizadas & Formatadores Cacheados |
+| :--- | :--- | :--- | :--- |
+| **`Banks`** | `BanksMainContent` | `handleOpenModal`, `handleCloseModal`, `handleFormChange`, `handleOpenEditModal`, `handleCloseEditModal`, `handleEditFormChange`, `handleOpenDeleteModal`, `handleCloseDeleteModal`, `handleCloseNotification` | `linkedBankNames` (`useMemo` com `Set` para lookup `O(1)` no catálogo de instituições) + montagem preguiçosa `{modalOpen && ...}` / `{editModalOpen && ...}`. |
+| **`Budget`** | `BudgetMainContent` | `handleOpenModal`, `handleCloseModal`, `handleFormChange`, `handleOpenEditModal`, `handleCloseEditModal`, `handleEditFormChange`, `handleOpenDeleteModal`, `handleCloseDeleteModal`, `handleCloseNotification` | `totalMonetaryTarget` (`useMemo` no controller) + `GOAL_DATE_FORMATTER` (`Intl.DateTimeFormat` em escopo de módulo) + montagem preguiçosa dos diálogos. |
+| **`Cards`** | `CardsMainContent` | `handleFilterChange`, `handleOpenModal`, `handleCloseModal`, `handleFormChange`, `handleOpenEditModal`, `handleCloseEditModal`, `handleEditFormChange`, `handleOpenDeleteModal`, `handleCloseDeleteModal`, `handleCloseNotification` | `CARD_EXPIRATION_FORMATTER` (`Intl.DateTimeFormat` em escopo de módulo para `MM/YY`) + montagem preguiçosa dos diálogos. |
+| **`Categories`** | `CategoriesMainContent` | `handleOpenModal`, `handleCloseModal`, `handleFormChange`, `handleOpenEditModal`, `handleCloseEditModal`, `handleEditFormChange`, `handleOpenDeleteModal`, `handleCloseDeleteModal`, `handleCloseNotification` | `useMemo` em passagem única para `{ rootCount, subCount, categoriesById }` (`Map` com lookup `O(1)` de categoria pai), `availableParentCategories`, `goalMenuItems` e `editParentMenuItems`. |
+| **`Transactions`** | `TransactionsMainContent` | `handleFilterChange`, `handleResetFilters`, `handleOpenModal`, `handleCloseModal`, `handleFormChange`, `handleOpenEditModal`, `handleCloseEditModal`, `handleEditFormChange`, `handleOpenDeleteModal`, `handleCloseDeleteModal`, `handleCloseNotification` | `TRANSACTION_DATE_FORMATTER` (`Intl.DateTimeFormat` em escopo de módulo), `hasSelectedEditCategory` e 7 listas `MenuItem` memoizadas (`situationMenuItems`, `typeMenuItems`, `statusMenuItems`, `categoryMenuItems`, `bankMenuItems`, `cardMenuItems`, `schedulerMenuItems`). |
+
+### Fluxo de Decisão de Montagem Preguiçosa e Isolamento de Renderização
+
+```mermaid
+flowchart TD
+    start_modal(["Início: Interação na Página Core ou Digitação no Formulário"]) --> check_event{"Tipo de atualização de estado?"}
+
+    check_event -->|"Alteração de dados principais ou filtros"| render_bg["Controller atualiza lista principal ou filtros"]
+    render_bg --> memo_check_data{"Props de *MainContent mudaram?"}
+    memo_check_data -->|"Sim"| rerender_main["Re-renderiza *MainContent usando formatadores Intl cacheados e Set/Map em O(1)"]
+    memo_check_data -->|"Não"| skip_main_a(["Fim: React.memo ignora re-renderização do fundo"])
+    rerender_main --> end_bg(["Fim: Listagem principal atualizada"])
+
+    check_event -->|"Abrir, digitar ou fechar modal"| check_open{"Estado open do modal é true?"}
+    check_open -->|"Não (fechado)"| early_null["Controller do modal retorna null e blocos condicionais omitidos"]
+    early_null --> end_closed(["Fim: Zero árvores MUI Dialog montadas em repouso"])
+
+    check_open -->|"Sim (aberto)"| check_bg_props{"Props de *MainContent mudaram (useCallback + useText estável)?"}
+    check_bg_props -->|"Não"| skip_bg["React.memo preserva *MainContent intacto sem re-renderizar cards ou listas"]
+    check_bg_props -->|"Sim"| update_bg["Atualiza *MainContent apenas se lista/filtro mudou"]
+    skip_bg --> render_dialog["Monta filhos do formulário sob demanda com disableScrollLock e transição 120ms/90ms"]
+    update_bg --> render_dialog
+    render_dialog --> gpu_scrim["Aplica scrim translúcido rápido sem backdropFilter e contain: layout paint style no Dialog Paper"]
+    gpu_scrim --> end_open(["Fim: Modal responsivo sem travamento GPU nem reflow global"])
 ```

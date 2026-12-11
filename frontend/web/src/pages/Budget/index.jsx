@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import BudgetView from './View';
 import { getUserGoals, createUserGoal, updateUserGoal, deleteUserGoal } from './api';
 import {
@@ -110,7 +110,7 @@ const Budget = () => {
     fetchGoals();
   }, [fetchGoals]);
 
-  const handleOpenModal = () => {
+  const handleOpenModal = useCallback(() => {
     setFeedback(null);
     setFormData({
       name: '',
@@ -120,13 +120,13 @@ const Budget = () => {
       expire_at: '2027-12-31',
     });
     setModalOpen(true);
-  };
+  }, []);
 
-  const handleCloseModal = () => setModalOpen(false);
+  const handleCloseModal = useCallback(() => setModalOpen(false), []);
 
-  const handleFormChange = (field, value) => {
+  const handleFormChange = useCallback((field, value) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
-  };
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -151,7 +151,7 @@ const Budget = () => {
     }
   };
 
-  const handleOpenEditModal = (goal) => {
+  const handleOpenEditModal = useCallback((goal) => {
     setEditingGoal(goal);
     setEditFormData({
       name: goal.name || '',
@@ -162,34 +162,34 @@ const Budget = () => {
     });
     setEditFeedback(null);
     setEditModalOpen(true);
-  };
+  }, []);
 
-  const handleCloseEditModal = () => {
+  const handleCloseEditModal = useCallback(() => {
     setEditModalOpen(false);
     setEditingGoal(null);
     setEditFeedback(null);
-  };
+  }, []);
 
-  const handleEditFormChange = (field, value) => {
+  const handleEditFormChange = useCallback((field, value) => {
     setEditFormData((prev) => ({ ...prev, [field]: value }));
-  };
+  }, []);
 
-  const handleCloseNotification = () => {
+  const handleCloseNotification = useCallback(() => {
     setNotification((prev) => ({ ...prev, open: false }));
-  };
+  }, []);
 
-  const handleOpenDeleteModal = (goal) => {
+  const handleOpenDeleteModal = useCallback((goal) => {
     setDeletingGoal(goal);
     setDeleteFeedback(null);
     setDeleteModalOpen(true);
-  };
+  }, []);
 
-  const handleCloseDeleteModal = () => {
+  const handleCloseDeleteModal = useCallback(() => {
     if (deleteSubmitting) return;
     setDeleteModalOpen(false);
     setDeletingGoal(null);
     setDeleteFeedback(null);
-  };
+  }, [deleteSubmitting]);
 
   const handleConfirmDelete = async () => {
     const { id } = buildDeleteUserGoalParams(deletingGoal);
@@ -261,9 +261,13 @@ const Budget = () => {
     }
   };
 
-  const totalMonetaryTarget = goals
-    .filter((g) => !g.is_percent)
-    .reduce((acc, g) => acc + (Number(g.amount) || 0), 0);
+  const totalMonetaryTarget = useMemo(
+    () =>
+      goals
+        .filter((g) => !g.is_percent)
+        .reduce((acc, g) => acc + (Number(g.amount) || 0), 0),
+    [goals]
+  );
 
   return (
     <BudgetView

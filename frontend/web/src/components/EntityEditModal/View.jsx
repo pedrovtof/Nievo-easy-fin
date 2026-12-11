@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo, useMemo } from 'react';
 import { Alert, Box, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
@@ -10,7 +10,6 @@ import {
   CloseIconButton,
   EntitySwitcherSection,
   EntitySwitcherTrack,
-  EntitySwitcherPill,
   ModalBody,
   EntityEditToggleCardContainer,
   TertiarySwitch,
@@ -20,6 +19,11 @@ import {
   SaveButton,
   DeleteButton,
 } from './styles';
+
+/**
+ * Snappy fade transition timings shared across edit modal renders without reallocating objects.
+ */
+const MODAL_TRANSITION_DURATION = { enter: 120, exit: 90 };
 
 /**
  * Reusable tonal toggle card matching the Stitch Alert Threshold control design.
@@ -34,7 +38,7 @@ import {
  * @param {string} [props.ariaLabel] - Accessible label applied to the switch input.
  * @returns {JSX.Element} The rendered tonal toggle card.
  */
-export const EntityEditToggleCard = ({
+export const EntityEditToggleCard = memo(({
   icon,
   title,
   subtitle,
@@ -89,7 +93,9 @@ export const EntityEditToggleCard = ({
       inputProps={{ 'aria-label': ariaLabel || title }}
     />
   </EntityEditToggleCardContainer>
-);
+));
+
+EntityEditToggleCard.displayName = 'EntityEditToggleCard';
 
 /**
  * EntityEditModal View Template
@@ -101,9 +107,9 @@ export const EntityEditToggleCard = ({
  * @param {string} props.titleId - DOM id bound to aria-labelledby for accessibility.
  * @param {string} props.title - Main editorial modal title.
  * @param {string} [props.subtitle] - Contextual subtitle shown under the title.
- * @param {string} [props.entityLabel] - Active entity name displayed inside the segmented pill bar.
+ * @param {string} [props.entityLabel] - Active entity name displayed centered inside the tonal context bar.
  * @param {string} props.closeAriaLabel - Accessible label for the close icon button.
- * @param {string} props.entityTypeAriaLabel - Accessible label for the entity context tablist.
+ * @param {string} props.entityTypeAriaLabel - Accessible label for the entity context bar.
  * @param {Object|null} [props.feedback=null] - Inline alert feedback object ({ type, message }).
  * @param {boolean} [props.submitting=false] - Disables submission and close actions while saving.
  * @param {string} props.cancelLabel - Label rendered on the Cancel button.
@@ -116,7 +122,7 @@ export const EntityEditToggleCard = ({
  * @param {React.ReactNode} props.children - Form inputs and custom sections rendered in the body.
  * @returns {JSX.Element} The rendered EntityEditModal dialog.
  */
-const EntityEditModalView = ({
+const EntityEditModalView = memo(({
   open = false,
   titleId,
   title,
@@ -136,6 +142,14 @@ const EntityEditModalView = ({
   children,
 }) => {
   const showDeleteButton = typeof onDelete === 'function';
+  const paperProps = useMemo(
+    () => ({
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-labelledby': titleId,
+    }),
+    [titleId]
+  );
 
   return (
     <StyledEntityDialog
@@ -144,11 +158,9 @@ const EntityEditModalView = ({
       aria-labelledby={titleId}
       aria-modal="true"
       maxWidth={false}
-      PaperProps={{
-        role: 'dialog',
-        'aria-modal': 'true',
-        'aria-labelledby': titleId,
-      }}
+      disableScrollLock
+      transitionDuration={MODAL_TRANSITION_DURATION}
+      PaperProps={paperProps}
     >
       <ModalHeader>
         <Box minWidth={0}>
@@ -169,10 +181,8 @@ const EntityEditModalView = ({
 
       {entityLabel && (
         <EntitySwitcherSection>
-          <EntitySwitcherTrack role="tablist" aria-label={entityTypeAriaLabel}>
-            <EntitySwitcherPill role="tab" aria-selected="true">
-              {entityLabel}
-            </EntitySwitcherPill>
+          <EntitySwitcherTrack role="note" aria-label={entityTypeAriaLabel}>
+            {entityLabel}
           </EntitySwitcherTrack>
         </EntitySwitcherSection>
       )}
@@ -211,6 +221,8 @@ const EntityEditModalView = ({
       </form>
     </StyledEntityDialog>
   );
-};
+});
+
+EntityEditModalView.displayName = 'EntityEditModalView';
 
 export default EntityEditModalView;
