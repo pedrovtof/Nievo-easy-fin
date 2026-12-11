@@ -2214,4 +2214,14 @@ public enum EnumErrosApi
     API_500_INTERNAL_SERVER_ERROR,
 
     #endregion
+
+    #region AnalyticsHealthCheck
+
+    /// <summary>
+    /// Analytics service health check succeeded.
+    /// </summary>
+    [Description("Analytics service is alive.")]
+    HEALTHCHECK_ANALYTICSSERVICE_200_ALIVE,
+
+    #endregion
 }

@@ -15,6 +15,8 @@ https://api.nievo.com.br/
 └── /api/data/...   --> Roteado para Data Service Python (Porta 8083)
 ```
 
+> **Execução Local dos Serviços .NET (`launchSettings.json`):** `NievoEasyFin.Auth` (`http://localhost:5090`), `NievoEasyFin.Core` (`http://localhost:5203`) e `NievoEasyFin.Analytics` (`http://localhost:5204` / `https://localhost:7282`, via `make dotnet-run-analytics`).
+
 ---
 
 ## 📑 2. Convenções e Headers Obrigatórios
@@ -34,7 +36,7 @@ Todas as requisições enviadas à API devem incluir os seguintes cabeçalhos co
 
 ## 📦 3. Envelopes de Resposta Padronizados
 
-Para garantir previsibilidade e rastreabilidade determinística na integração do frontend e de clientes externos, **todos os 49 endpoints** (Auth e Core, incluindo `HealthCheck`) e todas as respostas do pipeline HTTP retornam um envelope JSON consistente contendo o array numérico `code` mapeado para `EnumErrosApi` (`0..360`):
+Para garantir previsibilidade e rastreabilidade determinística na integração do frontend e de clientes externos, **todos os 50 endpoints** (Auth, Core e Analytics, incluindo `HealthCheck`) e todas as respostas do pipeline HTTP retornam um envelope JSON consistente contendo o array numérico `code` mapeado para `EnumErrosApi` (`0..361`):
 
 ### 🟢 Resposta de Sucesso Padrão (`ResponseApiSucess`)
 
@@ -84,7 +86,7 @@ As listas `messages` e `code` são mantidas estritamente alinhadas por índice (
 
 ### 🛡️ Pipeline Global HTTP (`ApiResponsePipelineExtensions`)
 
-Registrado em `NievoEasyFin.Auth/Startup.cs` e `NievoEasyFin.Core/Startup.cs`, o pipeline global intercepta falhas fora dos serviços para garantir que nenhuma resposta saia sem `ResponseApiError` e `code`:
+Registrado em `NievoEasyFin.Auth/Startup.cs`, `NievoEasyFin.Core/Startup.cs` e `NievoEasyFin.Analytics/Startup.cs`, o pipeline global intercepta falhas fora dos serviços para garantir que nenhuma resposta saia sem `ResponseApiError` e `code`:
 
 - **`400 Bad Request` (`356` — `API_400_INVALID_REQUEST_MODEL`):** `InvalidModelStateResponseFactory` para falhas de desserialização/model binding.
 - **`400 Bad Request` (`357` — `API_400_VALIDATION_ERROR`):** fallback seguro de `ResponseApiError.ResolveValidationErrorCode` para falhas de validação sem mapeamento numérico ou nominal em `EnumErrosApi`.
@@ -92,7 +94,7 @@ Registrado em `NievoEasyFin.Auth/Startup.cs` e `NievoEasyFin.Core/Startup.cs`, o
 - **`403 Forbidden` (`359` — `API_403_FORBIDDEN`):** `JwtBearerEvents.OnForbidden` quando o chamador autenticado não possui permissão.
 - **`500 Internal Server Error` (`360` — `API_500_INTERNAL_SERVER_ERROR`):** middleware `GlobalExceptionMiddleware` registrado via `UseGlobalExceptionMiddleware()` (com alias compatível `UseStandardizedApiExceptionHandler()`) para exceções não tratadas, retornando mensagem genérica sem expor detalhes internos.
 
-> Para detalhes técnicos completos, catálogo de códigos `326..360`, diagrama de classes, diagrama de sequência do pipeline e árvore de decisão de resolução de códigos, consulte **[Envelopes de Resposta e Pipeline Global (Enum ID)](padrao_respostas_enum_id.md)**.
+> Para detalhes técnicos completos, catálogo de códigos `326..361`, diagrama de classes, diagrama de sequência do pipeline e árvore de decisão de resolução de códigos, consulte **[Envelopes de Resposta e Pipeline Global (Enum ID)](padrao_respostas_enum_id.md)**.
 
 ---
 
@@ -100,6 +102,7 @@ Registrado em `NievoEasyFin.Auth/Startup.cs` e `NievoEasyFin.Core/Startup.cs`, o
 
 Consulte as seções detalhadas a seguir para verificar os contratos completos, payloads de entrada, parâmetros de consulta e códigos de retorno de cada microsserviço:
 
-- **[Envelopes de Resposta e Pipeline Global (Enum ID)](padrao_respostas_enum_id.md):** Especificação de `ResponseApiSucess`, `ResponseApiError`, `ApiResponsePipelineExtensions` e catálogo `EnumErrosApi` (`326..360`).
+- **[Envelopes de Resposta e Pipeline Global (Enum ID)](padrao_respostas_enum_id.md):** Especificação de `ResponseApiSucess`, `ResponseApiError`, `ApiResponsePipelineExtensions` e catálogo `EnumErrosApi` (`326..361`).
 - **[Endpoints de Autenticação (Auth)](auth_endpoints.md):** Rotas do microsserviço `NievoEasyFin.Auth`.
 - **[Endpoints de Contas, Cartões, Metas e Categorias (Core)](core_endpoints.md):** Rotas do Monólito `NievoEasyFin.Core`.
+- **[Endpoints de Saúde e Analytics (Analytics)](analytics_endpoints.md):** Rotas e arquitetura do microsserviço `NievoEasyFin.Analytics`.

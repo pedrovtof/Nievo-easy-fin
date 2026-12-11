@@ -22,6 +22,7 @@ nav:
     - Envelopes de Resposta e Pipeline Global (Enum ID): content/ApiIntegracoes/padrao_respostas_enum_id.md
     - Endpoints de Autenticação (Auth): content/ApiIntegracoes/auth_endpoints.md
     - Endpoints de Contas, Cartões e Metas (Core): content/ApiIntegracoes/core_endpoints.md
+    - Endpoints de Saúde e Analytics (Analytics): content/ApiIntegracoes/analytics_endpoints.md
   - Procedimentos Operacionais:
     - Ambiente e Desenvolvimento: content/ProcedimentosOperacionais/intro.md
     - Docker, Clusters e Migrações: content/ProcedimentosOperacionais/docker_migracoes.md

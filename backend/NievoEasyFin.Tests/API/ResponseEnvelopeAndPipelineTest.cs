@@ -47,13 +47,16 @@ public class ResponseEnvelopeAndPipelineTest
         ((int)EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK).Should().Be(325);
         ((int)EnumErrosApi.POSTLOGINUSERASYNC_AUTHSERVICE_200_SUCCESS).Should().Be(326);
         ((int)EnumErrosApi.API_500_INTERNAL_SERVER_ERROR).Should().Be(360);
+        ((int)EnumErrosApi.HEALTHCHECK_ANALYTICSSERVICE_200_ALIVE).Should().Be(361);
+        EnumErrosApi.HEALTHCHECK_ANALYTICSSERVICE_200_ALIVE.GetDescription().Should().Be("Analytics service is alive.");
 
         LogPayload(nameof(EnumErrosApi_ExistingIdsUnchanged_AndNewEntriesAppendedAtBottom), 200, new
         {
             first = (int)EnumErrosApi.POSTCREATEUSERASYNC_AUTHSERVICE_400_NAME_EMPTY_NULL,
             lastOriginal = (int)EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK,
             firstNew = (int)EnumErrosApi.POSTLOGINUSERASYNC_AUTHSERVICE_200_SUCCESS,
-            lastNew = (int)EnumErrosApi.API_500_INTERNAL_SERVER_ERROR
+            lastGlobalPipeline = (int)EnumErrosApi.API_500_INTERNAL_SERVER_ERROR,
+            analyticsHealthCheckAlive = (int)EnumErrosApi.HEALTHCHECK_ANALYTICSSERVICE_200_ALIVE
         });
     }
 

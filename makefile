@@ -56,8 +56,11 @@ dotnet-test: dotnet-build ## Execute dotnet test
 dotnet-run-auth: dotnet-build ## Execute service auth.csproj
 	dotnet watch run --project $(BACKEND_PATH)/NievoEasyFin.Auth 
 
-dotnet-run-core: dotnet-build ## Execute service auth.csproj
+dotnet-run-core: dotnet-build ## Execute service core.csproj
 	dotnet watch run --project $(BACKEND_PATH)/NievoEasyFin.Core
+
+dotnet-run-analytics: dotnet-build ## Execute service analytics.csproj
+	dotnet watch run --project $(BACKEND_PATH)/NievoEasyFin.Analytics
 
 python-env:
 	python3 -m venv $(VENV_PATH)

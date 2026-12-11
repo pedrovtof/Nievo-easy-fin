@@ -172,6 +172,7 @@ flowchart TD
     subgraph ServiceLayer["Camada de Serviços (Backend)"]
         AuthApp["NievoEasyFin.Auth (C# .NET 10)"]
         CoreApp["NievoEasyFin.Core (C# .NET 10)"]
+        AnalyticsApp["NievoEasyFin.Analytics (C# .NET 10)"]
         DataApp["Data Service (Python Flask)"]
     end
 
@@ -216,6 +217,7 @@ flowchart TD
         subgraph AppContainers["Containers / Processos de Aplicação"]
             AuthC["NievoEasyFin.Auth (.NET 10 - Port 8081)"]
             CoreC["NievoEasyFin.Core (.NET 10 - Port 8082)"]
+            AnalyticsC["NievoEasyFin.Analytics (.NET 10 - Local Port 5204)"]
             DataC["Data Service (Python - Port 8083)"]
             WebC["Frontend React/Vite (Port 5173)"]
             DocsC["MkDocs Material (Port 6030)"]

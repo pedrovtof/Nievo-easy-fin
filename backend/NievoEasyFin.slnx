@@ -8,6 +8,9 @@
   <Folder Name="/NievoEasyFin.Core/">
     <Project Path="NievoEasyFin.Core/core.csproj" />
   </Folder>
+  <Folder Name="/NievoEasyFin.Analytics/">
+    <Project Path="NievoEasyFin.Analytics/analytics.csproj" />
+  </Folder>
   <Folder Name="/NievoEasyFin.Test/">
     <Project Path="NievoEasyFin.Tests/test.csproj" />
   </Folder>

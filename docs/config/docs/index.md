@@ -9,7 +9,7 @@ O objetivo principal desta documentação é apresentar detalhadamente toda a es
 ## 🗺️ Mapa da Documentação
 
 ### 🏛️ 1. Arquitetura do Sistema
-- **[Visão Geral](content/ArquiteturaSistema/intro.md):** Arquitetura híbrida (Monólito Core C# + Microsserviço de Auth C# + Microsserviço Data em Python Flask + Frontend React/Vite).
+- **[Visão Geral](content/ArquiteturaSistema/intro.md):** Arquitetura híbrida (Monólito Core C# + Microsserviço de Auth C# + Microsserviço Analytics C# + Microsserviço Data em Python Flask + Frontend React/Vite).
 - **[Banco de Dados e Esquemas](content/ArquiteturaSistema/banco_de_dados.md):** Persistência poliglota com PostgreSQL (master-replica), Redis (cache e rate-limit) e ClickHouse (banco colunar analítico OLAP). Esquemas `user_details`, `journey`, `accounts`, `goals` e `payment`.
 - **[Gateway e Infraestrutura](content/ArquiteturaSistema/infraestrutura.md):** Roteamento centralizado via Kong API Gateway, rate limiting, autenticação JWT, suporte CORS e clusters em Docker Compose/Kubernetes.
 
@@ -27,9 +27,10 @@ O objetivo principal desta documentação é apresentar detalhadamente toda a es
 
 ### 🔌 4. APIs e Integrações
 - **[Visão Geral e Kong Gateway](content/ApiIntegracoes/intro.md):** Padrões RESTful, headers obrigatórios (`Host`, `User-Agent`, `Authorization`), controle de versão de API e visão geral dos envelopes JSON (`ResponseApiSucess`, `ResponseApiError`).
-- **[Envelopes de Resposta e Pipeline Global (Enum ID)](content/ApiIntegracoes/padrao_respostas_enum_id.md):** Contrato padronizado do campo `code: [<enumId>]`, catálogo completo dos códigos `EnumErrosApi` (`326..360`), pipeline global (`ApiResponsePipelineExtensions` para HTTP `400`/`401`/`403`/`500`) e diagramas de classes, sequência e fluxo de decisão.
+- **[Envelopes de Resposta e Pipeline Global (Enum ID)](content/ApiIntegracoes/padrao_respostas_enum_id.md):** Contrato padronizado do campo `code: [<enumId>]`, catálogo completo dos códigos `EnumErrosApi` (`326..361`), pipeline global (`ApiResponsePipelineExtensions` para HTTP `400`/`401`/`403`/`500`) e diagramas de classes, sequência e fluxo de decisão.
 - **[Endpoints de Autenticação (Auth)](content/ApiIntegracoes/auth_endpoints.md):** Especificação completa das rotas públicas e administrativas (`HealthCheck`) do microsserviço de autenticação com códigos `EnumErrosApi`.
 - **[Endpoints de Contas, Cartões, Metas, Categorias e Pagamentos (Core)](content/ApiIntegracoes/core_endpoints.md):** Especificação completa das rotas públicas (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`), privadas e administrativas (`HealthCheck`) do microsserviço Core com códigos `EnumErrosApi`.
+- **[Endpoints de Saúde e Analytics (Analytics)](content/ApiIntegracoes/analytics_endpoints.md):** Especificação completa do microsserviço `NievoEasyFin.Analytics` (`.NET 10`, porta local `5204`), arquitetura de classes, rota administrativa `GET /api/admin/v1/HealthCheck` (`code: [361]`) e pipeline global padronizado.
 
 ### 🛠️ 5. Procedimentos Operacionais
 - **[Ambiente e Desenvolvimento](content/ProcedimentosOperacionais/intro.md):** Requisitos, configuração de variáveis de ambiente (`.env`), comandos do `Makefile` (`dotnet-test`, `web-test`, `web-exec`, `infra-up`) e pipelines automatizadas de testes Backend e Frontend em CI/CD (GitHub Actions).
@@ -52,6 +53,7 @@ make infra-up
 # Executar os serviços backend em modo watch
 make dotnet-run-auth
 make dotnet-run-core
+make dotnet-run-analytics
 
 # Executar o frontend React/Vite
 make web-exec

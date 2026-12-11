@@ -2,9 +2,9 @@
 
 ## 1. Visão Geral
 
-Todos os **49 endpoints** dos serviços **Auth** (`NievoEasyFin.Auth`) e **Core** (`NievoEasyFin.Core`) — incluindo rotas públicas, privadas e administrativas (`HealthCheckController`) — bem como falhas globais de *model binding*, autenticação/autorização JWT e exceções não tratadas retornam envelopes JSON padronizados contendo um array não vazio `code` com identificadores numéricos estáveis definidos em `EnumErrosApi`.
+Todos os **50 endpoints** dos serviços **Auth** (`NievoEasyFin.Auth`), **Core** (`NievoEasyFin.Core`) e **Analytics** (`NievoEasyFin.Analytics`) — incluindo rotas públicas, privadas e administrativas (`HealthCheckController`) — bem como falhas globais de *model binding*, autenticação/autorização JWT e exceções não tratadas retornam envelopes JSON padronizados contendo um array não vazio `code` com identificadores numéricos estáveis definidos em `EnumErrosApi`.
 
-Essa padronização garante rastreabilidade determinística de sucesso e falha para o frontend, integrações externas e observabilidade, sem quebrar os **326 códigos pré-existentes (`0..325`)**, preservados em suas posições originais, com **35 novos códigos (`326..360`)** adicionados exclusivamente ao final do enumerador.
+Essa padronização garante rastreabilidade determinística de sucesso e falha para o frontend, integrações externas e observabilidade, sem quebrar os **326 códigos pré-existentes (`0..325`)**, preservados em suas posições originais, com **36 novos códigos (`326..361`)** adicionados exclusivamente ao final do enumerador.
 
 ---
 
@@ -163,6 +163,7 @@ classDiagram
         +API_401_UNAUTHORIZED = 358
         +API_403_FORBIDDEN = 359
         +API_500_INTERNAL_SERVER_ERROR = 360
+        +HEALTHCHECK_ANALYTICSSERVICE_200_ALIVE = 361
     }
 
     class AuthStartup {
@@ -177,6 +178,12 @@ classDiagram
         +Configure(app: WebApplication, env: IWebHostEnvironment) void
     }
 
+    class AnalyticsStartup {
+        <<configuration>>
+        +ConfigureServices(services: IServiceCollection) void
+        +Configure(app: WebApplication, env: IWebHostEnvironment) void
+    }
+
     class FluentValidationValidators {
         <<validator>>
         +ValidateAsync(request: object) Task~ValidationResult~
@@ -184,6 +191,7 @@ classDiagram
 
     AuthStartup ..> ApiResponsePipelineExtensions : registers pipeline hooks
     CoreStartup ..> ApiResponsePipelineExtensions : registers pipeline hooks
+    AnalyticsStartup ..> ApiResponsePipelineExtensions : registers pipeline hooks
     ApiResponsePipelineExtensions ..> GlobalExceptionMiddleware : registers via UseGlobalExceptionMiddleware
     GlobalExceptionMiddleware ..> ApiResponsePipelineExtensions : calls WriteInternalServerErrorAsync
     ApiResponsePipelineExtensions ..> ResponseApiError : constructs standardized error
@@ -198,7 +206,7 @@ classDiagram
 
 ## 4. Fluxo de Sequência do Pipeline HTTP Global
 
-O diagrama abaixo detalha o ciclo de vida completo de uma requisição HTTP nos microsserviços Auth e Core, desde a entrada no middleware de exceções até o retorno final com `EnumErrosApi`:
+O diagrama abaixo detalha o ciclo de vida completo de uma requisição HTTP nos microsserviços Auth, Core e Analytics, desde a entrada no middleware de exceções até o retorno final com `EnumErrosApi`:
 
 ```mermaid
 sequenceDiagram
@@ -273,7 +281,7 @@ O fluxo de decisão a seguir ilustra todas as decisões determinísticas do pipe
 
 ```mermaid
 flowchart TD
-    start_req(["Início: Requisição HTTP recebida (Auth ou Core)"]) --> check_auth{"Rota exige autenticação e JWT falhou?"}
+    start_req(["Início: Requisição HTTP recebida (Auth, Core ou Analytics)"]) --> check_auth{"Rota exige autenticação e JWT falhou?"}
 
     check_auth -->|"Falha de autenticação (OnChallenge)"| end_401(["Fim: HTTP 401 - ResponseApiError code [358]"])
     check_auth -->|"Acesso negado (OnForbidden)"| end_403(["Fim: HTTP 403 - ResponseApiError code [359]"])
@@ -317,9 +325,9 @@ flowchart TD
 
 ---
 
-## 6. Catálogo dos Novos Códigos `EnumErrosApi` (`326..360`)
+## 6. Catálogo dos Novos Códigos `EnumErrosApi` (`326..361`)
 
-Os códigos pré-existentes (`0..325`) foram mantidos inalterados para preservar compatibilidade binária e contratual. Abaixo estão os **35 novos códigos** adicionados ao final de `EnumErrosApi`:
+Os códigos pré-existentes (`0..325`) foram mantidos inalterados para preservar compatibilidade binária e contratual. Abaixo estão os **36 novos códigos** adicionados ao final de `EnumErrosApi`:
 
 ### 6.1 `#region EndpointSuccessCodes` (`326..342`)
 
@@ -371,6 +379,12 @@ Os códigos pré-existentes (`0..325`) foram mantidos inalterados para preservar
 | `359` | `API_403_FORBIDDEN` | `403` | `ApiResponsePipelineExtensions.CreateStandardizedJwtBearerEvents` (`OnForbidden`) |
 | `360` | `API_500_INTERNAL_SERVER_ERROR` | `500` | `GlobalExceptionMiddleware` (`ApiResponsePipelineExtensions.UseGlobalExceptionMiddleware` / `WriteInternalServerErrorAsync`) |
 
+### 6.4 `#region AnalyticsHealthCheck` (`361`)
+
+| ID | Membro `EnumErrosApi` | HTTP | Endpoint / Serviço |
+| :---: | :--- | :---: | :--- |
+| `361` | `HEALTHCHECK_ANALYTICSSERVICE_200_ALIVE` | `200` | `GET /api/admin/v1/HealthCheck` (Analytics — `[Description("Analytics service is alive.")]`) |
+
 ---
 
 ## 7. Arquivos de Implementação Relacionados
@@ -379,7 +393,10 @@ Os códigos pré-existentes (`0..325`) foram mantidos inalterados para preservar
 - `backend/NievoEasyFin.Application/Interfaces/Response/ResponseApiSucess.cs`
 - `backend/NievoEasyFin.Application/Interfaces/Response/ResponseApiError.cs`
 - `backend/NievoEasyFin.Application/Interfaces/Response/ResponsePaginationBase.cs`
+- `backend/NievoEasyFin.Application/Interfaces/Response/GetAnalyticsHealthCheckResponse.cs`
+- `backend/NievoEasyFin.Application/Interfaces/Services/IAnalyticsHealthCheckService.cs`
+- `backend/NievoEasyFin.Application/Services/Base/AnalyticsHealthCheckService.cs`
 - `backend/NievoEasyFin.Application/Interfaces/Enum/EnumErrosApi.cs`
 - `backend/NievoEasyFin.Application/Extensions/ApiResponsePipelineExtensions.cs`
-- `backend/NievoEasyFin.Auth/Startup.cs` e `backend/NievoEasyFin.Core/Startup.cs`
-- `backend/NievoEasyFin.Auth/Controllers/Admin/v1/HealthCheckController.cs` e `backend/NievoEasyFin.Core/Controllers/Admin/v1/HealthCheckController.cs`
+- `backend/NievoEasyFin.Auth/Startup.cs`, `backend/NievoEasyFin.Core/Startup.cs` e `backend/NievoEasyFin.Analytics/Startup.cs`
+- `backend/NievoEasyFin.Auth/Controllers/Admin/v1/HealthCheckController.cs`, `backend/NievoEasyFin.Core/Controllers/Admin/v1/HealthCheckController.cs` e `backend/NievoEasyFin.Analytics/Controllers/Admin/v1/HealthCheckController.cs`
