@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-15 - [BUILD] - Update Nievo-AI submodule on develop to fea5de1
+
+Detalhes:
+
+- Advance Nievo-AI submodule pointer on branch develop from 8883d83 to fea5de1 (Postman nested folders and URL audit, token-footprint optimization across all 29 skills and 5 custom agents, flat FluentValidation rules, and parameterized Dapper SQL enforcement for JOINs and complex AND/OR queries), verifying relative symlinks in AI, .agents/skills/, and .agents/agents/, .gitignore MCP guards, and GEMINI.md alignment - pedrovotf - 2026-12-15 - N/A - PENDING
+
 2026-12-11 - [REFACTOR] - Register Analytics JsonWebTokenConfiguration as Singleton and make AnalyticsHealthCheckService.HealthCheckAsync async (#87)
 
 Detalhes:
