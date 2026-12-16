@@ -6,7 +6,7 @@ Accept: application/json
 
 ###
 
-GET {{analytics_HostAddress}}/api/private/v1/payment/summary-balance?page=1&page_size=10&from_date=2025-05-01&to_date=2025-06-30
+GET {{analytics_HostAddress}}/api/public/v1/payment/summary-balance?page=1&page_size=10&from_date=2025-05-01&to_date=2025-06-30
 Authorization: {{bearer_token}}
 Accept: application/json
 

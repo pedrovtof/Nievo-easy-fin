@@ -11,10 +11,10 @@ using NievoEasyFin.Tests.Mocks.Database;
 using NievoEasyFin.Tests.Mocks.Fakers;
 using Xunit.Abstractions;
 
-namespace NievoEasyFin.Tests.API.Analytics.Private;
+namespace NievoEasyFin.Tests.API.Analytics.Public;
 
 /// <summary>
-/// Unit and integration tests for <c>GET /api/private/v1/payment/summary-balance</c>
+/// Unit and integration tests for <c>GET /api/public/v1/payment/summary-balance</c>
 /// covering 100% of validation rules, business errors, read-replica isolation, aggregation logic,
 /// status filtering, date boundaries, pagination, and exact JSON response schema.
 /// </summary>

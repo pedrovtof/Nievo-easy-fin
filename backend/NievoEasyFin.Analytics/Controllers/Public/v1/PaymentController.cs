@@ -5,13 +5,13 @@ using NievoEasyFin.Application.Interfaces.Response;
 using NievoEasyFin.Application.Interfaces.Services;
 using NievoEasyFin.Application.Services.Security;
 
-namespace NievoEasyFin.Analytics.Controllers.Private;
+namespace NievoEasyFin.Analytics.Controllers.Public;
 
 /// <summary>
-/// Private Analytics controller responsible for read-only payment summary endpoints.
+/// Public Analytics controller responsible for read-only payment summary endpoints.
 /// </summary>
 [ApiController]
-[Route("api/private/v1/payment")]
+[Route("api/public/v1/payment")]
 public class PaymentController : Controller
 {
     private readonly IAnalyticsPaymentService _analyticsPaymentService;

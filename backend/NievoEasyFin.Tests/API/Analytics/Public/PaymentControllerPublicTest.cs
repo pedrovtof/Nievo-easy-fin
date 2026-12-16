@@ -9,7 +9,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NievoEasyFin.Analytics;
-using NievoEasyFin.Analytics.Controllers.Private;
+using NievoEasyFin.Analytics.Controllers.Public;
 using NievoEasyFin.Application.Data.Context.Database;
 using NievoEasyFin.Application.Interfaces.Enum;
 using NievoEasyFin.Application.Interfaces.Request;
@@ -23,28 +23,28 @@ using NievoEasyFin.Tests.Mocks.Helpers;
 using NSubstitute;
 using Xunit.Abstractions;
 
-namespace NievoEasyFin.Tests.API.Analytics.Private;
+namespace NievoEasyFin.Tests.API.Analytics.Public;
 
 /// <summary>
 /// Unit tests for <see cref="PaymentController"/> and read-replica-only DI wiring in <c>NievoEasyFin.Analytics</c>.
 /// </summary>
-public class PaymentControllerPrivateTest
+public class PaymentControllerPublicTest
 {
     private readonly IAnalyticsPaymentService _mockAnalyticsPaymentService;
     private readonly JsonWebTokenService _jwtService;
     private readonly PaymentController _controller;
     private readonly ITestOutputHelper _output;
 
-    static PaymentControllerPrivateTest()
+    static PaymentControllerPublicTest()
     {
         TestEnvironment.Setup();
     }
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="PaymentControllerPrivateTest"/> class.
+    /// Initializes a new instance of the <see cref="PaymentControllerPublicTest"/> class.
     /// </summary>
     /// <param name="output">xUnit output helper for structured payload logging.</param>
-    public PaymentControllerPrivateTest(ITestOutputHelper output)
+    public PaymentControllerPublicTest(ITestOutputHelper output)
     {
         _output = output;
         _mockAnalyticsPaymentService = Substitute.For<IAnalyticsPaymentService>();
@@ -85,7 +85,7 @@ public class PaymentControllerPrivateTest
 
     #region Controller Metadata
 
-    [Fact(DisplayName = "Analytics PaymentController defines private route, summary-balance HttpGet, Authorize, and ProducesResponseType attributes")]
+    [Fact(DisplayName = "Analytics PaymentController defines public route, summary-balance HttpGet, Authorize, and ProducesResponseType attributes")]
     public void PaymentController_Metadata_HasExpectedRouteAuthorizeAndProducesAttributes()
     {
         var controllerType = typeof(PaymentController);
@@ -99,7 +99,7 @@ public class PaymentControllerPrivateTest
 
         apiControllerAttr.Should().NotBeNull();
         routeAttr.Should().NotBeNull();
-        routeAttr!.Template.Should().Be("api/private/v1/payment");
+        routeAttr!.Template.Should().Be("api/public/v1/payment");
 
         actionMethod.Should().NotBeNull();
         httpGetAttr.Should().NotBeNull();

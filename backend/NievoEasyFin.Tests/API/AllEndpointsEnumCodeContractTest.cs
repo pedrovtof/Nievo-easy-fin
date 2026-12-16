@@ -590,7 +590,7 @@ public class AllEndpointsEnumCodeContractTest : AccountsServiceTestBase
         var (coreOrigin, coreReplica) = CreateSharedCoreContexts();
         var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
         var connection = (Microsoft.Data.Sqlite.SqliteConnection)coreReplica.Database.GetDbConnection();
-        Analytics.Private.AnalyticsServiceTestBase.RegisterPostgresCompatibilityHelpers(connection);
+        Analytics.Public.AnalyticsServiceTestBase.RegisterPostgresCompatibilityHelpers(connection);
 
         var service = new AnalyticsPaymentService(
             new AnalyticsUserModel(authReplica),

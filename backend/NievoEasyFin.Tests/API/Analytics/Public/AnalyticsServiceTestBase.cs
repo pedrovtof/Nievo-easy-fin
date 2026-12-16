@@ -12,7 +12,7 @@ using NievoEasyFin.Tests.Mocks.Helpers;
 using NSubstitute;
 using Xunit.Abstractions;
 
-namespace NievoEasyFin.Tests.API.Analytics.Private;
+namespace NievoEasyFin.Tests.API.Analytics.Public;
 
 /// <summary>
 /// Base fixture for Analytics service tests providing in-memory SQLite contexts configured with

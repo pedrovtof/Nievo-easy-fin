@@ -392,17 +392,17 @@ Os códigos pré-existentes (`0..325`) foram mantidos inalterados para preservar
 
 | ID | Membro `EnumErrosApi` | HTTP | Endpoint / Serviço |
 | :---: | :--- | :---: | :--- |
-| `362` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_EMPTY_EMAIL` | `400` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"User email from token cannot be empty."`) |
-| `363` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_EMAIL` | `400` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"User email from token is invalid."`) |
-| `364` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_PAGE` | `400` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"Page must be greater than 0."`) |
-| `365` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_PAGE_SIZE` | `400` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"Page size must be between 1 and 50."`) |
-| `366` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_EMPTY_FROM_DATE` | `400` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"Start date (from_date) is required."`) |
-| `367` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_EMPTY_TO_DATE` | `400` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"End date (to_date) is required."`) |
-| `368` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_DATE_RANGE` | `400` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"Start date (from_date) cannot be greater than end date (to_date)."`) |
-| `369` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_PERIOD_EXCEEDS_MAX_RANGE` | `400` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"Date range cannot exceed 1 year."`) |
-| `370` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_UNEXPECTED_QUERY_FILTER` | `400` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"Only page, page_size, from_date, and to_date query parameters are allowed."`) |
-| `371` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_404_USER_NOT_FOUND` | `404` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"Active user not found for the provided token email."`) |
-| `372` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_200_SUCCESS` | `200` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"Payment summary balance retrieved successfully."`) |
+| `362` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_EMPTY_EMAIL` | `400` | `GET /api/public/v1/payment/summary-balance` (Analytics — `"User email from token cannot be empty."`) |
+| `363` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_EMAIL` | `400` | `GET /api/public/v1/payment/summary-balance` (Analytics — `"User email from token is invalid."`) |
+| `364` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_PAGE` | `400` | `GET /api/public/v1/payment/summary-balance` (Analytics — `"Page must be greater than 0."`) |
+| `365` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_PAGE_SIZE` | `400` | `GET /api/public/v1/payment/summary-balance` (Analytics — `"Page size must be between 1 and 50."`) |
+| `366` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_EMPTY_FROM_DATE` | `400` | `GET /api/public/v1/payment/summary-balance` (Analytics — `"Start date (from_date) is required."`) |
+| `367` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_EMPTY_TO_DATE` | `400` | `GET /api/public/v1/payment/summary-balance` (Analytics — `"End date (to_date) is required."`) |
+| `368` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_DATE_RANGE` | `400` | `GET /api/public/v1/payment/summary-balance` (Analytics — `"Start date (from_date) cannot be greater than end date (to_date)."`) |
+| `369` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_PERIOD_EXCEEDS_MAX_RANGE` | `400` | `GET /api/public/v1/payment/summary-balance` (Analytics — `"Date range cannot exceed 1 year."`) |
+| `370` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_UNEXPECTED_QUERY_FILTER` | `400` | `GET /api/public/v1/payment/summary-balance` (Analytics — `"Only page, page_size, from_date, and to_date query parameters are allowed."`) |
+| `371` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_404_USER_NOT_FOUND` | `404` | `GET /api/public/v1/payment/summary-balance` (Analytics — `"Active user not found for the provided token email."`) |
+| `372` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_200_SUCCESS` | `200` | `GET /api/public/v1/payment/summary-balance` (Analytics — `"Payment summary balance retrieved successfully."`) |
 
 ---
 
@@ -426,4 +426,4 @@ Os códigos pré-existentes (`0..325`) foram mantidos inalterados para preservar
 - `backend/NievoEasyFin.Application/Interfaces/Enum/EnumErrosApi.cs`
 - `backend/NievoEasyFin.Application/Extensions/ApiResponsePipelineExtensions.cs`
 - `backend/NievoEasyFin.Auth/Startup.cs`, `backend/NievoEasyFin.Core/Startup.cs` e `backend/NievoEasyFin.Analytics/Startup.cs`
-- `backend/NievoEasyFin.Auth/Controllers/Admin/v1/HealthCheckController.cs`, `backend/NievoEasyFin.Core/Controllers/Admin/v1/HealthCheckController.cs`, `backend/NievoEasyFin.Analytics/Controllers/Admin/v1/HealthCheckController.cs` e `backend/NievoEasyFin.Analytics/Controllers/Private/v1/PaymentController.cs`
+- `backend/NievoEasyFin.Auth/Controllers/Admin/v1/HealthCheckController.cs`, `backend/NievoEasyFin.Core/Controllers/Admin/v1/HealthCheckController.cs`, `backend/NievoEasyFin.Analytics/Controllers/Admin/v1/HealthCheckController.cs` e `backend/NievoEasyFin.Analytics/Controllers/Public/v1/PaymentController.cs`

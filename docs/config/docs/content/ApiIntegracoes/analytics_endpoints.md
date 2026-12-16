@@ -4,7 +4,7 @@ O microsserviço `NievoEasyFin.Analytics` (`.NET 10` Web API, portas locais `htt
 
 Em conformidade com os princípios **SOLID** (*SRP* e *DIP*), a arquitetura **somente-réplica** (*read-replica only*) e o padrão arquitetural da solução (`backend/NievoEasyFin.slnx`), o projeto referencia `NievoEasyFin.Application` (`application.csproj`), registra exclusivamente os contextos `AuthReplica` e `CoreReplica` (nunca `AuthOrigin` nem `CoreOrigin`) e organiza seus controladores por visibilidade e versão:
 - **`HealthCheckController`** (`/api/admin/v1/HealthCheck`): Consome `IAnalyticsHealthCheckService` (implementado por `AnalyticsHealthCheckService`) para verificação administrativa de disponibilidade (*liveness*) do microsserviço Analytics.
-- **`PaymentController`** (`/api/private/v1/payment/summary-balance`): Endpoint privado protegido por JWT (`[Authorize]`) que consome `IAnalyticsPaymentService` (implementado por `AnalyticsPaymentService`) para consultar o resumo analítico mensal de entradas, saídas e saldo líquido do usuário autenticado usando exclusivamente `AuthReplica` (`AnalyticsUserModel`) e `CoreReplica` (`AnalyticsTransactionModel`).
+- **`PaymentController`** (`/api/public/v1/payment/summary-balance`): Endpoint público autenticado por JWT (`[Authorize]`) que consome `IAnalyticsPaymentService` (implementado por `AnalyticsPaymentService`) para consultar o resumo analítico mensal de entradas, saídas e saldo líquido do usuário autenticado usando exclusivamente `AuthReplica` (`AnalyticsUserModel`) e `CoreReplica` (`AnalyticsTransactionModel`).
 
 > **Padronização de Envelopes e `EnumErrosApi`:** Todos os endpoints deste serviço retornam `ResponseApiSucess` (`{ "success": true, "data": ..., "code": [<enumId>] }`) ou `ResponseApiError` (`{ "error": true, "messages": [...], "errors": N, "code": [<enumId>, ...] }`). Em `NievoEasyFin.Analytics/Startup.cs`, o pipeline HTTP global registra FluentValidation (`CascadeMode.Stop`), CORS, Swagger v1 (`"NievoEasyFin Analytics API"` com documentação XML e definição de segurança `Bearer` JWT), `InvalidModelStateResponseFactory = ApiResponsePipelineExtensions.BuildInvalidModelStateResult` (`356`), autenticação JWT Bearer com `ApiResponsePipelineExtensions.CreateStandardizedJwtBearerEvents()` (`358`/`359`) e `app.UseGlobalExceptionMiddleware()` (`360`) (detalhes completos em [Envelopes de Resposta e Pipeline Global](padrao_respostas_enum_id.md)).
 
@@ -12,7 +12,7 @@ Em conformidade com os princípios **SOLID** (*SRP* e *DIP*), a arquitetura **so
 
 ## 🏗️ 1. Arquitetura de Classes (`NievoEasyFin.Analytics`)
 
-O diagrama abaixo representa a estrutura estática de inicialização (`Startup`), injeção de dependências somente-réplica (`AuthReplica` e `CoreReplica`), controladores administrativo e privado (`HealthCheckController` e `PaymentController`), serviços, validador FluentValidation, modelos de leitura, contratos de requisição/resposta e integração com o pipeline global de envelopes:
+O diagrama abaixo representa a estrutura estática de inicialização (`Startup`), injeção de dependências somente-réplica (`AuthReplica` e `CoreReplica`), controladores administrativo e público (`HealthCheckController` e `PaymentController`), serviços, validador FluentValidation, modelos de leitura, contratos de requisição/resposta e integração com o pipeline global de envelopes:
 
 ```mermaid
 classDiagram
@@ -411,14 +411,14 @@ sequenceDiagram
 
 ---
 
-## 📊 4. Endpoints Privados de Pagamento (`/api/private/v1/payment`)
+## 📊 4. Endpoints Públicos de Pagamento (`/api/public/v1/payment`)
 
-### 1. `GET /api/private/v1/payment/summary-balance`
+### 1. `GET /api/public/v1/payment/summary-balance`
 Retorna o resumo analítico paginado de entradas (`income`), saídas (`outcome`) e saldo líquido (`total`) agrupados por mês (`YYYY-MM`) para o usuário autenticado dentro de uma janela de datas de até 1 ano, operando **estritamente contra as réplicas de leitura** (`AuthReplica` e `CoreReplica`).
 
 - **Base URL Local (Desenvolvimento):** `http://localhost:5204` (HTTPS: `https://localhost:7282`).
-- **Controller / Action:** `NievoEasyFin.Analytics.Controllers.Private.PaymentController.GetPaymentSummaryBalanceAsync`.
-- **Autorização:** Privada (`[Authorize]`). Requer cabeçalho `Authorization: Bearer <token_jwt>`, do qual a claim `"email"` é extraída via `JsonWebTokenService.GetClaimValue(authorization, "email")`.
+- **Controller / Action:** `NievoEasyFin.Analytics.Controllers.Public.PaymentController.GetPaymentSummaryBalanceAsync` (`backend/NievoEasyFin.Analytics/Controllers/Public/v1/PaymentController.cs`).
+- **Autorização:** Rota pública autenticada (`[Authorize]`). Requer cabeçalho `Authorization: Bearer <token_jwt>`, do qual a claim `"email"` é extraída via `JsonWebTokenService.GetClaimValue(authorization, "email")`.
 - **Headers Obrigatórios / Recomendados:**
   - `Authorization: Bearer <token_jwt>` *(obrigatório)*
   - `Accept: application/json` *(recomendado)*
@@ -580,12 +580,12 @@ Qualquer parâmetro de query adicional além dos 4 parâmetros abaixo é rejeita
 
 - **Exemplo `cURL` (Ambiente Local):**
   ```bash
-  curl --location --request GET 'http://localhost:5204/api/private/v1/payment/summary-balance?page=1&page_size=10&from_date=2025-05-01&to_date=2025-06-30' \
+  curl --location --request GET 'http://localhost:5204/api/public/v1/payment/summary-balance?page=1&page_size=10&from_date=2025-05-01&to_date=2025-06-30' \
     --header 'Accept: application/json' \
     --header 'Authorization: Bearer <SEU_TOKEN_JWT>'
   ```
 
-### Fluxo de Sequência (`GET /api/private/v1/payment/summary-balance`)
+### Fluxo de Sequência (`GET /api/public/v1/payment/summary-balance`)
 
 ```mermaid
 sequenceDiagram
@@ -609,7 +609,7 @@ sequenceDiagram
         participant CoreDb as CoreReplica (PostgreSQL)
     end
 
-    Client ->>+ ExMw: GET /api/private/v1/payment/summary-balance (Bearer JWT + Query)
+    Client ->>+ ExMw: GET /api/public/v1/payment/summary-balance (Bearer JWT + Query)
     ExMw ->>+ JwtMw: next(context)
 
     alt Token Ausente, Inválido ou Expirado
@@ -684,11 +684,11 @@ sequenceDiagram
     deactivate ExMw
 ```
 
-### Fluxo de Decisão e Policy Gates (`GET /api/private/v1/payment/summary-balance`)
+### Fluxo de Decisão e Policy Gates (`GET /api/public/v1/payment/summary-balance`)
 
 ```mermaid
 flowchart TD
-    start_node(["Início: GET /api/private/v1/payment/summary-balance"]) --> auth_gate{"JWT Bearer válido?"}
+    start_node(["Início: GET /api/public/v1/payment/summary-balance"]) --> auth_gate{"JWT Bearer válido?"}
     auth_gate -->|"Não (ausente ou inválido)"| end_401(["Fim: 401 Unauthorized - code [358]"])
     auth_gate -->|"Sem permissão"| end_403(["Fim: 403 Forbidden - code [359]"])
     auth_gate -->|"Sim"| model_gate{"ModelState válido?"}
@@ -743,7 +743,7 @@ flowchart TD
 - `backend/NievoEasyFin.Analytics/Program.cs`
 - `backend/NievoEasyFin.Analytics/Startup.cs`
 - `backend/NievoEasyFin.Analytics/Controllers/Admin/v1/HealthCheckController.cs`
-- `backend/NievoEasyFin.Analytics/Controllers/Private/v1/PaymentController.cs`
+- `backend/NievoEasyFin.Analytics/Controllers/Public/v1/PaymentController.cs`
 - `backend/NievoEasyFin.Analytics/Properties/launchSettings.json`
 - `backend/NievoEasyFin.Analytics/analytics.http`
 - `backend/NievoEasyFin.Application/Data/Views/PaymentSummaryBalancePeriodView.cs`
@@ -762,9 +762,9 @@ flowchart TD
 
 ### Suíte de Testes (`NievoEasyFin.Tests` — 448/448 testes passando)
 - `backend/NievoEasyFin.Tests/API/Analytics/Admin/HealthCheckControllerAnalyticsTest.cs`: 5 testes xUnit validando delegação do controller, metadados de rota/`[AllowAnonymous]`/`[HttpGet]`/`[ProducesResponseType]`, contrato `ResponseApiSucess` + `GetAnalyticsHealthCheckResponse` (`code: [361]`), descrição do enum e registro de DI em `Startup.ConfigureServices`.
-- `backend/NievoEasyFin.Tests/API/Analytics/Private/AnalyticsServiceTestBase.cs`: Base de testes com fixtures em memória/réplica para `AnalyticsPaymentService`.
-- `backend/NievoEasyFin.Tests/API/Analytics/Private/PaymentControllerPrivateTest.cs`: 6 testes xUnit validando metadados de rota (`api/private/v1/payment` + `summary-balance`), `[Authorize]`, extração da claim `email`, captura de query parameters extras, delegação para `IAnalyticsPaymentService` e registro somente-réplica (`AuthReplica` e `CoreReplica`, sem `AuthOrigin`/`CoreOrigin`) no `Startup`.
-- `backend/NievoEasyFin.Tests/API/Analytics/Private/GetPaymentSummaryBalanceAsyncTest.cs`: 18 testes xUnit cobrindo todos os cenários de erro (`362..371`), sucesso vazio (`records: 0`, `items: []`, `code: [372]`), agregação mensal, precisão `decimal`, exclusão de `CANCELADO`/`ESTORNADO`, ordenação `Period DESC` e paginação.
+- `backend/NievoEasyFin.Tests/API/Analytics/Public/AnalyticsServiceTestBase.cs`: Base de testes com fixtures em memória/réplica para `AnalyticsPaymentService`.
+- `backend/NievoEasyFin.Tests/API/Analytics/Public/PaymentControllerPublicTest.cs`: 6 testes xUnit validando metadados de rota (`api/public/v1/payment` + `summary-balance`), `[Authorize]`, extração da claim `email`, captura de query parameters extras, delegação para `IAnalyticsPaymentService` e registro somente-réplica (`AuthReplica` e `CoreReplica`, sem `AuthOrigin`/`CoreOrigin`) no `Startup`.
+- `backend/NievoEasyFin.Tests/API/Analytics/Public/GetPaymentSummaryBalanceAsyncTest.cs`: 18 testes xUnit cobrindo todos os cenários de erro (`362..371`), sucesso vazio (`records: 0`, `items: []`, `code: [372]`), agregação mensal, precisão `decimal`, exclusão de `CANCELADO`/`ESTORNADO`, ordenação `Period DESC` e paginação.
 - `backend/NievoEasyFin.Tests/Build/Request/GetPaymentSummaryBalanceRequestBuilder.cs`: Builder de requisições de teste para `GetPaymentSummaryBalanceRequest`.
 - `backend/NievoEasyFin.Tests/API/ResponseEnvelopeAndPipelineTest.cs`: Valida estabilidade numérica de `EnumErrosApi` (`0..361`) e adição dos códigos `362..372` (`#region AnalyticsPaymentSummaryBalance`).
 - `backend/NievoEasyFin.Tests/API/AllEndpointsEnumCodeContractTest.cs`: Valida o contrato exato de código de sucesso em todos os 51 endpoints (incluindo `Analytics_HealthCheck` `361` e `Analytics_GetPaymentSummaryBalance` `372`).

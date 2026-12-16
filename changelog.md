@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-16 - [CHG] - Move Analytics payment summary-balance endpoint from private to public (#92)
+
+Detalhes:
+
+- Move backend/NievoEasyFin.Analytics/Controllers/Private/v1/PaymentController.cs to backend/NievoEasyFin.Analytics/Controllers/Public/v1/PaymentController.cs (namespace NievoEasyFin.Analytics.Controllers.Public, [Route("api/public/v1/payment")], [HttpGet("summary-balance")]) and update backend/NievoEasyFin.Analytics/analytics.http to /api/public/v1/payment/summary-balance; move and rename xUnit test suite from backend/NievoEasyFin.Tests/API/Analytics/Private/ (AnalyticsServiceTestBase.cs, GetPaymentSummaryBalanceAsyncTest.cs, PaymentControllerPrivateTest.cs) to backend/NievoEasyFin.Tests/API/Analytics/Public/ (AnalyticsServiceTestBase.cs, GetPaymentSummaryBalanceAsyncTest.cs, PaymentControllerPublicTest.cs asserting api/public/v1/payment) and update AllEndpointsEnumCodeContractTest.cs (448/448 tests passing); update 7 MkDocs pages (ApiIntegracoes/analytics_endpoints.md, padrao_respostas_enum_id.md, ApiIntegracoes/intro.md, index.md, ArquiteturaSistema/intro.md, FluxosNegocio/about.md, AtualizacoesHistorico/intro.md) and README.MD (PT-BR and EN-US) to reflect GET /api/public/v1/payment/summary-balance, Controllers/Public/v1/PaymentController.cs, and API/Analytics/Public/ - pedrovotf - 2026-12-16 - #92 - PENDING
+
 2026-12-16 - [NEW] - Add GET /api/private/v1/payment/summary-balance endpoint in NievoEasyFin.Analytics, tests, docs, and Postman LOCAL sync (#92)
 
 Detalhes:

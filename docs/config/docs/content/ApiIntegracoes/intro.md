@@ -36,7 +36,7 @@ Todas as requisições enviadas à API devem incluir os seguintes cabeçalhos co
 
 ## 📦 3. Envelopes de Resposta Padronizados
 
-Para garantir previsibilidade e rastreabilidade determinística na integração do frontend e de clientes externos, **todos os 51 endpoints** (Auth, Core e Analytics, incluindo `HealthCheck` e `GET /api/private/v1/payment/summary-balance`) e todas as respostas do pipeline HTTP retornam um envelope JSON consistente contendo o array numérico `code` mapeado para `EnumErrosApi` (`0..372`):
+Para garantir previsibilidade e rastreabilidade determinística na integração do frontend e de clientes externos, **todos os 51 endpoints** (Auth, Core e Analytics, incluindo `HealthCheck` e `GET /api/public/v1/payment/summary-balance`) e todas as respostas do pipeline HTTP retornam um envelope JSON consistente contendo o array numérico `code` mapeado para `EnumErrosApi` (`0..372`):
 
 ### 🟢 Resposta de Sucesso Padrão (`ResponseApiSucess`)
 
