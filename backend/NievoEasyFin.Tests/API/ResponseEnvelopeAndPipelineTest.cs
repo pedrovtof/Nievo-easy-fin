@@ -49,6 +49,19 @@ public class ResponseEnvelopeAndPipelineTest
         ((int)EnumErrosApi.API_500_INTERNAL_SERVER_ERROR).Should().Be(360);
         ((int)EnumErrosApi.HEALTHCHECK_ANALYTICSSERVICE_200_ALIVE).Should().Be(361);
         EnumErrosApi.HEALTHCHECK_ANALYTICSSERVICE_200_ALIVE.GetDescription().Should().Be("Analytics service is alive.");
+        ((int)EnumErrosApi.GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_EMPTY_EMAIL).Should().Be(362);
+        ((int)EnumErrosApi.GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_EMAIL).Should().Be(363);
+        ((int)EnumErrosApi.GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_PAGE).Should().Be(364);
+        ((int)EnumErrosApi.GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_PAGE_SIZE).Should().Be(365);
+        ((int)EnumErrosApi.GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_EMPTY_FROM_DATE).Should().Be(366);
+        ((int)EnumErrosApi.GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_EMPTY_TO_DATE).Should().Be(367);
+        ((int)EnumErrosApi.GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_DATE_RANGE).Should().Be(368);
+        ((int)EnumErrosApi.GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_PERIOD_EXCEEDS_MAX_RANGE).Should().Be(369);
+        ((int)EnumErrosApi.GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_UNEXPECTED_QUERY_FILTER).Should().Be(370);
+        ((int)EnumErrosApi.GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_404_USER_NOT_FOUND).Should().Be(371);
+        ((int)EnumErrosApi.GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_200_SUCCESS).Should().Be(372);
+        EnumErrosApi.GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_200_SUCCESS.GetDescription()
+            .Should().Be("Payment summary balance retrieved successfully.");
 
         LogPayload(nameof(EnumErrosApi_ExistingIdsUnchanged_AndNewEntriesAppendedAtBottom), 200, new
         {
@@ -56,7 +69,9 @@ public class ResponseEnvelopeAndPipelineTest
             lastOriginal = (int)EnumErrosApi.PATCHPAYMENTTRANSACTIONASYNC_CORESERVICE_404_USER_CARD_NOT_FOUND_WITH_THIS_BANK,
             firstNew = (int)EnumErrosApi.POSTLOGINUSERASYNC_AUTHSERVICE_200_SUCCESS,
             lastGlobalPipeline = (int)EnumErrosApi.API_500_INTERNAL_SERVER_ERROR,
-            analyticsHealthCheckAlive = (int)EnumErrosApi.HEALTHCHECK_ANALYTICSSERVICE_200_ALIVE
+            analyticsHealthCheckAlive = (int)EnumErrosApi.HEALTHCHECK_ANALYTICSSERVICE_200_ALIVE,
+            analyticsSummaryFirst = (int)EnumErrosApi.GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_EMPTY_EMAIL,
+            analyticsSummarySuccess = (int)EnumErrosApi.GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_200_SUCCESS
         });
     }
 

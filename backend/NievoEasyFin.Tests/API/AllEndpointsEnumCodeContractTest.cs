@@ -1,6 +1,7 @@
 using System.Text.Json;
 using FluentAssertions;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Moq;
 using NievoEasyFin.Application.Configuration;
 using NievoEasyFin.Application.Data.Entities;
@@ -581,6 +582,65 @@ public class AllEndpointsEnumCodeContractTest : AccountsServiceTestBase
             .Which.Message.Should().Be("Alive");
 
         LogTestResult(nameof(Analytics_HealthCheck_ReturnsExactSuccessEnumCode), result, passed: true);
+    }
+
+    [Fact(DisplayName = "Analytics GetPaymentSummaryBalanceAsync returns exact multi-validation, 404, and 200 enum codes")]
+    public async Task Analytics_GetPaymentSummaryBalanceAsync_ReturnsExactValidationNotFoundAndSuccessEnumCodes()
+    {
+        var (coreOrigin, coreReplica) = CreateSharedCoreContexts();
+        var (authOrigin, authReplica) = DbContextMockFactory.CreateSharedAuthContexts();
+        var connection = (Microsoft.Data.Sqlite.SqliteConnection)coreReplica.Database.GetDbConnection();
+        Analytics.Private.AnalyticsServiceTestBase.RegisterPostgresCompatibilityHelpers(connection);
+
+        var service = new AnalyticsPaymentService(
+            new AnalyticsUserModel(authReplica),
+            new AnalyticsTransactionModel(coreReplica)
+        );
+
+        var multiInvalidRequest = new GetPaymentSummaryBalanceRequest
+        {
+            Page = 0,
+            PageSize = 0,
+            FromDate = null,
+            ToDate = null
+        };
+        multiInvalidRequest.SetEmail(string.Empty);
+
+        var multiInvalidResult = await service.GetPaymentSummaryBalanceAsync(multiInvalidRequest);
+        var multiInvalidError = AssertErrorEnvelope(
+            multiInvalidResult,
+            400,
+            EnumErrosApi.GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_EMPTY_EMAIL,
+            EnumErrosApi.GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_PAGE,
+            EnumErrosApi.GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_PAGE_SIZE,
+            EnumErrosApi.GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_EMPTY_FROM_DATE,
+            EnumErrosApi.GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_EMPTY_TO_DATE
+        );
+        multiInvalidError.Errors.Should().Be(5);
+        LogTestResult("Analytics_GetPaymentSummaryBalanceAsync_MultiValidation", multiInvalidResult, passed: true);
+
+        var notFoundRequest = new GetPaymentSummaryBalanceRequestBuilder().WithEmail("missing.analytics@nievo.com");
+        var notFoundResult = await service.GetPaymentSummaryBalanceAsync(notFoundRequest);
+        AssertErrorEnvelope(
+            notFoundResult,
+            404,
+            EnumErrosApi.GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_404_USER_NOT_FOUND
+        );
+        LogTestResult("Analytics_GetPaymentSummaryBalanceAsync_NotFound", notFoundResult, passed: true);
+
+        var activeUser = UserEntityFaker.Create().Generate();
+        activeUser.StatusId = (int)EnumUserStatus.ACTIVE;
+        authOrigin.Users.Add(activeUser);
+        await authOrigin.SaveChangesAsync();
+
+        var successRequest = new GetPaymentSummaryBalanceRequestBuilder().WithEmail(activeUser.Email!);
+        var successResult = await service.GetPaymentSummaryBalanceAsync(successRequest);
+        AssertSuccessEnvelope(
+            successResult,
+            200,
+            EnumErrosApi.GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_200_SUCCESS
+        );
+        LogTestResult("Analytics_GetPaymentSummaryBalanceAsync_Success", successResult, passed: true);
     }
 
     #endregion

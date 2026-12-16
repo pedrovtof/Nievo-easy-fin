@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-16 - [NEW] - Add GET /api/private/v1/payment/summary-balance endpoint in NievoEasyFin.Analytics, tests, docs, and Postman LOCAL sync (#92)
+
+Detalhes:
+
+- Implement GET /api/private/v1/payment/summary-balance in backend/NievoEasyFin.Analytics/Controllers/Private/v1/PaymentController.cs ([Authorize], JWT email claim, strict query filter allowlist for page, page_size, from_date, and to_date rejecting unknown query parameters with HTTP 400); wire strictly read-replica DI in backend/NievoEasyFin.Analytics/Startup.cs (AuthReplica and CoreReplica only, zero origin/write contexts) and add sample HTTP calls in backend/NievoEasyFin.Analytics/analytics.http; add AnalyticsUserModel (EF Core AsNoTracking active user validation), AnalyticsTransactionModel (parameterized Dapper PostgreSQL query grouping by TO_CHAR(t.pay_date, 'YYYY-MM'), excluding CANCELADO=5 and ESTORNADO=6, with LIMIT/OFFSET and COUNT(*) OVER()), PaymentSummaryBalancePeriodView, GetPaymentSummaryBalanceRequest (inheriting PaginationClaimRequestBase), GetPaymentSummaryBalanceValidatorAsync (flat FluentValidation enforcing max 1-year window), PaymentSummaryBalanceDetailItemResponse, GetPaymentSummaryBalanceResponse (list[dict] details, decimal totals computed in application), IAnalyticsPaymentService, and AnalyticsPaymentService; append EnumErrosApi region AnalyticsPaymentSummaryBalance (IDs 362-372, preserving IDs 0-361); add xUnit test suites (GetPaymentSummaryBalanceRequestBuilder, AnalyticsServiceTestBase, PaymentControllerPrivateTest, GetPaymentSummaryBalanceAsyncTest) and update ResponseEnvelopeAndPipelineTest and AllEndpointsEnumCodeContractTest (448/448 tests passing); update 8 MkDocs documentation pages (ApiIntegracoes/analytics_endpoints.md, padrao_respostas_enum_id.md, ApiIntegracoes/intro.md, index.md, ArquiteturaSistema/intro.md, FluxosNegocio/about.md, BoasPraticas/intro.md, AtualizacoesHistorico/intro.md) with Mermaid class, sequence, decision flow, use case, and architecture diagrams, update README.MD (PT-BR and EN-US: 51 endpoints, EnumErrosApi 0-372), and synchronize 15 new payment/summary-balance requests in Postman workspace "Nievo easy fin" (Analytics collection, LOCAL environment only, creation-only, 19/19 audited non-empty URLs) - pedrovotf - 2026-12-16 - #92 - PENDING
+
 2026-12-15 - [BUILD] - Update Nievo-AI submodule on develop to fea5de1
 
 Detalhes:

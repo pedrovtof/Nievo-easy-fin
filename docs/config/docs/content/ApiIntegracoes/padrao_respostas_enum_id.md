@@ -2,9 +2,9 @@
 
 ## 1. Visão Geral
 
-Todos os **50 endpoints** dos serviços **Auth** (`NievoEasyFin.Auth`), **Core** (`NievoEasyFin.Core`) e **Analytics** (`NievoEasyFin.Analytics`) — incluindo rotas públicas, privadas e administrativas (`HealthCheckController`) — bem como falhas globais de *model binding*, autenticação/autorização JWT e exceções não tratadas retornam envelopes JSON padronizados contendo um array não vazio `code` com identificadores numéricos estáveis definidos em `EnumErrosApi`.
+Todos os **51 endpoints** dos serviços **Auth** (`NievoEasyFin.Auth`), **Core** (`NievoEasyFin.Core`) e **Analytics** (`NievoEasyFin.Analytics`) — incluindo rotas públicas, privadas e administrativas (`HealthCheckController`) — bem como falhas globais de *model binding*, autenticação/autorização JWT e exceções não tratadas retornam envelopes JSON padronizados contendo um array não vazio `code` com identificadores numéricos estáveis definidos em `EnumErrosApi`.
 
-Essa padronização garante rastreabilidade determinística de sucesso e falha para o frontend, integrações externas e observabilidade, sem quebrar os **326 códigos pré-existentes (`0..325`)**, preservados em suas posições originais, com **36 novos códigos (`326..361`)** adicionados exclusivamente ao final do enumerador.
+Essa padronização garante rastreabilidade determinística de sucesso e falha para o frontend, integrações externas e observabilidade, sem quebrar os **326 códigos pré-existentes (`0..325`)**, preservados em suas posições originais, com **47 novos códigos (`326..372`)** adicionados exclusivamente ao final do enumerador.
 
 ---
 
@@ -164,6 +164,9 @@ classDiagram
         +API_403_FORBIDDEN = 359
         +API_500_INTERNAL_SERVER_ERROR = 360
         +HEALTHCHECK_ANALYTICSSERVICE_200_ALIVE = 361
+        +GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_EMPTY_EMAIL = 362
+        +GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_404_USER_NOT_FOUND = 371
+        +GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_200_SUCCESS = 372
     }
 
     class AuthStartup {
@@ -302,7 +305,7 @@ flowchart TD
     check_started -->|"Sim"| end_started(["Fim: LogWarning - resposta já iniciada, não sobrescreve"])
     check_started -->|"Não"| end_500(["Fim: Response.Clear() -> HTTP 500 - ResponseApiError code [360]"])
 
-    check_ex -->|"Não"| run_val["Executa FluentValidation (40 validadores)"]
+    check_ex -->|"Não"| run_val["Executa FluentValidation (41 validadores)"]
     run_val --> is_val_ok{"ValidationResult.IsValid == true?"}
 
     is_val_ok -->|"Não"| resolve_loop["Para cada ValidationFailure: ResolveValidationErrorCode(errorCode)"]
@@ -325,9 +328,9 @@ flowchart TD
 
 ---
 
-## 6. Catálogo dos Novos Códigos `EnumErrosApi` (`326..361`)
+## 6. Catálogo dos Novos Códigos `EnumErrosApi` (`326..372`)
 
-Os códigos pré-existentes (`0..325`) foram mantidos inalterados para preservar compatibilidade binária e contratual. Abaixo estão os **36 novos códigos** adicionados ao final de `EnumErrosApi`:
+Os códigos pré-existentes (`0..325`) foram mantidos inalterados para preservar compatibilidade binária e contratual. Abaixo estão os **47 novos códigos** adicionados ao final de `EnumErrosApi`:
 
 ### 6.1 `#region EndpointSuccessCodes` (`326..342`)
 
@@ -385,6 +388,22 @@ Os códigos pré-existentes (`0..325`) foram mantidos inalterados para preservar
 | :---: | :--- | :---: | :--- |
 | `361` | `HEALTHCHECK_ANALYTICSSERVICE_200_ALIVE` | `200` | `GET /api/admin/v1/HealthCheck` (Analytics — `[Description("Analytics service is alive.")]`) |
 
+### 6.5 `#region AnalyticsPaymentSummaryBalance` (`362..372`)
+
+| ID | Membro `EnumErrosApi` | HTTP | Endpoint / Serviço |
+| :---: | :--- | :---: | :--- |
+| `362` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_EMPTY_EMAIL` | `400` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"User email from token cannot be empty."`) |
+| `363` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_EMAIL` | `400` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"User email from token is invalid."`) |
+| `364` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_PAGE` | `400` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"Page must be greater than 0."`) |
+| `365` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_PAGE_SIZE` | `400` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"Page size must be between 1 and 50."`) |
+| `366` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_EMPTY_FROM_DATE` | `400` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"Start date (from_date) is required."`) |
+| `367` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_EMPTY_TO_DATE` | `400` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"End date (to_date) is required."`) |
+| `368` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_DATE_RANGE` | `400` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"Start date (from_date) cannot be greater than end date (to_date)."`) |
+| `369` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_PERIOD_EXCEEDS_MAX_RANGE` | `400` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"Date range cannot exceed 1 year."`) |
+| `370` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_UNEXPECTED_QUERY_FILTER` | `400` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"Only page, page_size, from_date, and to_date query parameters are allowed."`) |
+| `371` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_404_USER_NOT_FOUND` | `404` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"Active user not found for the provided token email."`) |
+| `372` | `GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_200_SUCCESS` | `200` | `GET /api/private/v1/payment/summary-balance` (Analytics — `"Payment summary balance retrieved successfully."`) |
+
 ---
 
 ## 7. Arquivos de Implementação Relacionados
@@ -394,9 +413,17 @@ Os códigos pré-existentes (`0..325`) foram mantidos inalterados para preservar
 - `backend/NievoEasyFin.Application/Interfaces/Response/ResponseApiError.cs`
 - `backend/NievoEasyFin.Application/Interfaces/Response/ResponsePaginationBase.cs`
 - `backend/NievoEasyFin.Application/Interfaces/Response/GetAnalyticsHealthCheckResponse.cs`
+- `backend/NievoEasyFin.Application/Interfaces/Response/GetPaymentSummaryBalanceResponse.cs`
+- `backend/NievoEasyFin.Application/Interfaces/Response/PaymentSummaryBalanceDetailItemResponse.cs`
+- `backend/NievoEasyFin.Application/Interfaces/Request/GetPaymentSummaryBalanceRequest.cs`
+- `backend/NievoEasyFin.Application/Interfaces/Validator/GetPaymentSummaryBalanceValidatorAsync.cs`
 - `backend/NievoEasyFin.Application/Interfaces/Services/IAnalyticsHealthCheckService.cs`
+- `backend/NievoEasyFin.Application/Interfaces/Services/IAnalyticsPaymentService.cs`
 - `backend/NievoEasyFin.Application/Services/Base/AnalyticsHealthCheckService.cs`
+- `backend/NievoEasyFin.Application/Services/Base/AnalyticsPaymentService.cs`
+- `backend/NievoEasyFin.Application/Models/AnalyticsUserModel.cs` e `backend/NievoEasyFin.Application/Models/AnalyticsTransactionModel.cs`
+- `backend/NievoEasyFin.Application/Data/Views/PaymentSummaryBalancePeriodView.cs`
 - `backend/NievoEasyFin.Application/Interfaces/Enum/EnumErrosApi.cs`
 - `backend/NievoEasyFin.Application/Extensions/ApiResponsePipelineExtensions.cs`
 - `backend/NievoEasyFin.Auth/Startup.cs`, `backend/NievoEasyFin.Core/Startup.cs` e `backend/NievoEasyFin.Analytics/Startup.cs`
-- `backend/NievoEasyFin.Auth/Controllers/Admin/v1/HealthCheckController.cs`, `backend/NievoEasyFin.Core/Controllers/Admin/v1/HealthCheckController.cs` e `backend/NievoEasyFin.Analytics/Controllers/Admin/v1/HealthCheckController.cs`
+- `backend/NievoEasyFin.Auth/Controllers/Admin/v1/HealthCheckController.cs`, `backend/NievoEasyFin.Core/Controllers/Admin/v1/HealthCheckController.cs`, `backend/NievoEasyFin.Analytics/Controllers/Admin/v1/HealthCheckController.cs` e `backend/NievoEasyFin.Analytics/Controllers/Private/v1/PaymentController.cs`

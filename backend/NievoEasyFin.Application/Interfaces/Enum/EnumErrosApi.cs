@@ -2224,4 +2224,74 @@ public enum EnumErrosApi
     HEALTHCHECK_ANALYTICSSERVICE_200_ALIVE,
 
     #endregion
+
+    #region AnalyticsPaymentSummaryBalance
+
+    /// <summary>
+    /// User email extracted from the JWT token is null or empty.
+    /// </summary>
+    [Description("User email from token cannot be empty.")]
+    GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_EMPTY_EMAIL,
+
+    /// <summary>
+    /// User email extracted from the JWT token does not match a valid email format.
+    /// </summary>
+    [Description("User email from token is invalid.")]
+    GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_EMAIL,
+
+    /// <summary>
+    /// Page query parameter is less than or equal to zero.
+    /// </summary>
+    [Description("Page must be greater than 0.")]
+    GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_PAGE,
+
+    /// <summary>
+    /// Page size query parameter is outside the permitted range of 1 to 50.
+    /// </summary>
+    [Description("Page size must be between 1 and 50.")]
+    GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_PAGE_SIZE,
+
+    /// <summary>
+    /// Start date query parameter (from_date) is missing.
+    /// </summary>
+    [Description("Start date (from_date) is required.")]
+    GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_EMPTY_FROM_DATE,
+
+    /// <summary>
+    /// End date query parameter (to_date) is missing.
+    /// </summary>
+    [Description("End date (to_date) is required.")]
+    GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_EMPTY_TO_DATE,
+
+    /// <summary>
+    /// Start date (from_date) is greater than end date (to_date).
+    /// </summary>
+    [Description("Start date (from_date) cannot be greater than end date (to_date).")]
+    GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_INVALID_DATE_RANGE,
+
+    /// <summary>
+    /// Requested date range between from_date and to_date exceeds the maximum allowed window of 1 year.
+    /// </summary>
+    [Description("Date range cannot exceed 1 year.")]
+    GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_PERIOD_EXCEEDS_MAX_RANGE,
+
+    /// <summary>
+    /// Request included one or more query parameters outside the allowed set (page, page_size, from_date, to_date).
+    /// </summary>
+    [Description("Only page, page_size, from_date, and to_date query parameters are allowed.")]
+    GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_400_UNEXPECTED_QUERY_FILTER,
+
+    /// <summary>
+    /// Active user corresponding to the JWT token email was not found in the Auth read-replica database.
+    /// </summary>
+    [Description("Active user not found for the provided token email.")]
+    GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_404_USER_NOT_FOUND,
+
+    /// <summary>
+    /// Payment summary balance was retrieved successfully.
+    /// </summary>
+    [Description("Payment summary balance retrieved successfully.")]
+    GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_200_SUCCESS,
+
+    #endregion
 }
