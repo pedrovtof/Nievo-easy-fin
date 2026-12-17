@@ -6,7 +6,7 @@ namespace NievoEasyFin.Application.Interfaces.Response;
 
 /// <summary>
 /// Response contract representing the payment summary balance across the requested period window
-/// along with per-month breakdowns ordered descending by <c>YYYY-MM</c>.
+/// along with per-day breakdowns ordered descending by <c>YYYY-MM-DD</c>.
 /// </summary>
 public class GetPaymentSummaryBalanceResponse
 {
@@ -19,18 +19,18 @@ public class GetPaymentSummaryBalanceResponse
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetPaymentSummaryBalanceResponse"/> by aggregating
-    /// the returned monthly <see cref="PaymentSummaryBalancePeriodView"/> entries on the application layer.
+    /// the returned daily <see cref="PaymentSummaryBalancePeriodView"/> entries on the application layer.
     /// </summary>
     /// <param name="fromDate">Requested start date.</param>
     /// <param name="toDate">Requested end date.</param>
-    /// <param name="periods">Paginated monthly period aggregations ordered descending.</param>
+    /// <param name="periods">Paginated daily period aggregations ordered descending.</param>
     public GetPaymentSummaryBalanceResponse(
         DateTime fromDate,
         DateTime toDate,
         IEnumerable<PaymentSummaryBalancePeriodView> periods)
     {
-        FromPeriod = fromDate.ToString("yyyy-MM", CultureInfo.InvariantCulture);
-        ToPeriod = toDate.ToString("yyyy-MM", CultureInfo.InvariantCulture);
+        FromPeriod = fromDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        ToPeriod = toDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
         var periodList = periods?.ToList() ?? new List<PaymentSummaryBalancePeriodView>();
 
@@ -47,25 +47,25 @@ public class GetPaymentSummaryBalanceResponse
     }
 
     /// <summary>
-    /// Start month-year of the requested filter range formatted as <c>YYYY-MM</c>.
+    /// Start date of the requested filter range formatted as <c>YYYY-MM-DD</c>.
     /// </summary>
     [JsonPropertyName("from_period")]
     public string FromPeriod { get; set; } = string.Empty;
 
     /// <summary>
-    /// End month-year of the requested filter range formatted as <c>YYYY-MM</c>.
+    /// End date of the requested filter range formatted as <c>YYYY-MM-DD</c>.
     /// </summary>
     [JsonPropertyName("to_period")]
     public string ToPeriod { get; set; } = string.Empty;
 
     /// <summary>
-    /// Sum of monthly inflows across the returned period details.
+    /// Sum of daily inflows across the returned period details.
     /// </summary>
     [JsonPropertyName("total_income")]
     public decimal TotalIncome { get; set; }
 
     /// <summary>
-    /// Sum of monthly outflows (represented as positive amounts) across the returned period details.
+    /// Sum of daily outflows (represented as positive amounts) across the returned period details.
     /// </summary>
     [JsonPropertyName("total_outcome")]
     public decimal TotalOutcome { get; set; }
@@ -77,7 +77,7 @@ public class GetPaymentSummaryBalanceResponse
     public decimal Total { get; set; }
 
     /// <summary>
-    /// Ordered list of single-entry period dictionaries mapping <c>YYYY-MM</c> to its income, outcome, and net total.
+    /// Ordered list of single-entry period dictionaries mapping <c>YYYY-MM-DD</c> to its income, outcome, and net total.
     /// </summary>
     [JsonPropertyName("details")]
     public List<Dictionary<string, PaymentSummaryBalanceDetailItemResponse>> Details { get; set; } = new();

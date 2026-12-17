@@ -4,7 +4,7 @@ O microsserviço `NievoEasyFin.Analytics` (`.NET 10` Web API, portas locais `htt
 
 Em conformidade com os princípios **SOLID** (*SRP* e *DIP*), a arquitetura **somente-réplica** (*read-replica only*) e o padrão arquitetural da solução (`backend/NievoEasyFin.slnx`), o projeto referencia `NievoEasyFin.Application` (`application.csproj`), registra exclusivamente os contextos `AuthReplica` e `CoreReplica` (nunca `AuthOrigin` nem `CoreOrigin`) e organiza seus controladores por visibilidade e versão:
 - **`HealthCheckController`** (`/api/admin/v1/HealthCheck`): Consome `IAnalyticsHealthCheckService` (implementado por `AnalyticsHealthCheckService`) para verificação administrativa de disponibilidade (*liveness*) do microsserviço Analytics.
-- **`PaymentController`** (`/api/public/v1/payment/summary-balance`): Endpoint público autenticado por JWT (`[Authorize]`) que consome `IAnalyticsPaymentService` (implementado por `AnalyticsPaymentService`) para consultar o resumo analítico mensal de entradas, saídas e saldo líquido do usuário autenticado usando exclusivamente `AuthReplica` (`AnalyticsUserModel`) e `CoreReplica` (`AnalyticsTransactionModel`).
+- **`PaymentController`** (`/api/public/v1/payment/summary-balance`): Endpoint público autenticado por JWT (`[Authorize]`) que consome `IAnalyticsPaymentService` (implementado por `AnalyticsPaymentService`) para consultar o resumo analítico diário (`YYYY-MM-DD`) de entradas, saídas e saldo líquido do usuário autenticado usando exclusivamente `AuthReplica` (`AnalyticsUserModel`) e `CoreReplica` (`AnalyticsTransactionModel`).
 
 > **Padronização de Envelopes e `EnumErrosApi`:** Todos os endpoints deste serviço retornam `ResponseApiSucess` (`{ "success": true, "data": ..., "code": [<enumId>] }`) ou `ResponseApiError` (`{ "error": true, "messages": [...], "errors": N, "code": [<enumId>, ...] }`). Em `NievoEasyFin.Analytics/Startup.cs`, o pipeline HTTP global registra FluentValidation (`CascadeMode.Stop`), CORS, Swagger v1 (`"NievoEasyFin Analytics API"` com documentação XML e definição de segurança `Bearer` JWT), `InvalidModelStateResponseFactory = ApiResponsePipelineExtensions.BuildInvalidModelStateResult` (`356`), autenticação JWT Bearer com `ApiResponsePipelineExtensions.CreateStandardizedJwtBearerEvents()` (`358`/`359`) e `app.UseGlobalExceptionMiddleware()` (`360`) (detalhes completos em [Envelopes de Resposta e Pipeline Global](padrao_respostas_enum_id.md)).
 
@@ -260,13 +260,13 @@ classDiagram
     PaymentController ..> GetPaymentSummaryBalanceRequest : receives
     AnalyticsPaymentService ..> GetPaymentSummaryBalanceValidatorAsync : validates
     AnalyticsPaymentService --> AnalyticsUserModel : verifies active user
-    AnalyticsPaymentService --> AnalyticsTransactionModel : queries monthly summary
+    AnalyticsPaymentService --> AnalyticsTransactionModel : queries daily summary
     AnalyticsUserModel --> AuthReplica : EF Core AsNoTracking
-    AnalyticsTransactionModel --> CoreReplica : Dapper parameterized SQL
+    AnalyticsTransactionModel --> CoreReplica : Dapper parameterized SQL YYYY-MM-DD
     AnalyticsTransactionModel ..> PaymentSummaryBalancePeriodView : materializes
     AnalyticsPaymentService ..> GetPaymentSummaryBalanceResponse : aggregates totals
     GetPaymentSummaryBalanceResponse "1" *-- "0..*" PaymentSummaryBalanceDetailItemResponse : details
-    GetPaymentSummaryBalanceResponse ..> PaymentSummaryBalancePeriodView : maps
+    GetPaymentSummaryBalanceResponse ..> PaymentSummaryBalancePeriodView : maps YYYY-MM-DD
     AnalyticsPaymentService ..> ResponsePaginationBase~T~ : paginates
     AnalyticsPaymentService ..> ResponseApiSucess : returns 372
     AnalyticsPaymentService ..> ResponseApiError : returns 362..371
@@ -305,7 +305,7 @@ flowchart LR
         uc_health(["Verificar Disponibilidade do Serviço"])
         uc_auth(["Validar Identidade Ativa via JWT"])
         uc_summary(["Consultar Resumo Analítico de Saldo por Período"])
-        uc_paginate(["Paginar Evolução Mensal de Receitas e Despesas"])
+        uc_paginate(["Paginar Evolução Diária de Receitas e Despesas"])
         uc_empty(["Visualizar Período Sem Movimentações"])
 
         uc_summary -.->|"<<include>>"| uc_auth
@@ -414,7 +414,7 @@ sequenceDiagram
 ## 📊 4. Endpoints Públicos de Pagamento (`/api/public/v1/payment`)
 
 ### 1. `GET /api/public/v1/payment/summary-balance`
-Retorna o resumo analítico paginado de entradas (`income`), saídas (`outcome`) e saldo líquido (`total`) agrupados por mês (`YYYY-MM`) para o usuário autenticado dentro de uma janela de datas de até 1 ano, operando **estritamente contra as réplicas de leitura** (`AuthReplica` e `CoreReplica`).
+Retorna o resumo analítico paginado de entradas (`income`), saídas (`outcome`) e saldo líquido (`total`) agrupados por dia (`YYYY-MM-DD`) para o usuário autenticado dentro de uma janela de datas de até 1 ano, operando **estritamente contra as réplicas de leitura** (`AuthReplica` e `CoreReplica`).
 
 - **Base URL Local (Desenvolvimento):** `http://localhost:5204` (HTTPS: `https://localhost:7282`).
 - **Controller / Action:** `NievoEasyFin.Analytics.Controllers.Public.PaymentController.GetPaymentSummaryBalanceAsync` (`backend/NievoEasyFin.Analytics/Controllers/Public/v1/PaymentController.cs`).
@@ -430,7 +430,7 @@ Qualquer parâmetro de query adicional além dos 4 parâmetros abaixo é rejeita
 | Parâmetro | Tipo | Obrigatório | Regras de Validação |
 | :--- | :--- | :---: | :--- |
 | `page` | `int` | Sim | Número da página (1-based). Deve ser estritamente maior que `0` (`> 0`). |
-| `page_size` | `int` | Sim | Quantidade máxima de meses (`YYYY-MM`) por página. Deve estar entre `1` e `50` (`1..50`). |
+| `page_size` | `int` | Sim | Quantidade máxima de dias distintos (`YYYY-MM-DD`) por página. Deve estar entre `1` e `50` (`1..50`). |
 | `from_date` | `DateTime` (`YYYY-MM-DD`) | Sim | Data inicial inclusiva (normalizada para `00:00:00`). Deve ser `<= to_date`. |
 | `to_date` | `DateTime` (`YYYY-MM-DD`) | Sim | Data final inclusiva (aplicada em SQL via limite exclusivo `< to_date.Date.AddDays(1)`). O intervalo máximo permitido é de **1 ano** (`to_date <= from_date.AddYears(1)`). |
 
@@ -442,19 +442,19 @@ Qualquer parâmetro de query adicional além dos 4 parâmetros abaixo é rejeita
 2. **Verificação de Usuário Ativo em `AuthReplica` (`AnalyticsUserModel.GetActiveUserByEmailAsync`):**
    - Consulta somente-leitura via EF Core `.AsNoTracking()` em `AuthReplica.Users` filtrando `Email == email && StatusId == (int)EnumUserStatus.ACTIVE (1)`.
    - Quando o usuário não existe ou não está ativo, retorna `404 Not Found` (`371`) **sem realizar nenhuma consulta em `CoreReplica`**.
-3. **Agregação Mensal Parametrizada em `CoreReplica` (`AnalyticsTransactionModel.GetPaymentSummaryBalanceByPeriodAsync`):**
+3. **Agregação Diária Parametrizada em `CoreReplica` (`AnalyticsTransactionModel.GetPaymentSummaryBalanceByPeriodAsync`):**
    - Executa SQL parametrizado via Dapper sobre `payment."transaction"` usando a conexão de `CoreReplica`:
      - Filtra `t.user_id = @userId`, `t.pay_date >= @fromDate AND t.pay_date < @toDateExclusive`.
      - Exclui transações com `t.transaction_status_id` em `EnumTransactionStatus.CANCELADO (5)` ou `EnumTransactionStatus.ESTORNADO (6)`.
-     - Agrupa por `TO_CHAR(t.pay_date, 'YYYY-MM') AS Period`.
+     - Agrupa por `TO_CHAR(t.pay_date, 'YYYY-MM-DD') AS Period`.
      - Soma `ABS(t.amount)` para `income` (`EnumTransactionSituation.ENTRADA = 1`) e `outcome` (`EnumTransactionSituation.SAIDA = 2`).
-     - Calcula `COUNT(*) OVER() AS Records`, ordena por `Period DESC` (mês mais recente primeiro) e aplica `LIMIT @limit OFFSET @offset`.
+     - Calcula `COUNT(*) OVER() AS Records` (total de dias distintos elegíveis na janela), ordena por `Period DESC` (dia mais recente primeiro) e aplica `LIMIT @limit OFFSET @offset`.
 4. **Totalização na Camada de Aplicação (`AnalyticsPaymentService` + `GetPaymentSummaryBalanceResponse`):**
    - Quando não existem transações válidas no intervalo (ou página sem resultados), retorna `200 OK` com `records: 0`, `items: []` e `code: [372]`.
-   - Quando existem períodos, calcula com precisão `decimal`:
-     - Em cada mês (`PaymentSummaryBalanceDetailItemResponse`): `total = income - outcome`.
-     - Monta `details` como `List<Dictionary<string, PaymentSummaryBalanceDetailItemResponse>>` (`list[dict]`) preservando a ordem decrescente dos períodos `YYYY-MM`.
-     - Calcula `from_period` (`from_date` em `YYYY-MM`), `to_period` (`to_date` em `YYYY-MM`), `total_income = SUM(income)`, `total_outcome = SUM(outcome)` e `total = total_income - total_outcome`.
+   - Quando existem períodos diários, calcula com precisão `decimal`:
+     - Em cada dia (`PaymentSummaryBalanceDetailItemResponse`): `total = income - outcome`.
+     - Monta `details` como `List<Dictionary<string, PaymentSummaryBalanceDetailItemResponse>>` (`list[dict]`) preservando a ordem decrescente dos períodos diários `YYYY-MM-DD`.
+     - Calcula `from_period` (`from_date` formatado com `"yyyy-MM-dd"` via `CultureInfo.InvariantCulture`), `to_period` (`to_date` formatado com `"yyyy-MM-dd"` via `CultureInfo.InvariantCulture`), `total_income = SUM(income)`, `total_outcome = SUM(outcome)` e `total = total_income - total_outcome`.
 
 #### Catálogo de Códigos `EnumErrosApi` do Endpoint (`362..372` + Pipeline Global)
 
@@ -485,24 +485,31 @@ Qualquer parâmetro de query adicional além dos 4 parâmetros abaixo é rejeita
     "data": {
       "page": 1,
       "page_size": 10,
-      "records": 2,
+      "records": 3,
       "items": [
         {
-          "from_period": "2025-05",
-          "to_period": "2025-06",
+          "from_period": "2025-05-01",
+          "to_period": "2025-06-30",
           "total_income": 200.75,
           "total_outcome": 300.25,
           "total": -99.50,
           "details": [
             {
-              "2025-06": {
+              "2025-06-30": {
                 "income": 100.75,
-                "outcome": 200.25,
-                "total": -99.50
+                "outcome": 50.15,
+                "total": 50.60
               }
             },
             {
-              "2025-05": {
+              "2025-06-12": {
+                "income": 0,
+                "outcome": 150.1,
+                "total": -150.1
+              }
+            },
+            {
+              "2025-05-01": {
                 "income": 100,
                 "outcome": 100,
                 "total": 0
@@ -653,20 +660,20 @@ sequenceDiagram
                     Controller -->> Client: 404 Not Found (ResponseApiError)
                 else Usuário Ativo Confirmado
                     Service ->>+ TxModel: GetPaymentSummaryBalanceByPeriodAsync(page, pageSize, user.Id, fromDate, toDateExclusive)
-                    TxModel ->>+ CoreDb: Dapper SQL GROUP BY YYYY-MM (exclui CANCELADO=5 e ESTORNADO=6, COUNT(*) OVER(), ORDER BY Period DESC)
+                    TxModel ->>+ CoreDb: Dapper SQL GROUP BY TO_CHAR(t.pay_date, 'YYYY-MM-DD') (exclui CANCELADO=5 e ESTORNADO=6, COUNT(*) OVER(), ORDER BY Period DESC)
                     alt Exceção Não Tratada de Banco ou Infra
                         CoreDb -->> ExMw: Exception propagada
                         ExMw ->> ExMw: LogError + Response.Clear()
                         ExMw -->> Client: 500 Internal Server Error (ResponseApiError code [360])
                     else Consulta Concluída
-                        CoreDb -->> TxModel: Rows (Period, Income, Outcome, Records)
+                        CoreDb -->> TxModel: Rows (Period YYYY-MM-DD, Income, Outcome, Records)
                         TxModel -->> Service: (periods, records)
-                        alt Nenhum Período Retornado
+                        alt Nenhum Período Diário Retornado
                             Service -->> Controller: 200 OK (records: 0, items: [], code [372])
                             Controller -->> Client: 200 OK (ResponseApiSucess)
-                        else Períodos Encontrados (Happy Path)
+                        else Períodos Diários Encontrados (Happy Path)
                             Service ->> Service: new GetPaymentSummaryBalanceResponse(fromDate, toDate, periods)
-                            Service ->> Service: Soma total_income, total_outcome, total e details (decimal)
+                            Service ->> Service: Formata from_period/to_period (yyyy-MM-dd), soma total_income, total_outcome, total e details por YYYY-MM-DD (decimal)
                             Service -->> Controller: 200 OK (ResponsePaginationBase + code [372])
                             Controller -->> Client: 200 OK (ResponseApiSucess)
                         end
@@ -711,11 +718,11 @@ flowchart TD
     auth_db --> user_gate{"Usuário ativo encontrado?"}
 
     user_gate -->|"Não"| end_371(["Fim: 404 Not Found - code [371] (sem consultar CoreReplica)"])
-    user_gate -->|"Sim"| core_db[("Consulta CoreReplica (Dapper): payment.transaction excluindo CANCELADO (5) e ESTORNADO (6), GROUP BY YYYY-MM, ORDER BY Period DESC")]
-    core_db --> rows_gate{"Consulta retornou períodos?"}
+    user_gate -->|"Sim"| core_db[("Consulta CoreReplica (Dapper): payment.transaction excluindo CANCELADO (5) e ESTORNADO (6), GROUP BY TO_CHAR(t.pay_date, 'YYYY-MM-DD'), ORDER BY Period DESC")]
+    core_db --> rows_gate{"Consulta retornou dias distintos?"}
 
     rows_gate -->|"Não"| end_empty(["Fim: 200 OK - records: 0, items: [], code [372]"])
-    rows_gate -->|"Sim"| calc_app["Calcula na aplicação (decimal): total mensal, details (list[dict]), total_income, total_outcome e total geral"]
+    rows_gate -->|"Sim"| calc_app["Calcula na aplicação (decimal): from_period/to_period (yyyy-MM-dd), total diário, details (list[dict] por YYYY-MM-DD), total_income, total_outcome e total geral"]
     calc_app --> end_ok(["Fim: 200 OK - ResponsePaginationBase + code [372]"])
 ```
 
@@ -760,11 +767,11 @@ flowchart TD
 - `backend/NievoEasyFin.Application/Services/Base/AnalyticsPaymentService.cs`
 - `backend/NievoEasyFin.Application/Interfaces/Enum/EnumErrosApi.cs` (`#region AnalyticsHealthCheck` — `361`; `#region AnalyticsPaymentSummaryBalance` — `362..372`)
 
-### Suíte de Testes (`NievoEasyFin.Tests` — 448/448 testes passando)
+### Suíte de Testes (`NievoEasyFin.Tests` — 450/450 testes passando)
 - `backend/NievoEasyFin.Tests/API/Analytics/Admin/HealthCheckControllerAnalyticsTest.cs`: 5 testes xUnit validando delegação do controller, metadados de rota/`[AllowAnonymous]`/`[HttpGet]`/`[ProducesResponseType]`, contrato `ResponseApiSucess` + `GetAnalyticsHealthCheckResponse` (`code: [361]`), descrição do enum e registro de DI em `Startup.ConfigureServices`.
-- `backend/NievoEasyFin.Tests/API/Analytics/Public/AnalyticsServiceTestBase.cs`: Base de testes com fixtures em memória/réplica para `AnalyticsPaymentService`.
-- `backend/NievoEasyFin.Tests/API/Analytics/Public/PaymentControllerPublicTest.cs`: 6 testes xUnit validando metadados de rota (`api/public/v1/payment` + `summary-balance`), `[Authorize]`, extração da claim `email`, captura de query parameters extras, delegação para `IAnalyticsPaymentService` e registro somente-réplica (`AuthReplica` e `CoreReplica`, sem `AuthOrigin`/`CoreOrigin`) no `Startup`.
-- `backend/NievoEasyFin.Tests/API/Analytics/Public/GetPaymentSummaryBalanceAsyncTest.cs`: 18 testes xUnit cobrindo todos os cenários de erro (`362..371`), sucesso vazio (`records: 0`, `items: []`, `code: [372]`), agregação mensal, precisão `decimal`, exclusão de `CANCELADO`/`ESTORNADO`, ordenação `Period DESC` e paginação.
+- `backend/NievoEasyFin.Tests/API/Analytics/Public/AnalyticsServiceTestBase.cs`: Base de testes com fixtures em memória/réplica para `AnalyticsPaymentService`, incluindo função auxiliar SQLite `TO_CHAR` suportando formatação `YYYY-MM-DD` (e `YYYY-MM`).
+- `backend/NievoEasyFin.Tests/API/Analytics/Public/PaymentControllerPublicTest.cs`: 6 testes xUnit validando metadados de rota (`api/public/v1/payment` + `summary-balance`), `[Authorize]`, extração da claim `email`, captura de query parameters extras, delegação com payload diário `YYYY-MM-DD` para `IAnalyticsPaymentService` e registro somente-réplica (`AuthReplica` e `CoreReplica`, sem `AuthOrigin`/`CoreOrigin`) no `Startup`.
+- `backend/NievoEasyFin.Tests/API/Analytics/Public/GetPaymentSummaryBalanceAsyncTest.cs`: 20 testes xUnit (`10 BadRequest`, `3 NotFound`, `7 Success`) cobrindo todos os cenários de erro (`362..371`), sucesso vazio (`records: 0`, `items: []`, `code: [372]`), agregação diária (`YYYY-MM-DD`), múltiplos lançamentos no mesmo dia, dias distintos no mesmo mês em ordem decrescente (`Period DESC`), precisão `decimal`, exclusão de `CANCELADO`/`ESTORNADO`, janela exata de 1 ano/ano bissexto e paginação sobre dias distintos.
 - `backend/NievoEasyFin.Tests/Build/Request/GetPaymentSummaryBalanceRequestBuilder.cs`: Builder de requisições de teste para `GetPaymentSummaryBalanceRequest`.
 - `backend/NievoEasyFin.Tests/API/ResponseEnvelopeAndPipelineTest.cs`: Valida estabilidade numérica de `EnumErrosApi` (`0..361`) e adição dos códigos `362..372` (`#region AnalyticsPaymentSummaryBalance`).
 - `backend/NievoEasyFin.Tests/API/AllEndpointsEnumCodeContractTest.cs`: Valida o contrato exato de código de sucesso em todos os 51 endpoints (incluindo `Analytics_HealthCheck` `361` e `Analytics_GetPaymentSummaryBalance` `372`).

@@ -9,7 +9,7 @@ namespace NievoEasyFin.Application.Interfaces.Services;
 public interface IAnalyticsPaymentService
 {
     /// <summary>
-    /// Retrieves the authenticated user's monthly payment summary balance for the requested date window.
+    /// Retrieves the authenticated user's daily payment summary balance for the requested date window.
     /// </summary>
     /// <param name="request">Query parameters including pagination, date window, and JWT email claim.</param>
     /// <returns>An <see cref="IActionResult"/> wrapping the standardized API success or error envelope.</returns>

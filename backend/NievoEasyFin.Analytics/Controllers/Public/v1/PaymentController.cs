@@ -31,7 +31,7 @@ public class PaymentController : Controller
     }
 
     /// <summary>
-    /// Retrieves the authenticated user's monthly payment summary balance within the requested date range.
+    /// Retrieves the authenticated user's daily payment summary balance within the requested date range.
     /// </summary>
     /// <param name="authorization">Bearer JWT token header containing the user email claim.</param>
     /// <param name="request">Pagination and date window query parameters (<c>page</c>, <c>page_size</c>, <c>from_date</c>, <c>to_date</c>).</param>

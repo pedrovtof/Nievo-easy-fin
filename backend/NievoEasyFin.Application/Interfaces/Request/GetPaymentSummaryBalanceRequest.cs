@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace NievoEasyFin.Application.Interfaces.Request;
 
 /// <summary>
-/// Query contract for retrieving the authenticated user's monthly payment summary balance.
+/// Query contract for retrieving the authenticated user's daily payment summary balance.
 /// Accepts strictly <c>page</c>, <c>page_size</c>, <c>from_date</c>, and <c>to_date</c> query parameters.
 /// </summary>
 public class GetPaymentSummaryBalanceRequest : PaginationClaimRequestBase

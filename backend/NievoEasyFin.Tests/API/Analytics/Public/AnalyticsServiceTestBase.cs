@@ -123,9 +123,12 @@ public abstract class AnalyticsServiceTestBase : IDisposable
             if (!DateTime.TryParse(rawValue, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsedDate))
                 return rawValue;
 
-            return format == "YYYY-MM"
-                ? parsedDate.ToString("yyyy-MM", CultureInfo.InvariantCulture)
-                : parsedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            return format switch
+            {
+                "YYYY-MM-DD" => parsedDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                "YYYY-MM" => parsedDate.ToString("yyyy-MM", CultureInfo.InvariantCulture),
+                _ => throw new NotSupportedException($"Unsupported TO_CHAR format '{format}' in SQLite test helper.")
+            };
         });
 
         connection.CreateCollation("ISO_DATETIME", (left, right) =>

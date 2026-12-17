@@ -24,15 +24,15 @@ public class AnalyticsTransactionModel : TransactionEntity
     }
 
     /// <summary>
-    /// Aggregates a user's payment transactions by <c>YYYY-MM</c> period within the specified payment date range,
+    /// Aggregates a user's payment transactions by <c>YYYY-MM-DD</c> daily period within the specified payment date range,
     /// excluding cancelled and refunded transactions, ordered descending by period and paginated via window count.
     /// </summary>
     /// <param name="page">One-based page number.</param>
-    /// <param name="pageSize">Maximum number of monthly periods to return per page.</param>
+    /// <param name="pageSize">Maximum number of daily periods to return per page.</param>
     /// <param name="userId">Validated active user identifier.</param>
     /// <param name="fromDate">Inclusive start date (midnight boundary).</param>
     /// <param name="toDateExclusive">Exclusive upper date bound (day following the inclusive end date).</param>
-    /// <returns>A tuple containing the paginated list of <see cref="PaymentSummaryBalancePeriodView"/> entries and total period count.</returns>
+    /// <returns>A tuple containing the paginated list of <see cref="PaymentSummaryBalancePeriodView"/> entries and total distinct daily period count.</returns>
     public async Task<(List<PaymentSummaryBalancePeriodView>, int)> GetPaymentSummaryBalanceByPeriodAsync(
         int page,
         int pageSize,
@@ -56,7 +56,7 @@ public class AnalyticsTransactionModel : TransactionEntity
 
         const string sql = @"
             SELECT
-                TO_CHAR(t.pay_date, 'YYYY-MM') AS Period,
+                TO_CHAR(t.pay_date, 'YYYY-MM-DD') AS Period,
                 COALESCE(SUM(CASE WHEN t.transaction_situation_id = @entradaSituationId THEN ABS(t.amount) ELSE 0 END), 0) AS Income,
                 COALESCE(SUM(CASE WHEN t.transaction_situation_id = @saidaSituationId THEN ABS(t.amount) ELSE 0 END), 0) AS Outcome,
                 COUNT(*) OVER() AS Records
@@ -65,7 +65,7 @@ public class AnalyticsTransactionModel : TransactionEntity
               AND t.pay_date >= @fromDate
               AND t.pay_date < @toDateExclusive
               AND t.transaction_status_id NOT IN (@cancelledStatusId, @refundedStatusId)
-            GROUP BY TO_CHAR(t.pay_date, 'YYYY-MM')
+            GROUP BY TO_CHAR(t.pay_date, 'YYYY-MM-DD')
             ORDER BY Period DESC
             LIMIT @limit
             OFFSET @offset";

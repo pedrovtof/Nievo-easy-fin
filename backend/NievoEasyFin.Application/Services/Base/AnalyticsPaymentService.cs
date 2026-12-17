@@ -20,7 +20,7 @@ public class AnalyticsPaymentService : Controller, IAnalyticsPaymentService
     /// Initializes a new instance of <see cref="AnalyticsPaymentService"/> with read-replica models.
     /// </summary>
     /// <param name="analyticsUserModel">Read-only Auth replica model used to verify user existence and active status.</param>
-    /// <param name="analyticsTransactionModel">Read-only Core replica model used to aggregate monthly payment balances.</param>
+    /// <param name="analyticsTransactionModel">Read-only Core replica model used to aggregate daily payment balances.</param>
     public AnalyticsPaymentService(
         AnalyticsUserModel analyticsUserModel,
         AnalyticsTransactionModel analyticsTransactionModel)
@@ -30,9 +30,9 @@ public class AnalyticsPaymentService : Controller, IAnalyticsPaymentService
     }
 
     /// <summary>
-    /// Retrieves the authenticated user's monthly payment summary balance for the requested date window.
+    /// Retrieves the authenticated user's daily payment summary balance for the requested date window.
     /// Validates request parameters and date boundaries prior to database access, verifies active user existence
-    /// in the Auth read replica, aggregates monthly inflows/outflows in the Core read replica, and computes overall totals
+    /// in the Auth read replica, aggregates daily inflows/outflows in the Core read replica, and computes overall totals
     /// in the application layer.
     /// </summary>
     /// <param name="request">Query parameters including pagination, date window, unexpected filter keys, and JWT email claim.</param>

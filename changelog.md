@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-17 - [CHG] - Change Analytics payment summary-balance granularity from monthly to daily (#92)
+
+Detalhes:
+
+- Update AnalyticsTransactionModel.GetPaymentSummaryBalanceByPeriodAsync parameterized Dapper query against CoreReplica to aggregate by TO_CHAR(t.pay_date, 'YYYY-MM-DD') in SELECT and GROUP BY while preserving ORDER BY Period DESC, CANCELADO/ESTORNADO exclusion, COUNT(*) OVER() AS Records, and LIMIT/OFFSET pagination over distinct daily periods; update GetPaymentSummaryBalanceResponse to format from_period and to_period as yyyy-MM-dd (CultureInfo.InvariantCulture) with YYYY-MM-DD keys in details; align XML and inline documentation across PaymentSummaryBalancePeriodView, PaymentSummaryBalanceDetailItemResponse, GetPaymentSummaryBalanceRequest, IAnalyticsPaymentService, AnalyticsPaymentService, and PaymentController; update AnalyticsServiceTestBase, expand GetPaymentSummaryBalanceAsyncTest to 20 [Fact] cases (10 BadRequest, 3 NotFound, 7 Success covering multiple transactions on the same day, distinct days in the same month ordered descending, cancelled/refunded-only periods, and pagination over distinct days), and align PaymentControllerPublicTest (6 [Fact] cases) to YYYY-MM-DD (450/450 tests passing, 33/33 Analytics); update 4 MkDocs pages (ApiIntegracoes/analytics_endpoints.md with YYYY-MM-DD JSON example and 4 Mermaid class/use-case/sequence/decision-flow diagrams, ArquiteturaSistema/intro.md, FluxosNegocio/about.md, AtualizacoesHistorico/intro.md), README.MD (PT-BR and EN-US), and synchronize 16 payment/summary-balance requests (including error_invalid_request_model_400 for code 356, 20/20 audited non-empty URLs) in Postman workspace "Nievo easy fin" (Analytics collection, LOCAL environment only, creation-only) - pedrovotf - 2026-12-17 - #92 - PENDING
+
 2026-12-16 - [CHG] - Move Analytics payment summary-balance endpoint from private to public (#92)
 
 Detalhes:

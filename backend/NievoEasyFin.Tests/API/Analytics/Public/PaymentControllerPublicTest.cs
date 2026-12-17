@@ -11,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NievoEasyFin.Analytics;
 using NievoEasyFin.Analytics.Controllers.Public;
 using NievoEasyFin.Application.Data.Context.Database;
+using NievoEasyFin.Application.Data.Views;
 using NievoEasyFin.Application.Interfaces.Enum;
 using NievoEasyFin.Application.Interfaces.Request;
 using NievoEasyFin.Application.Interfaces.Response;
@@ -127,11 +128,19 @@ public class PaymentControllerPublicTest
     [Fact(DisplayName = "GetPaymentSummaryBalanceAsync extracts JWT email claim, allows standard filters, and delegates to IAnalyticsPaymentService")]
     public async Task GetPaymentSummaryBalanceAsync_ValidRequest_ExtractsJwtEmailAndDelegatesToService()
     {
+        var dailySummary = new GetPaymentSummaryBalanceResponse(
+            new DateTime(2025, 5, 1),
+            new DateTime(2025, 6, 30),
+            new[]
+            {
+                new PaymentSummaryBalancePeriodView("2025-06-30", 150.00m, 50.00m, 1)
+            }
+        );
         var payload = new ResponsePaginationBase<GetPaymentSummaryBalanceResponse>(
             1,
             10,
-            0,
-            new List<GetPaymentSummaryBalanceResponse>()
+            1,
+            new List<GetPaymentSummaryBalanceResponse> { dailySummary }
         );
         var expected = new OkObjectResult(new ResponseApiSucess(
             payload,
@@ -150,6 +159,9 @@ public class PaymentControllerPublicTest
         var result = await _controller.GetPaymentSummaryBalanceAsync(bearer, request);
 
         result.Should().BeSameAs(expected);
+        dailySummary.FromPeriod.Should().Be("2025-05-01");
+        dailySummary.ToPeriod.Should().Be("2025-06-30");
+        dailySummary.Details.Single().Keys.Should().Equal("2025-06-30");
         request.GetEmail().Should().Be("analytics.user@nievo.com");
         request.GetUnexpectedQueryParameters().Should().BeEmpty();
         await _mockAnalyticsPaymentService.Received(1).GetPaymentSummaryBalanceAsync(request);
