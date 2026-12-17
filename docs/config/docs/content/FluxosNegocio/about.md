@@ -24,7 +24,7 @@ Famílias e pequenos empreendedores com necessidade de centralizar a gestão de 
 - **Cartões de Crédito/Débito:** Gestão de cartões por banco, tipo de cartão e bandeira (`UserBankCard`).
 - **Gestão Financeira:** Registro de receitas e despesas com categorização e tags.
 - **Metas e Orçamentos:** Definição de limites orçamentários por categoria com acompanhamento em tempo real.
-- **Analytics e Dashboards:** Visualização de gráficos dinâmicos de consumo e previsões históricas.
+- **Analytics e Dashboards:** Visualização de gráficos dinâmicos de consumo, resumo analítico diário de saldo (`GET /api/public/v1/payment/summary-balance` com granularidade `YYYY-MM-DD`), resumo analítico mensal por metas ativas e categorias (`GET /api/public/v1/payment/summary-goals` com granularidade `YYYY-MM`, filtros opcionais de status/situação e resolução de subcategorias em memória em `NievoEasyFin.Analytics` via réplicas somente-leitura `AuthReplica`/`CoreReplica`, detalhado em [Endpoints de Saúde e Analytics](../ApiIntegracoes/analytics_endpoints.md)) e previsões históricas.
 
 ### 2. Funcionalidades Opcionais e Futuras
 - Notificações e alertas por e-mail de metas excedidas.
@@ -192,6 +192,8 @@ flowchart TD
     CoreApp -->|EF Core / Npgsql| PostgresDB
     CoreApp -->|Cache Bancos| RedisLimit
 
+    AnalyticsApp -->|Somente Réplica: AuthReplica / CoreReplica| PostgresDB
+
     DataApp -->|HTTP Native / Driver| ClickHouseDB
 ```
 
@@ -233,6 +235,7 @@ flowchart TD
     AuthC --> RedisC
     CoreC --> PostgresMasterC
     CoreC --> RedisC
+    AnalyticsC --> PostgresReplicaC
     DataC --> ClickHouseAC
 
     ClickHouseAC --> ZookeeperC

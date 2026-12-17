@@ -5,8 +5,10 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 using NievoEasyFin.Application.Configuration;
+using NievoEasyFin.Application.Data.Context.Database;
 using NievoEasyFin.Application.Extensions;
 using NievoEasyFin.Application.Interfaces.Services;
+using NievoEasyFin.Application.Models;
 using NievoEasyFin.Application.Services.Base;
 using NievoEasyFin.Application.Services.Security;
 
@@ -101,6 +103,10 @@ public class Startup
 
         services.AddAuthorization();
 
+        Console.WriteLine("Creating Database services (read-replica only)");
+        services.AddDbContext<AuthReplica>();
+        services.AddDbContext<CoreReplica>();
+
         Console.WriteLine("Creating Transient services");
         services.AddSingleton<JsonWebTokenConfiguration>();
 
@@ -109,8 +115,13 @@ public class Startup
         // Others
         services.AddScoped<JsonWebTokenService>();
 
+        // Models (read-replica only)
+        services.AddScoped<AnalyticsUserModel>();
+        services.AddScoped<AnalyticsTransactionModel>();
+
         // Service
         services.AddScoped<IAnalyticsHealthCheckService, AnalyticsHealthCheckService>();
+        services.AddScoped<IAnalyticsPaymentService, AnalyticsPaymentService>();
     }
 
     /// <summary>

@@ -1,6 +1,25 @@
 @analytics_HostAddress = http://localhost:5204
+@bearer_token = Bearer YOUR_JWT_TOKEN_HERE
 
 GET {{analytics_HostAddress}}/api/admin/v1/HealthCheck
+Accept: application/json
+
+###
+
+GET {{analytics_HostAddress}}/api/public/v1/payment/summary-balance?page=1&page_size=10&from_date=2025-05-01&to_date=2025-06-30
+Authorization: {{bearer_token}}
+Accept: application/json
+
+###
+
+GET {{analytics_HostAddress}}/api/public/v1/payment/summary-goals?page=1&page_size=10&start_period=2025-05&end_period=2025-06
+Authorization: {{bearer_token}}
+Accept: application/json
+
+###
+
+GET {{analytics_HostAddress}}/api/public/v1/payment/summary-goals?page=1&page_size=10&transaction_status_id=1&transaction_situation_id=2&start_period=2025-05&end_period=2025-06
+Authorization: {{bearer_token}}
 Accept: application/json
 
 ###

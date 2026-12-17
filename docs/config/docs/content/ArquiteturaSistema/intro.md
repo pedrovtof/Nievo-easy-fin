@@ -45,6 +45,8 @@ flowchart TD
     CoreService -->|Read Replica| PostgresReplica
     CoreService -->|Cache Bancos| RedisCache
 
+    AnalyticsService -->|Read-Replica Only: AuthReplica / CoreReplica| PostgresReplica
+
     DataService -->|Analytics / Reports| ClickHouseCluster
     PostgresMaster -.->|Streaming Replication| PostgresReplica
 ```
@@ -75,8 +77,10 @@ flowchart TD
 ### 3. Microsserviço de Analytics (`NievoEasyFin.Analytics`)
 - **Tecnologia:** C# / .NET 10 (`backend/NievoEasyFin.Analytics/analytics.csproj`, portas locais `http://localhost:5204` e `https://localhost:7282`, execução via `make dotnet-run-analytics`, alinhado a `DOCKER_NAME_ANALYTICS=analytics`).
 - **Responsabilidades:**
-  - Microsserviço `.NET` dedicado às operações analíticas (*Analytics*) referenciando a camada compartilhada `NievoEasyFin.Application`.
+  - Microsserviço `.NET` dedicado às operações analíticas (*Analytics*) referenciando a camada compartilhada `NievoEasyFin.Application` com arquitetura **estritamente somente-réplica** (`AuthReplica` e `CoreReplica`, sem jamais registrar `AuthOrigin` nem `CoreOrigin`).
   - Disponibiliza o endpoint administrativo de disponibilidade `GET /api/admin/v1/HealthCheck` (`[AllowAnonymous]`) via `HealthCheckController` e `IAnalyticsHealthCheckService` / `AnalyticsHealthCheckService`, retornando `GetAnalyticsHealthCheckResponse` (`{ "message": "Alive" }`) com código `361` (`HEALTHCHECK_ANALYTICSSERVICE_200_ALIVE`).
+  - Disponibiliza o endpoint público autenticado `GET /api/public/v1/payment/summary-balance` (`[Authorize]`) via `PaymentController`, `IAnalyticsPaymentService` / `AnalyticsPaymentService`, `AnalyticsUserModel` (EF Core `.AsNoTracking()` em `AuthReplica`) e `AnalyticsTransactionModel` (Dapper SQL parametrizado em `CoreReplica`), agregando entradas (`ENTRADA`), saídas (`SAIDA`) e saldo líquido diário (`YYYY-MM-DD`, excluindo `CANCELADO` e `ESTORNADO`) em janela máxima de 1 ano com paginação por dias distintos e códigos `EnumErrosApi` `362..372`.
+  - Disponibiliza o endpoint público autenticado `GET /api/public/v1/payment/summary-goals` (`[Authorize]`) via `PaymentController`, `IAnalyticsPaymentService` / `AnalyticsPaymentService`, `AnalyticsUserModel` (`AuthReplica`) e `AnalyticsTransactionModel` (`CoreReplica`), agregando transações mensais (`YYYY-MM`, até 12 meses agrupados inclusivos com lookback máximo de 2 anos) por metas financeiras ativas e categorias com resolução sob demanda de hierarquias de subcategorias em memória (protegida contra ciclos), filtros opcionais de status/situação, paginação por metas ativas distintas, chaves dinâmicas `YYYY-MM` (`[JsonExtensionData]`) e códigos `EnumErrosApi` `373..388`.
   - Pipeline HTTP padronizado via `ApiResponsePipelineExtensions` e `GlobalExceptionMiddleware` (`Startup.cs`), Swagger v1 (`"NievoEasyFin Analytics API"` com XML docs e Bearer JWT), FluentValidation (`CascadeMode.Stop`) e interceptadores globais (`356..360`).
 
 ### 4. Microsserviço de Análise e Inteligência (`Data Service`)
