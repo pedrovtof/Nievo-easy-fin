@@ -121,6 +121,41 @@ public class PaymentControllerPublicTest
         }, passed: true);
     }
 
+    [Fact(DisplayName = "Analytics PaymentController defines summary-goals HttpGet, Authorize, and ProducesResponseType attributes")]
+    public void PaymentController_SummaryGoalsMetadata_HasExpectedRouteAuthorizeAndProducesAttributes()
+    {
+        var controllerType = typeof(PaymentController);
+        var apiControllerAttr = controllerType.GetCustomAttribute<ApiControllerAttribute>();
+        var routeAttr = controllerType.GetCustomAttribute<RouteAttribute>();
+
+        var actionMethod = controllerType.GetMethod(nameof(PaymentController.GetPaymentSummaryGoalsAsync));
+        var httpGetAttr = actionMethod?.GetCustomAttribute<HttpGetAttribute>();
+        var authorizeAttr = actionMethod?.GetCustomAttribute<AuthorizeAttribute>();
+        var producesAttrs = actionMethod?.GetCustomAttributes<ProducesResponseTypeAttribute>().ToList() ?? new();
+
+        apiControllerAttr.Should().NotBeNull();
+        routeAttr.Should().NotBeNull();
+        routeAttr!.Template.Should().Be("api/public/v1/payment");
+
+        actionMethod.Should().NotBeNull();
+        httpGetAttr.Should().NotBeNull();
+        httpGetAttr!.Template.Should().Be("summary-goals");
+        authorizeAttr.Should().NotBeNull();
+
+        producesAttrs.Should().Contain(a => a.StatusCode == StatusCodes.Status200OK && a.Type == typeof(ResponseApiSucess));
+        producesAttrs.Should().Contain(a => a.StatusCode == StatusCodes.Status400BadRequest && a.Type == typeof(ResponseApiError));
+        producesAttrs.Should().Contain(a => a.StatusCode == StatusCodes.Status404NotFound && a.Type == typeof(ResponseApiError));
+
+        LogPayload(nameof(PaymentController_SummaryGoalsMetadata_HasExpectedRouteAuthorizeAndProducesAttributes), new
+        {
+            controller = controllerType.FullName,
+            route = routeAttr.Template,
+            subRoute = httpGetAttr.Template,
+            authorize = authorizeAttr is not null,
+            produces = producesAttrs.Select(a => new { a.StatusCode, type = a.Type.Name })
+        }, passed: true);
+    }
+
     #endregion
 
     #region Controller Delegation
@@ -242,6 +277,141 @@ public class PaymentControllerPublicTest
         LogTestResult(nameof(GetPaymentSummaryBalanceAsync_UserNotFound_ForwardsNotFound), result, passed: true);
     }
 
+    [Fact(DisplayName = "GetPaymentSummaryGoalsAsync extracts JWT email claim, allows standard filters, and delegates to IAnalyticsPaymentService")]
+    public async Task GetPaymentSummaryGoalsAsync_ValidRequest_ExtractsJwtEmailAndDelegatesToService()
+    {
+        var goalDetail = new PaymentSummaryGoalsDetailItemResponse(
+            "Moradia",
+            true,
+            30,
+            new Dictionary<string, object>
+            {
+                ["2025-06"] = new List<PaymentSummaryGoalsCategoryItemResponse>
+                {
+                    new(-1500m, "Aluguel")
+                }
+            }
+        );
+        var goalsSummary = new GetPaymentSummaryGoalsResponse(
+            new DateTime(2025, 5, 1),
+            new DateTime(2025, 6, 1),
+            new List<PaymentSummaryGoalsDetailItemResponse> { goalDetail }
+        );
+        var payload = new ResponsePaginationBase<GetPaymentSummaryGoalsResponse>(
+            1,
+            10,
+            1,
+            new List<GetPaymentSummaryGoalsResponse> { goalsSummary }
+        );
+        var expected = new OkObjectResult(new ResponseApiSucess(
+            payload,
+            EnumErrosApi.GETPAYMENTSUMMARYGOALSASYNC_ANALYTICSSERVICE_200_SUCCESS
+        ));
+        _mockAnalyticsPaymentService.GetPaymentSummaryGoalsAsync(Arg.Any<GetPaymentSummaryGoalsRequest>())
+            .Returns(Task.FromResult<IActionResult>(expected));
+
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.QueryString = new QueryString(
+            "?page=1&page_size=10&transaction_status_id=1&transaction_situation_id=2&start_period=2025-05&end_period=2025-06"
+        );
+        _controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
+
+        var request = new GetPaymentSummaryGoalsRequestBuilder()
+            .WithEmptyEmail()
+            .WithTransactionStatusId(EnumTransactionStatus.EFETIVADO)
+            .WithTransactionSituationId(EnumTransactionSituation.SAIDA)
+            .WithPeriodRange("2025-05", "2025-06");
+        var bearer = BuildBearerToken("goals.user@nievo.com");
+
+        var result = await _controller.GetPaymentSummaryGoalsAsync(bearer, request);
+
+        result.Should().BeSameAs(expected);
+        goalsSummary.FromPeriod.Should().Be("2025-05");
+        goalsSummary.ToPeriod.Should().Be("2025-06");
+        request.GetEmail().Should().Be("goals.user@nievo.com");
+        request.GetUnexpectedQueryParameters().Should().BeEmpty();
+        await _mockAnalyticsPaymentService.Received(1).GetPaymentSummaryGoalsAsync(request);
+
+        LogTestResult(nameof(GetPaymentSummaryGoalsAsync_ValidRequest_ExtractsJwtEmailAndDelegatesToService), result, passed: true);
+    }
+
+    [Fact(DisplayName = "GetPaymentSummaryGoalsAsync accepts allowed query parameter names case-insensitively")]
+    public async Task GetPaymentSummaryGoalsAsync_CaseInsensitiveAllowedQueryKeys_LeavesUnexpectedFiltersEmpty()
+    {
+        var expected = new OkObjectResult(new ResponseApiSucess(
+            new ResponsePaginationBase<GetPaymentSummaryGoalsResponse>(1, 10, 0, new List<GetPaymentSummaryGoalsResponse>()),
+            EnumErrosApi.GETPAYMENTSUMMARYGOALSASYNC_ANALYTICSSERVICE_200_SUCCESS
+        ));
+        _mockAnalyticsPaymentService.GetPaymentSummaryGoalsAsync(Arg.Any<GetPaymentSummaryGoalsRequest>())
+            .Returns(Task.FromResult<IActionResult>(expected));
+
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.QueryString = new QueryString(
+            "?PAGE=1&Page_Size=10&Transaction_Status_Id=1&TRANSACTION_SITUATION_ID=2&Start_Period=2025-05&END_PERIOD=2025-06"
+        );
+        _controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
+
+        var request = new GetPaymentSummaryGoalsRequestBuilder().WithEmptyEmail();
+        var bearer = BuildBearerToken("goals.case@nievo.com");
+
+        var result = await _controller.GetPaymentSummaryGoalsAsync(bearer, request);
+
+        result.Should().BeSameAs(expected);
+        request.GetUnexpectedQueryParameters().Should().BeEmpty();
+        await _mockAnalyticsPaymentService.Received(1).GetPaymentSummaryGoalsAsync(request);
+
+        LogTestResult(nameof(GetPaymentSummaryGoalsAsync_CaseInsensitiveAllowedQueryKeys_LeavesUnexpectedFiltersEmpty), result, passed: true);
+    }
+
+    [Fact(DisplayName = "GetPaymentSummaryGoalsAsync captures unexpected query parameters and forwards BadRequest from service")]
+    public async Task GetPaymentSummaryGoalsAsync_UnexpectedQueryParameters_CapturesKeysAndForwardsBadRequest()
+    {
+        var expected = new BadRequestObjectResult(new ResponseApiError(
+            EnumErrosApi.GETPAYMENTSUMMARYGOALSASYNC_ANALYTICSSERVICE_400_UNEXPECTED_QUERY_FILTER
+        ));
+        _mockAnalyticsPaymentService.GetPaymentSummaryGoalsAsync(Arg.Any<GetPaymentSummaryGoalsRequest>())
+            .Returns(Task.FromResult<IActionResult>(expected));
+
+        var httpContext = new DefaultHttpContext();
+        httpContext.Request.QueryString = new QueryString(
+            "?page=1&page_size=10&start_period=2025-05&end_period=2025-06&goal_id=4&category=Alimentacao"
+        );
+        _controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
+
+        var request = new GetPaymentSummaryGoalsRequestBuilder().WithEmptyEmail();
+        var bearer = BuildBearerToken("goals.filter@nievo.com");
+
+        var result = await _controller.GetPaymentSummaryGoalsAsync(bearer, request);
+
+        result.Should().BeSameAs(expected);
+        request.GetEmail().Should().Be("goals.filter@nievo.com");
+        request.GetUnexpectedQueryParameters().Should().Equal("goal_id", "category");
+        await _mockAnalyticsPaymentService.Received(1).GetPaymentSummaryGoalsAsync(request);
+
+        LogTestResult(nameof(GetPaymentSummaryGoalsAsync_UnexpectedQueryParameters_CapturesKeysAndForwardsBadRequest), result, passed: true);
+    }
+
+    [Fact(DisplayName = "GetPaymentSummaryGoalsAsync forwards NotFound result from IAnalyticsPaymentService")]
+    public async Task GetPaymentSummaryGoalsAsync_UserNotFound_ForwardsNotFound()
+    {
+        var expected = new NotFoundObjectResult(new ResponseApiError(
+            EnumErrosApi.GETPAYMENTSUMMARYGOALSASYNC_ANALYTICSSERVICE_404_USER_NOT_FOUND
+        ));
+        _mockAnalyticsPaymentService.GetPaymentSummaryGoalsAsync(Arg.Any<GetPaymentSummaryGoalsRequest>())
+            .Returns(Task.FromResult<IActionResult>(expected));
+
+        var request = new GetPaymentSummaryGoalsRequestBuilder();
+        var bearer = BuildBearerToken("missing.goals@nievo.com");
+
+        var result = await _controller.GetPaymentSummaryGoalsAsync(bearer, request);
+
+        result.Should().BeSameAs(expected);
+        request.GetEmail().Should().Be("missing.goals@nievo.com");
+        await _mockAnalyticsPaymentService.Received(1).GetPaymentSummaryGoalsAsync(request);
+
+        LogTestResult(nameof(GetPaymentSummaryGoalsAsync_UserNotFound_ForwardsNotFound), result, passed: true);
+    }
+
     #endregion
 
     #region Startup Replica-Only DI Verification
@@ -280,11 +450,15 @@ public class PaymentControllerPublicTest
             .Single().GetParameters().Select(p => p.ParameterType)
             .Should().Equal(typeof(CoreReplica));
 
-        // Analytics payment service MUST be registered as Scoped
+        // Analytics payment service MUST be registered as Scoped with a single public constructor using replica models
         var paymentServiceDescriptor = services.FirstOrDefault(s => s.ServiceType == typeof(IAnalyticsPaymentService));
         paymentServiceDescriptor.Should().NotBeNull();
         paymentServiceDescriptor!.ImplementationType.Should().Be(typeof(AnalyticsPaymentService));
         paymentServiceDescriptor.Lifetime.Should().Be(ServiceLifetime.Scoped);
+
+        typeof(AnalyticsPaymentService).GetConstructors()
+            .Single().GetParameters().Select(p => p.ParameterType)
+            .Should().Equal(typeof(AnalyticsUserModel), typeof(AnalyticsTransactionModel));
 
         LogPayload(nameof(Startup_ConfigureServices_RegistersReplicaContextsAndAnalyticsPaymentServicesWithoutOriginContexts), new
         {

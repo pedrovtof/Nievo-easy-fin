@@ -2294,4 +2294,104 @@ public enum EnumErrosApi
     GETPAYMENTSUMMARYBALANCEASYNC_ANALYTICSSERVICE_200_SUCCESS,
 
     #endregion
+
+    #region AnalyticsPaymentSummaryGoals
+
+    /// <summary>
+    /// User email extracted from the JWT token is null or empty.
+    /// </summary>
+    [Description("User email from token cannot be empty.")]
+    GETPAYMENTSUMMARYGOALSASYNC_ANALYTICSSERVICE_400_EMPTY_EMAIL,
+
+    /// <summary>
+    /// User email extracted from the JWT token does not match a valid email format.
+    /// </summary>
+    [Description("User email from token is invalid.")]
+    GETPAYMENTSUMMARYGOALSASYNC_ANALYTICSSERVICE_400_INVALID_EMAIL,
+
+    /// <summary>
+    /// Page query parameter is less than or equal to zero.
+    /// </summary>
+    [Description("Page must be greater than 0.")]
+    GETPAYMENTSUMMARYGOALSASYNC_ANALYTICSSERVICE_400_INVALID_PAGE,
+
+    /// <summary>
+    /// Page size query parameter is outside the permitted range of 1 to 50.
+    /// </summary>
+    [Description("Page size must be between 1 and 50.")]
+    GETPAYMENTSUMMARYGOALSASYNC_ANALYTICSSERVICE_400_INVALID_PAGE_SIZE,
+
+    /// <summary>
+    /// Transaction status identifier query parameter (transaction_status_id) is not a valid EnumTransactionStatus member.
+    /// </summary>
+    [Description("Transaction status identifier is invalid.")]
+    GETPAYMENTSUMMARYGOALSASYNC_ANALYTICSSERVICE_400_INVALID_TRANSACTION_STATUS_ID,
+
+    /// <summary>
+    /// Transaction situation identifier query parameter (transaction_situation_id) is not a valid EnumTransactionSituation member.
+    /// </summary>
+    [Description("Transaction situation identifier is invalid.")]
+    GETPAYMENTSUMMARYGOALSASYNC_ANALYTICSSERVICE_400_INVALID_TRANSACTION_SITUATION_ID,
+
+    /// <summary>
+    /// Start period query parameter (start_period) is null or empty.
+    /// </summary>
+    [Description("Start period (start_period) is required.")]
+    GETPAYMENTSUMMARYGOALSASYNC_ANALYTICSSERVICE_400_EMPTY_START_PERIOD,
+
+    /// <summary>
+    /// Start period query parameter (start_period) does not match the strict YYYY-MM format.
+    /// </summary>
+    [Description("Start period (start_period) must be in YYYY-MM format.")]
+    GETPAYMENTSUMMARYGOALSASYNC_ANALYTICSSERVICE_400_INVALID_START_PERIOD_FORMAT,
+
+    /// <summary>
+    /// End period query parameter (end_period) is null or empty.
+    /// </summary>
+    [Description("End period (end_period) is required.")]
+    GETPAYMENTSUMMARYGOALSASYNC_ANALYTICSSERVICE_400_EMPTY_END_PERIOD,
+
+    /// <summary>
+    /// End period query parameter (end_period) does not match the strict YYYY-MM format.
+    /// </summary>
+    [Description("End period (end_period) must be in YYYY-MM format.")]
+    GETPAYMENTSUMMARYGOALSASYNC_ANALYTICSSERVICE_400_INVALID_END_PERIOD_FORMAT,
+
+    /// <summary>
+    /// Request included one or more query parameters outside the allowed set (page, page_size, transaction_status_id, transaction_situation_id, start_period, end_period).
+    /// </summary>
+    [Description("Only page, page_size, transaction_status_id, transaction_situation_id, start_period, and end_period query parameters are allowed.")]
+    GETPAYMENTSUMMARYGOALSASYNC_ANALYTICSSERVICE_400_UNEXPECTED_QUERY_FILTER,
+
+    /// <summary>
+    /// Start period (start_period) is greater than end period (end_period).
+    /// </summary>
+    [Description("Start period (start_period) cannot be greater than end period (end_period).")]
+    GETPAYMENTSUMMARYGOALSASYNC_ANALYTICSSERVICE_400_INVALID_PERIOD_RANGE,
+
+    /// <summary>
+    /// Requested monthly window between start_period and end_period exceeds the maximum allowed limit of 12 grouped months.
+    /// </summary>
+    [Description("Requested period cannot exceed 12 grouped months.")]
+    GETPAYMENTSUMMARYGOALSASYNC_ANALYTICSSERVICE_400_PERIOD_EXCEEDS_MAX_MONTHS,
+
+    /// <summary>
+    /// Start period (start_period) is older than the maximum allowed lookback of 2 years from the current month.
+    /// </summary>
+    [Description("Start period (start_period) cannot be older than 2 years from the current month.")]
+    GETPAYMENTSUMMARYGOALSASYNC_ANALYTICSSERVICE_400_PERIOD_EXCEEDS_MAX_LOOKBACK,
+
+    /// <summary>
+    /// Active user corresponding to the JWT token email was not found in the Auth read-replica database.
+    /// </summary>
+    [Description("Active user not found for the provided token email.")]
+    GETPAYMENTSUMMARYGOALSASYNC_ANALYTICSSERVICE_404_USER_NOT_FOUND,
+
+    /// <summary>
+    /// Payment summary by active goals was retrieved successfully.
+    /// </summary>
+    [Description("Payment summary goals retrieved successfully.")]
+    GETPAYMENTSUMMARYGOALSASYNC_ANALYTICSSERVICE_200_SUCCESS,
+
+    #endregion
 }

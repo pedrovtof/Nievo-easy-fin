@@ -36,7 +36,7 @@ Todas as requisições enviadas à API devem incluir os seguintes cabeçalhos co
 
 ## 📦 3. Envelopes de Resposta Padronizados
 
-Para garantir previsibilidade e rastreabilidade determinística na integração do frontend e de clientes externos, **todos os 51 endpoints** (Auth, Core e Analytics, incluindo `HealthCheck` e `GET /api/public/v1/payment/summary-balance`) e todas as respostas do pipeline HTTP retornam um envelope JSON consistente contendo o array numérico `code` mapeado para `EnumErrosApi` (`0..372`):
+Para garantir previsibilidade e rastreabilidade determinística na integração do frontend e de clientes externos, **todos os 52 endpoints** (Auth, Core e Analytics, incluindo `HealthCheck`, `GET /api/public/v1/payment/summary-balance` e `GET /api/public/v1/payment/summary-goals`) e todas as respostas do pipeline HTTP retornam um envelope JSON consistente contendo o array numérico `code` mapeado para `EnumErrosApi` (`0..388`):
 
 ### 🟢 Resposta de Sucesso Padrão (`ResponseApiSucess`)
 
@@ -94,7 +94,7 @@ Registrado em `NievoEasyFin.Auth/Startup.cs`, `NievoEasyFin.Core/Startup.cs` e `
 - **`403 Forbidden` (`359` — `API_403_FORBIDDEN`):** `JwtBearerEvents.OnForbidden` quando o chamador autenticado não possui permissão.
 - **`500 Internal Server Error` (`360` — `API_500_INTERNAL_SERVER_ERROR`):** middleware `GlobalExceptionMiddleware` registrado via `UseGlobalExceptionMiddleware()` (com alias compatível `UseStandardizedApiExceptionHandler()`) para exceções não tratadas, retornando mensagem genérica sem expor detalhes internos.
 
-> Para detalhes técnicos completos, catálogo de códigos `326..372`, diagrama de classes, diagrama de sequência do pipeline e árvore de decisão de resolução de códigos, consulte **[Envelopes de Resposta e Pipeline Global (Enum ID)](padrao_respostas_enum_id.md)**.
+> Para detalhes técnicos completos, catálogo de códigos `326..388`, diagrama de classes, diagrama de sequência do pipeline e árvore de decisão de resolução de códigos, consulte **[Envelopes de Resposta e Pipeline Global (Enum ID)](padrao_respostas_enum_id.md)**.
 
 ---
 
@@ -102,7 +102,7 @@ Registrado em `NievoEasyFin.Auth/Startup.cs`, `NievoEasyFin.Core/Startup.cs` e `
 
 Consulte as seções detalhadas a seguir para verificar os contratos completos, payloads de entrada, parâmetros de consulta e códigos de retorno de cada microsserviço:
 
-- **[Envelopes de Resposta e Pipeline Global (Enum ID)](padrao_respostas_enum_id.md):** Especificação de `ResponseApiSucess`, `ResponseApiError`, `ApiResponsePipelineExtensions` e catálogo `EnumErrosApi` (`326..372`).
+- **[Envelopes de Resposta e Pipeline Global (Enum ID)](padrao_respostas_enum_id.md):** Especificação de `ResponseApiSucess`, `ResponseApiError`, `ApiResponsePipelineExtensions` e catálogo `EnumErrosApi` (`326..388`).
 - **[Endpoints de Autenticação (Auth)](auth_endpoints.md):** Rotas do microsserviço `NievoEasyFin.Auth`.
 - **[Endpoints de Contas, Cartões, Metas e Categorias (Core)](core_endpoints.md):** Rotas do Monólito `NievoEasyFin.Core`.
 - **[Endpoints de Saúde e Analytics (Analytics)](analytics_endpoints.md):** Rotas e arquitetura do microsserviço `NievoEasyFin.Analytics`.

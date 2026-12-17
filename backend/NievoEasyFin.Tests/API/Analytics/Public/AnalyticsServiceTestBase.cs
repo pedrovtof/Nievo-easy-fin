@@ -68,7 +68,7 @@ public abstract class AnalyticsServiceTestBase : IDisposable
 
         using (var cmd = connection.CreateCommand())
         {
-            cmd.CommandText = "ATTACH DATABASE ':memory:' AS payment;";
+            cmd.CommandText = "ATTACH DATABASE ':memory:' AS payment; ATTACH DATABASE ':memory:' AS goals;";
             cmd.ExecuteNonQuery();
         }
 
@@ -84,6 +84,29 @@ public abstract class AnalyticsServiceTestBase : IDisposable
         using (var cmd = connection.CreateCommand())
         {
             cmd.CommandText = @"
+                CREATE TABLE IF NOT EXISTS goals.goals (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT,
+                    description TEXT,
+                    active INTEGER,
+                    user_id INTEGER,
+                    amount INTEGER,
+                    is_percent INTEGER,
+                    expire_at TEXT,
+                    created_at TEXT,
+                    updated_at TEXT
+                );
+                CREATE TABLE IF NOT EXISTS goals.category (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    name TEXT,
+                    description TEXT,
+                    active INTEGER,
+                    user_id INTEGER,
+                    goal_id INTEGER,
+                    parent_category INTEGER,
+                    created_at TEXT,
+                    updated_at TEXT
+                );
                 CREATE TABLE IF NOT EXISTS payment.""transaction"" (
                     id TEXT PRIMARY KEY,
                     name TEXT,
@@ -167,6 +190,27 @@ public abstract class AnalyticsServiceTestBase : IDisposable
     }
 
     /// <summary>
+    /// Copies seeded goals, categories, and transactions from EF Core's main SQLite schema into the attached
+    /// <c>goals</c> and <c>payment</c> schemas so Dapper queries against <c>goals.goals</c>, <c>goals.category</c>,
+    /// and <c>payment."transaction"</c> observe all seeded rows.
+    /// </summary>
+    /// <param name="origin">Seeded Core context sharing the in-memory SQLite connection.</param>
+    protected async Task SyncAnalyticsGoalsAndTransactionsAsync(CoreOrigin origin)
+    {
+        var connection = origin.Database.GetDbConnection();
+        if (connection.State != System.Data.ConnectionState.Open)
+            await connection.OpenAsync();
+
+        using var cmd = connection.CreateCommand();
+        cmd.CommandText = @"
+            INSERT OR REPLACE INTO goals.goals SELECT * FROM main.goals;
+            INSERT OR REPLACE INTO goals.category SELECT * FROM main.category;
+            INSERT OR REPLACE INTO payment.""transaction"" SELECT * FROM main.""transaction"";
+        ";
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>
     /// Instantiates <see cref="AnalyticsPaymentService"/> using strictly read-replica database contexts.
     /// </summary>
     /// <param name="authReplica">Auth read-replica context.</param>
@@ -177,6 +221,24 @@ public abstract class AnalyticsServiceTestBase : IDisposable
         var userModel = new AnalyticsUserModel(authReplica);
         var transactionModel = new AnalyticsTransactionModel(coreReplica);
         return new AnalyticsPaymentService(userModel, transactionModel);
+    }
+
+    /// <summary>
+    /// Instantiates <see cref="AnalyticsPaymentService"/> using strictly read-replica database contexts
+    /// and a deterministic UTC clock provider for time-boundary tests.
+    /// </summary>
+    /// <param name="authReplica">Auth read-replica context.</param>
+    /// <param name="coreReplica">Core read-replica context.</param>
+    /// <param name="utcNowProvider">Deterministic UTC clock delegate.</param>
+    /// <returns>Configured <see cref="AnalyticsPaymentService"/>.</returns>
+    protected AnalyticsPaymentService CreateAnalyticsPaymentService(
+        AuthReplica authReplica,
+        CoreReplica coreReplica,
+        Func<DateTime> utcNowProvider)
+    {
+        var userModel = new AnalyticsUserModel(authReplica);
+        var transactionModel = new AnalyticsTransactionModel(coreReplica);
+        return new AnalyticsPaymentService(userModel, transactionModel, utcNowProvider);
     }
 
     /// <summary>
