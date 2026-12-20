@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-20 - [BUILD] - Update Nievo-AI submodule on develop to 880c5c6 and configure multi-AI directives and hub-and-spoke symlinks
+
+Detalhes:
+
+- Advance Nievo-AI submodule pointer on branch develop from fea5de1 to 880c5c6 (multi-AI and Claude compatibility restructure removing AI/GEMINI/, standardizing [[...]] placeholders, and updating setup skill and manifests); update .gitignore to ignore .mcp.json and .cursor/mcp.json, sync mcp_secrets_example.txt and .agents/plugins/nievo/mcp_config.example.json templates, update GEMINI.md and add CLAUDE.md, AGENTS.md, DEEPSEEK.md, .github/copilot-instructions.md, .cursor/rules/nievo-rules.mdc, .windsurf/rules/nievo-rules.md, and .clinerules/nievo-rules.md pointing to AI/ and Nievo-AI/manifest/, and create all 15 hub-and-spoke multi-AI symlinks (.gemini/, .claude/, .codex/, .opencode/, .roo/, .cline/, .github/, .cursor/, .windsurf/) plus local MCP links (.mcp.json, .cursor/mcp.json) - pedrovotf - 2026-12-20 - N/A - PENDING
+
 2026-12-17 - [NEW] - Add GET /api/public/v1/payment/summary-goals endpoint in NievoEasyFin.Analytics, tests, docs, and Postman LOCAL sync (#92)
 
 Detalhes:
