@@ -78,11 +78,17 @@ test('Settings View (View.jsx) displays primary user details in a stacked vertic
 });
 
 test('All financial views (Dashboard, Transactions, Budget, Categories) display Brazilian Real (R$) instead of USD ($)', () => {
-  const dashboardView = fs.readFileSync(path.join(__dirname, '../Dashboard/View.jsx'), 'utf-8');
-  assert.match(dashboardView, /R\$\s*\{data\.totalBalance\.toFixed\(2\)\}/);
-  assert.match(dashboardView, /\+R\$\s*\{data\.income\.toFixed\(2\)\}/);
-  assert.match(dashboardView, /-R\$\s*\{data\.expenses\.toFixed\(2\)\}/);
-  assert.doesNotMatch(dashboardView, /\$\{data\.(totalBalance|income|expenses)/);
+  const dashboardHelpers = fs.readFileSync(path.join(__dirname, '../Dashboard/helpers.js'), 'utf-8');
+  const dashboardKpi = fs.readFileSync(
+    path.join(__dirname, '../Dashboard/components/BalanceKpiSection/index.jsx'),
+    'utf-8'
+  );
+  assert.match(dashboardHelpers, /export const formatCurrencyBRL\s*=/);
+  assert.match(dashboardHelpers, /R\$\s*\$\{formattedAbs\}/);
+  assert.match(dashboardKpi, /formatCurrencyBRL\(total\)/);
+  assert.match(dashboardKpi, /\+\$\{formatCurrencyBRL\(totalIncome\)\}/);
+  assert.match(dashboardKpi, /-\$\{formatCurrencyBRL\(totalOutcome\)\}/);
+  assert.doesNotMatch(dashboardKpi, /USD|\$\{total(Income|Outcome)?\}/);
 
   const transactionsView = fs.readFileSync(path.join(__dirname, '../Transactions/View.jsx'), 'utf-8');
   assert.match(transactionsView, /R\$\s*\{formatTransactionAmount\(tx\.amount\)\}/);

@@ -27,4 +27,9 @@
     <PackageReference Include="FluentValidation" Version="12.2.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="NievoEasyFin.Tests" />
+    <InternalsVisibleTo Include="test" />
+  </ItemGroup>
+
 </Project>

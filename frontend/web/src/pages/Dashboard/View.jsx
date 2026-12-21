@@ -1,66 +1,149 @@
 import React from 'react';
-import { Typography, Box, CircularProgress, Chip } from '@mui/material';
-import { useText } from '../../hooks/useText';
-import { DashboardContainer, SummaryGrid, SummaryCard, TransactionList, TransactionItem } from './styles';
+import DashboardHeaderBar from './components/DashboardHeaderBar';
+import BalanceFiltersBar from './components/BalanceFiltersBar';
+import BalanceKpiSection from './components/BalanceKpiSection';
+import BalanceEvolutionChart from './components/BalanceEvolutionChart';
+import CategoryAllocationChart from './components/CategoryAllocationChart';
+import DailyBalanceSection from './components/DailyBalanceSection';
+import GoalsSummarySection from './components/GoalsSummarySection';
+import { AnalyticsAsymmetricRow, DashboardContainer } from './styles';
 
 /**
- * Dashboard View Template
- * Pure presentation component to display the financial overview metrics.
+ * Analytics Dashboard View Template
+ * Pure presentation layer assembling the Stitch Financial Control Dashboard and
+ * Goals & Budget Planning sections consuming normalized `summary-balance` and
+ * `summary-goals` payloads, bilingual `content/index.json` copy, and dual Light/Dark themes.
  *
- * @param {Object} props - Contains dashboard data, loading state, and error message.
- * @returns {JSX.Element} The rendered visual layer of the Dashboard page.
+ * @param {Object} props - Properties provided by the Dashboard page controller.
+ * @returns {JSX.Element} The rendered visual tree of the Analytics Dashboard.
  */
-const DashboardView = ({ data, loading, error }) => {
-  const { t } = useText();
-
-  if (loading) {
-    return <Box display="flex" justifyContent="center" p={4}><CircularProgress /></Box>;
-  }
-
-  if (error) {
-    return <Typography color="error">{error}</Typography>;
-  }
-
-  if (!data) return null;
-
+const DashboardView = ({
+  copy = {},
+  commonCopy = {},
+  locale = 'pt-br',
+  supportedLocales = ['pt-br', 'en-us'],
+  onChangeLocale,
+  themeMode = 'light',
+  onToggleTheme,
+  onRefreshAll,
+  balanceFilters,
+  balanceDraft,
+  activePreset,
+  balanceValidationError,
+  balanceData,
+  balanceLoading,
+  balanceError,
+  onSelectBalancePreset,
+  onBalanceDraftChange,
+  onBalanceApply,
+  onBalanceReset,
+  onBalancePageChange,
+  onBalancePageSizeChange,
+  onRetryBalance,
+  goalsDraft,
+  goalsValidationError,
+  goalsData,
+  goalsLoading,
+  goalsError,
+  onGoalsDraftChange,
+  onGoalsApply,
+  onGoalsReset,
+  onGoalsPageChange,
+  onGoalsPageSizeChange,
+  onRetryGoals,
+}) => {
   return (
-    <DashboardContainer>
-      <SummaryGrid>
-        <SummaryCard variant="primary">
-          <Typography variant="body2" color="secondary">{t('Dashboard.totalBalance')}</Typography>
-          <Typography variant="h2" color="primary">R$ {data.totalBalance.toFixed(2)}</Typography>
-        </SummaryCard>
-        <SummaryCard>
-          <Typography variant="body2" color="secondary">{t('Dashboard.income')}</Typography>
-          <Typography variant="h3" color="success.main">+R$ {data.income.toFixed(2)}</Typography>
-        </SummaryCard>
-        <SummaryCard>
-          <Typography variant="body2" color="secondary">{t('Dashboard.expenses')}</Typography>
-          <Typography variant="h3" color="error.main">-R$ {data.expenses.toFixed(2)}</Typography>
-        </SummaryCard>
-      </SummaryGrid>
+    <DashboardContainer
+      component="main"
+      data-testid="dashboard-page-root"
+      data-theme-mode={themeMode}
+    >
+      <DashboardHeaderBar
+        copy={copy.HEADER}
+        commonCopy={commonCopy}
+        locale={locale}
+        supportedLocales={supportedLocales}
+        onChangeLocale={onChangeLocale}
+        themeMode={themeMode}
+        onToggleTheme={onToggleTheme}
+        fromDate={balanceFilters?.from_date}
+        toDate={balanceFilters?.to_date}
+        refreshing={balanceLoading || goalsLoading}
+        onRefresh={onRefreshAll}
+      />
 
-      <Box>
-        <Typography variant="h3" mb={3}>{t('Dashboard.recentTransactions')}</Typography>
-        <TransactionList>
-          {data.recentTransactions?.map(tx => (
-            <TransactionItem key={tx.id}>
-              <Box display="flex" alignItems="center" gap={2}>
-                <Box>
-                  <Typography variant="body1" fontWeight={600}>{tx.description}</Typography>
-                  <Typography variant="caption" color="secondary">{tx.date}</Typography>
-                </Box>
-              </Box>
-              <Box display="flex" alignItems="center" gap={2}>
-                <Chip label={tx.category} size="small" variant="outlined" />
-                <Typography variant="body1" fontWeight={600} color={tx.amount > 0 ? 'success.main' : 'error.main'}>
-                  {tx.amount > 0 ? '+' : '-'}R$ {Math.abs(tx.amount).toFixed(2)}
-                </Typography>
-              </Box>
-            </TransactionItem>
-          ))}
-        </TransactionList>
-      </Box>
+      <BalanceFiltersBar
+        copy={copy.FILTERS}
+        commonCopy={commonCopy}
+        draftFilters={balanceDraft}
+        activePreset={activePreset}
+        validationError={balanceValidationError}
+        loading={balanceLoading}
+        onSelectPreset={onSelectBalancePreset}
+        onFieldChange={onBalanceDraftChange}
+        onApply={onBalanceApply}
+        onReset={onBalanceReset}
+      />
+
+      <BalanceKpiSection
+        copy={copy.SUMMARY_KPI}
+        balanceData={balanceData}
+        loading={balanceLoading}
+      />
+
+      <AnalyticsAsymmetricRow>
+        <BalanceEvolutionChart
+          copy={copy.EVOLUTION}
+          commonCopy={commonCopy}
+          chartSeries={balanceData?.chartSeries || []}
+          locale={locale}
+          loading={balanceLoading}
+          error={balanceError}
+          onRetry={onRetryBalance}
+        />
+
+        <CategoryAllocationChart
+          copy={copy.ALLOCATION}
+          commonCopy={commonCopy}
+          categoryAllocations={goalsData?.categoryAllocations || []}
+          totalVolume={goalsData?.totalCategoryVolume || 0}
+          loading={goalsLoading}
+          error={goalsError}
+          onRetry={onRetryGoals}
+        />
+      </AnalyticsAsymmetricRow>
+
+      <DailyBalanceSection
+        copy={copy.DAILY_BREAKDOWN}
+        commonCopy={commonCopy}
+        dailyItems={balanceData?.dailyItems || []}
+        pagination={balanceData?.pagination}
+        locale={locale}
+        loading={balanceLoading}
+        error={balanceError}
+        onRetry={onRetryBalance}
+        onPageChange={onBalancePageChange}
+        onPageSizeChange={onBalancePageSizeChange}
+      />
+
+      <GoalsSummarySection
+        copy={copy.GOALS_PROGRESS}
+        filtersCopy={copy.FILTERS}
+        commonCopy={commonCopy}
+        draftFilters={goalsDraft}
+        validationError={goalsValidationError}
+        goals={goalsData?.goals || []}
+        pagination={goalsData?.pagination}
+        locale={locale}
+        loading={goalsLoading}
+        error={goalsError}
+        onFilterChange={onGoalsDraftChange}
+        onApplyFilters={onGoalsApply}
+        onResetFilters={onGoalsReset}
+        onRetry={onRetryGoals}
+        onPageChange={onGoalsPageChange}
+        onPageSizeChange={onGoalsPageSizeChange}
+      />
     </DashboardContainer>
   );
 };

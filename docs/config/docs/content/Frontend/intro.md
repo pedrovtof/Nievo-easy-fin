@@ -14,14 +14,22 @@ O cliente web do **Nievo EasyFin** é uma Single Page Application (SPA) moderna,
 
 ## 📁 2. Padrão de Estrutura de Arquivos Modular
 
-Cada página e componente modular no diretório `frontend/web/src/` segue rigorosamente a separação de responsabilidades em 4 arquivos padronizados:
+Cada página e componente modular no diretório `frontend/web/src/` segue rigorosamente a separação de responsabilidades no padrão MVC, podendo incorporar `helpers.js`, subcomponentes por seção em `components/` e suítes de teste (`*.test.js` / `*.test.jsx`), além de consumir a infraestrutura compartilhada em `src/core/`:
 
-```
-src/pages/Transactions/
-├── index.jsx      # Controller: gerencia estado, efeitos e regras de negócio
-├── View.jsx       # Template: apresentação pura JSX e componentes MUI
-├── styles.js      # Estilização customizada (MUI styled consumindo tokens do tema)
-└── api.js         # Chamadas HTTP REST para os endpoints do backend via Axios
+```text
+src/
+├── core/
+│   ├── theme/          # Temas duais Stitch (Ethos Clarity Light & Nocturnal Calm Dark) + globals.css
+│   ├── global/         # Dicionário bilíngue content/index.json (pt-br / en-us) + LanguageContext.jsx
+│   ├── templates/      # Templates reutilizáveis (MetricSummaryGridTemplate, AnalyticsPanelTemplate, PaginationBarTemplate)
+│   └── test-utils/     # vitest.setup.js e renderWithProviders.jsx para testes UI com Vitest + RTL
+└── pages/<Pagina>/
+    ├── index.jsx       # Controller: gerencia estado, efeitos e regras de negócio
+    ├── View.jsx        # Template: apresentação pura JSX e componentes MUI
+    ├── styles.js       # Estilização customizada (MUI styled consumindo tokens do tema)
+    ├── api.js          # Chamadas HTTP REST para os endpoints do backend via Axios
+    ├── helpers.js      # Funções puras de validação, normalização e formatação (quando aplicável)
+    └── components/     # Seções modulares da página (ex.: 7 seções do Dashboard Analítico)
 ```
 
 ---
@@ -52,7 +60,7 @@ flowchart TD
 | `/forgot-password`| `ForgotPassword`| Pública | `PublicRoute` | `POST /api/public/v1/Users/password-reset`<br>`PATCH /api/public/v1/Users/password-reset` | Solicitação e confirmação de PIN de redefinição de senha. |
 | `/confirm-email` | `ConfirmEmail` | Pública | `PublicRoute` | `POST /api/public/v1/Authenticator/validate:email` | Validação de PIN de ativação de conta. |
 | `/terms` | `Terms` | Pública | Livre | `GET /api/public/v1/Authenticator/accept-terms:singup` | Exibição pública dos Termos de Uso vigentes no sistema. |
-| `/` | `Dashboard` | Protegida| `ProtectedRoute` | `GET /dashboard` (Mock/ Futuro) | Visão geral de saldo, receitas e despesas recentes em Real Brasileiro (`R$`). |
+| `/` | `Dashboard` | Protegida| `ProtectedRoute` | `GET /api/public/v1/payment/summary-balance`<br>`GET /api/public/v1/payment/summary-goals` | Dashboard Analítico integrado ao serviço `NievoEasyFin.Analytics` (`analyticsApi`, porta `5204`), com presets de período (`7d`/`30d`/`90d`/`365d`), KPIs em Real Brasileiro (`R$`), gráfico SVG de evolução diária, detalhamento diário paginado, alocação por categoria (Donut Ring), cards de metas mensais paginados com indicador `OVER LIMIT`, alternância bilíngue (`pt-br`/`en-us`) e tema dual Light/Dark. Consulte [Dashboard Analítico (Analytics)](dashboard_analitico.md). |
 | `/transactions` | `Transactions` | Protegida| `ProtectedRoute` | `GET / POST / PATCH / DELETE /api/public/v1/Payment`<br>`GET /api/public/v1/Payment/status`<br>`GET /api/public/v1/Payment/type`<br>`GET /api/public/v1/Payment/scheduler`<br>`GET /api/public/v1/Payment/situation` | Listagem paginada com filtros (incluindo situação Entrada/Saída), formatação monetária em Real Brasileiro (`R$`), criação com validação de até 2 casas decimais (`step="0.01"`), edição parcial via `EntityEditModal` (`PATCH`) nos 11 campos mutáveis e cancelamento via `EntityDeleteModal` (`DELETE`, ocultando ícone de lixeira em registros já `Cancelado`, que permanecem visíveis com badge destacado). |
 | `/banks` | `Banks` | Protegida| `ProtectedRoute` | `GET / POST / PUT / DELETE /api/public/v1/User/banks`<br>`GET /api/public/v1/Bank` | Gestão de contas bancárias vinculadas ao usuário, catálogo de bancos, edição de apelido via `EntityEditModal` (`PUT`) sem inativação e remoção lógica em cascata via `EntityDeleteModal` (`DELETE`, inativando cartões vinculados e cancelando transações relacionadas). |
 | `/cards` | `Cards` | Protegida| `ProtectedRoute` | `GET / POST / PUT / DELETE /api/public/v1/User/bank-card`<br>`GET /api/public/v1/Bank/card`<br>`GET /api/public/v1/Card/type`<br>`GET /api/public/v1/Card/flag` | Carteira de cartões do usuário, filtros por bandeira/banco, catálogo de cartões, edição de apelido e validade futura via `EntityEditModal` (`PUT`) e remoção lógica via `EntityDeleteModal` (`DELETE`, disponível apenas para cartões ativos, cancelando transações vinculadas). |
@@ -62,11 +70,12 @@ flowchart TD
 
 ---
 
-## 🔄 4. Fluxo de Integração Frontend ↔ Auth API (`5090`) & Core API (`5203`)
+## 🔄 4. Fluxo de Integração Frontend ↔ Auth API (`5090`), Core API (`5203`) & Analytics API (`5204`)
 
-O módulo [`src/services/api.js`](../../../../../frontend/web/src/services/api.js) expõe duas instâncias Axios pré-configuradas com interceptors de JWT e suporte a Mock:
+O módulo [`src/services/api.js`](../../../../../frontend/web/src/services/api.js) expõe três instâncias Axios pré-configuradas com interceptors de JWT (`Authorization: Bearer`) e suporte a Mock (`VITE_USE_MOCK=true`):
 - **`authApi` (`VITE_BASE_AUTH_URL`, padrão `http://localhost:5090`):** Utilizada pelas páginas `Login`, `Register`, `ForgotPassword`, `ConfirmEmail`, `Terms` e `Settings` (troca de senha) para comunicação com o serviço `NievoEasyFin.Auth`.
-- **`coreApi` (`VITE_BASE_CORE_URL`, padrão `http://localhost:5203`):** Utilizada pelo `Header` e pelas páginas `Settings` (`GET /api/public/v1/User/details`), `Transactions`, `Banks`, `Cards`, `Budget`, `Categories` e `Dashboard` para comunicação com o serviço `NievoEasyFin.Core`.
+- **`coreApi` (`VITE_BASE_CORE_URL`, padrão `http://localhost:5203`):** Utilizada pelo `Header` e pelas páginas `Settings` (`GET /api/public/v1/User/details` e `PATCH /api/public/v1/User`), `Transactions`, `Banks`, `Cards`, `Budget` e `Categories` para comunicação com o serviço `NievoEasyFin.Core`.
+- **`analyticsApi` (`VITE_BASE_ANALYTICS_URL`, padrão `http://localhost:5204`):** Utilizada pela página `Dashboard` (`/`) para consultas analíticas somente-leitura (`GET /api/public/v1/payment/summary-balance` e `GET /api/public/v1/payment/summary-goals`) junto ao serviço `NievoEasyFin.Analytics`.
 
 ```mermaid
 sequenceDiagram
@@ -75,29 +84,59 @@ sequenceDiagram
     participant View as React View/Controller
     participant AuthAxios as authApi (VITE_BASE_AUTH_URL :5090)
     participant CoreAxios as coreApi (VITE_BASE_CORE_URL :5203)
+    participant AnalyticsAxios as analyticsApi (VITE_BASE_ANALYTICS_URL :5204)
     participant Auth as NievoEasyFin.Auth
     participant Core as NievoEasyFin.Core
+    participant Analytics as NievoEasyFin.Analytics
 
-    User->>View: Realiza login ou validação de conta
-    View->>AuthAxios: POST /api/public/v1/Authenticator/singin
-    AuthAxios->>Auth: HTTP POST (porta 5090)
-    Auth-->>AuthAxios: 200 OK (Token JWT)
+    User ->>+ View: Realiza login ou validação de conta
+    View ->>+ AuthAxios: POST /api/public/v1/Authenticator/singin
+    AuthAxios ->>+ Auth: HTTP POST (porta 5090)
+    alt Credenciais Inválidas
+        Auth -->> AuthAxios: 400 / 401 ResponseApiError
+        AuthAxios -->> View: Erro de autenticação
+        View -->> User: Exibe alerta inline na tela de login
+    else Autenticação Bem-Sucedida
+        Auth -->> AuthAxios: 200 OK (Token JWT)
+        AuthAxios -->> View: Armazena auth_token no localStorage
 
-    User->>View: Acessa rota na Sidebar (/transactions, /banks, /cards, /budget, /categories)
-    View->>CoreAxios: Dispara chamadas GET paginadas (page, page_size)
-    CoreAxios->>Core: HTTP GET (porta 5203) + Header Authorization: Bearer <JWT>
-    Core-->>CoreAxios: 200 OK ResponseApiSucess (items, records)
-    CoreAxios-->>View: Retorna payload padronizado
-    View-->>User: Renderiza superfícies tonais e listas sem divisores
+        User ->> View: Acessa Dashboard (/)
+        View ->>+ AnalyticsAxios: GET /api/public/v1/payment/summary-balance e summary-goals
+        AnalyticsAxios ->>+ Analytics: HTTP GET (porta 5204) + Authorization Bearer JWT
+        alt Token Expirado ou Parâmetros Inválidos (400 / 401 / 404)
+            Analytics -->> AnalyticsAxios: ResponseApiError (messages, code)
+            AnalyticsAxios -->> View: Propaga erro padronizado
+            View -->> User: Exibe estado de erro no painel com botão Retry
+        else Sucesso Analítico (200 OK)
+            Analytics -->> AnalyticsAxios: 200 OK ResponseApiSucess (paginado)
+            AnalyticsAxios -->> View: Payloads normalizados de saldo e metas
+            View -->> User: Renderiza KPIs, gráficos SVG e cards de metas em BRL
+        end
+        deactivate Analytics
+        deactivate AnalyticsAxios
+
+        User ->> View: Navega na Sidebar (/transactions, /banks, /cards, /budget, /categories)
+        View ->>+ CoreAxios: Dispara chamadas GET/POST/PUT/PATCH/DELETE
+        CoreAxios ->>+ Core: HTTP REST (porta 5203) + Authorization Bearer JWT
+        Core -->>- CoreAxios: 200 OK ResponseApiSucess (items, records)
+        CoreAxios -->>- View: Retorna payload padronizado
+        View -->> User: Renderiza superfícies tonais e listas sem divisores
+    end
+    deactivate Auth
+    deactivate AuthAxios
+    deactivate View
 ```
 
 ---
 
-## 🎨 5. Tema e Suporte Completo a Dados Simulados (`mockData.js`)
+## 🎨 5. Tema Dual Stitch, Internacionalização (`i18n`), Templates e Suporte a Dados Simulados (`mockData.js`)
 
-- **Contexto de Tema (`ThemeContext.jsx`, `theme/theme.js` e `index.css`):** Permite a alternância dinâmica entre modo claro (**Ethos Clarity** / Light Mode) e modo escuro (**Nocturnal Calm** / Dark Mode) persistida em `localStorage`, incluindo o ajuste do token `primary.dim` do tema escuro para `#a3adbe`. O `ThemeContextProvider` sincroniza automaticamente `document.documentElement.setAttribute('data-theme', mode)` com a variável CSS global `--app-background-default` em [`src/index.css`](../../../../../frontend/web/src/index.css) (`#f4f6f8` em `:root` e `#1a1c1e` em `:root[data-theme='dark']`), aplicada ao `body` para eliminar qualquer vazamento de fundo claro (*white bleed-through*) atrás de superfícies translúcidas no modo escuro.
-- **Mapeamento de Textos (`locales/texts.json` e `hooks/useText.js`):** Centralização das strings e títulos de todas as seções da Sidebar, páginas e rótulos dos modais reutilizáveis (`EntityEditModal.*` e `EntityDeleteModal.*`, além das mensagens de consequência por entidade) carregados via atributo de importação JSON (`with { type: 'json' }`). O hook [`src/hooks/useText.js`](../../../../../frontend/web/src/hooks/useText.js) retorna um objeto congelado e referencialmente estável (`const TEXT_HOOK_RESULT = Object.freeze({ t: translateText })`), impedindo re-renderizações desnecessárias em componentes filhos memoizados (`React.memo`) que recebem `t` por prop.
-- **Modo Demonstrativo 100% Funcional (`VITE_USE_MOCK=true`):** O interceptador em `src/services/mockData.js` simula em memória todos os endpoints de Autenticação e do Core (`Payment`, `User/banks`, `User/bank-card`, `User/goal`, `User/category`, `Bank`, `Card`), incluindo os **5 handlers de atualização em memória** (`PUT /api/public/v1/User/banks`, `PUT /api/public/v1/User/bank-card`, `PATCH /api/public/v1/User/goal`, `PATCH /api/public/v1/User/category` e `PATCH /api/public/v1/Payment`) e os **5 handlers de remoção/cancelamento em memória** (`DELETE /api/public/v1/User/banks`, `DELETE /api/public/v1/User/bank-card`, `DELETE /api/public/v1/User/goal`, `DELETE /api/public/v1/User/category` e `DELETE /api/public/v1/Payment`), reproduzindo fielmente as cascatas (inativação de cartões/cancelamento de transações na remoção de banco, cancelamento de transações na remoção de cartão, inativação recursiva de subcategorias na remoção de meta/categoria preservando transações, e bloqueio de cancelamento duplicado em transações `Cancelado`), com resumo exposto no `MockGuidePopup`.
+- **Contexto de Tema Dual Stitch (`ThemeContext.jsx`, `src/core/theme/` e `index.css`):** Permite a alternância dinâmica entre modo claro (**Ethos Clarity** / Light Mode) e modo escuro (**Nocturnal Calm** / Dark Mode) persistida em `localStorage`, com suporte a `setMode`, `toggleColorMode` / `toggleMode` e `initialMode` para testes determinísticos. O diretório [`src/core/theme/`](../../../../../frontend/web/src/core/theme/) encapsula `lightTheme.js`, `darkTheme.js` (estendendo `getDesignTokens` de `theme/theme.js` com o namespace semântico `palette.analytics` derivado das telas Stitch `Financial Control Dashboard` e `Goals & Budget Planning`), `globals.css` (variáveis CSS sincronizadas para `[data-theme='light']` e `[data-theme='dark']` importadas em [`src/index.css`](../../../../../frontend/web/src/index.css)) e `index.jsx` (`ThemeModeProvider` e `useThemeMode`). O provedor sincroniza automaticamente `document.documentElement.setAttribute('data-theme', mode)` com `--app-background-default` (`#f4f6f8` em `:root` e `#1a1c1e` em `:root[data-theme='dark']`), eliminando qualquer vazamento de fundo claro (*white bleed-through*) atrás de superfícies translúcidas no modo escuro.
+- **Internacionalização Bilíngue (`src/core/global/`) e Compatibilidade com `useText()`:** O módulo [`src/core/global/content/index.json`](../../../../../frontend/web/src/core/global/content/index.json) (exposto por [`index.js`](../../../../../frontend/web/src/core/global/content/index.js)) centraliza **107 chaves folha** em **`pt-br`** (idioma padrão) com paridade 1:1 contra **`en-us`**, orquestradas pelo [`LanguageProvider`](../../../../../frontend/web/src/core/global/i18n/LanguageContext.jsx) registrado em [`src/main.jsx`](../../../../../frontend/web/src/main.jsx) (`localStorage` chave `nievo_app_locale` + sincronização de `document.documentElement.lang`). O mapeamento legado em `locales/texts.json` e o hook [`src/hooks/useText.js`](../../../../../frontend/web/src/hooks/useText.js) (`const TEXT_HOOK_RESULT = Object.freeze({ t: translateText })`) permanecem totalmente compatíveis e referencialmente estáveis para as demais páginas e modais (`EntityEditModal.*` e `EntityDeleteModal.*`).
+- **Templates Reutilizáveis (`src/core/templates/`):** Padronizam a construção de interfaces analíticas sob o Design System *The Silent Navigator*: `MetricSummaryGridTemplate.jsx` (grade responsiva de KPIs), `AnalyticsPanelTemplate.jsx` (painel editorial com estados `loading`, `error` + `onRetry`, `empty` e slots de cabeçalho/toolbar/rodapé) e `PaginationBarTemplate.jsx` (barra de paginação server-side com seletor de `page_size`).
+- **Modo Demonstrativo 100% Funcional (`VITE_USE_MOCK=true`):** O interceptador em `src/services/mockData.js` simula em memória todos os endpoints de Autenticação, do Core (`Payment`, `User/banks`, `User/bank-card`, `User/goal`, `User/category`, `Bank`, `Card`), incluindo os **5 handlers de atualização em memória** (`PUT`/`PATCH`) e os **5 handlers de remoção/cancelamento em memória** (`DELETE`) com reprodução fiel de cascatas, além dos **2 endpoints de Analytics** (`GET /api/public/v1/payment/summary-balance` e `GET /api/public/v1/payment/summary-goals`, reproduzindo validações de parâmetros/período, exclusão de transações `Cancelado`/`Estornado`, paginação e agregação por metas e categorias), com resumo exposto no `MockGuidePopup`.
+
+> Para diagramas de casos de uso, sequência, fluxo de decisão e especificação detalhada das 7 seções do Dashboard Analítico, consulte [Dashboard Analítico (Analytics)](dashboard_analitico.md).
 
 ---
 
@@ -363,16 +402,18 @@ flowchart TD
 
 ## 🧪 10. Testes Automatizados e Pipeline de CI (`frontend-tests.yml`)
 
-A qualidade estática, comportamental e de empacotamento do cliente web é verificada localmente e de forma automatizada no GitHub Actions sem dependência de bibliotecas de runner externas, utilizando o test runner nativo do **Node.js** (`node --test`) em conjunto com **ESLint** e **Vite 7**.
+A qualidade estática, comportamental, de renderização UI e de empacotamento do cliente web é verificada localmente e de forma automatizada no GitHub Actions através de uma **suíte híbrida** composta pelo test runner nativo do **Node.js** (`node --test` para lógica pura e contratos) combinado a **Vitest 5 + React Testing Library + jsdom** (para testes de renderização, interação, i18n e temas), além de **ESLint** e **Vite 7**.
 
-### Execução Local e Script Portátil (`package.json` & `makefile`)
+### Execução Local e Scripts Portáteis (`package.json`, `vite.config.js` & `makefile`)
 
 - **Requisito de Runtime:** Node.js `^20.19.0 || >=22.12.0` (exigido pelo Vite 7); a pipeline de CI utiliza **Node.js `24.x`**.
-- **Script Portátil em [`frontend/web/package.json`](../../../../../frontend/web/package.json):**
+- **Scripts em [`frontend/web/package.json`](../../../../../frontend/web/package.json):**
   ```json
-  "test": "node --test \"src/**/*.test.js\""
+  "test": "node --test \"src/**/*.test.js\" && vitest run",
+  "test:unit": "node --test \"src/**/*.test.js\"",
+  "test:ui": "vitest run"
   ```
-  As aspas em torno de `"src/**/*.test.js"` impedem que shells POSIX (`/bin/sh`) expandam o glob parcialmente em apenas 1 nível de subdiretório, delegando a resolução recursiva ao próprio `node --test` com comportamento idêntico em Linux, macOS e Windows.
+  As aspas em torno de `"src/**/*.test.js"` impedem que shells POSIX (`/bin/sh`) expandam o glob parcialmente em apenas 1 nível de subdiretório, delegando a resolução recursiva ao próprio `node --test` em Linux, macOS e Windows. O bloco `test` em [`frontend/web/vite.config.js`](../../../../../frontend/web/vite.config.js) configura o Vitest com `environment: 'jsdom'`, `include: ['src/**/*.test.jsx']` e `setupFiles: './src/core/test-utils/vitest.setup.js'`, apoiado pelo helper `renderWithProviders` (`src/core/test-utils/renderWithProviders.jsx`).
 - **Atalho no [`makefile`](../../../../../makefile):**
   ```bash
   make web-test
@@ -381,12 +422,13 @@ A qualidade estática, comportamental e de empacotamento do cliente web é verif
 
 ### Cobertura das Suítes Atuais (`frontend/web/src/`)
 
-Atualmente a suíte reúne **10 arquivos de teste (67 testes automatizados)** distribuídos por componentes compartilhados e páginas:
+Atualmente a suíte híbrida reúne **13 arquivos de teste (83 testes automatizados)** — sendo **11 arquivos `*.test.js` (73 testes `node --test`)** e **2 arquivos `*.test.jsx` (10 testes Vitest 5 + React Testing Library + jsdom)**:
 
-| Escopo | Arquivos de Teste (`*.test.js`) |
-| :--- | :--- |
-| **Componentes Reutilizáveis (`src/components/`)** | `EntityDeleteModal/EntityDeleteModal.test.js`, `EntityEditModal/EntityEditModal.test.js`, `Header/Header.test.js`, `NotificationPopup/NotificationPopup.test.js` |
-| **Páginas (`src/pages/`)** | `Banks/Banks.test.js`, `Budget/Budget.test.js`, `Cards/Cards.test.js`, `Categories/Categories.test.js`, `Settings/Settings.test.js`, `Transactions/Transactions.test.js` |
+| Escopo | Runner | Arquivos de Teste |
+| :--- | :--- | :--- |
+| **Componentes Reutilizáveis (`src/components/`)** | `node --test` | `EntityDeleteModal/EntityDeleteModal.test.js`, `EntityEditModal/EntityEditModal.test.js`, `Header/Header.test.js`, `NotificationPopup/NotificationPopup.test.js` |
+| **Páginas — Contratos & Helpers (`src/pages/`)** | `node --test` | `Banks/Banks.test.js`, `Budget/Budget.test.js`, `Cards/Cards.test.js`, `Categories/Categories.test.js`, `Dashboard/Dashboard.test.js`, `Settings/Settings.test.js`, `Transactions/Transactions.test.js` |
+| **Templates & Páginas — Renderização UI (`src/core/`, `src/pages/`)** | `Vitest 5 + RTL (jsdom)` | `core/templates/Templates.test.jsx` (3 testes), `pages/Dashboard/Dashboard.test.jsx` (7 testes) |
 
 ### Pipeline Automatizada no GitHub Actions (`.github/workflows/frontend-tests.yml`)
 
@@ -399,7 +441,7 @@ O workflow **`Frontend Tests`** ([`.github/workflows/frontend-tests.yml`](../../
   2. `actions/setup-node@v4` (`node-version: '24.x'`, `cache: 'npm'`, `cache-dependency-path: frontend/web/package-lock.json`)
   3. `npm ci`
   4. `npm run lint` (`eslint .`)
-  5. `npm test` (`node --test "src/**/*.test.js"`)
+  5. `npm test` (`node --test "src/**/*.test.js" && vitest run`)
   6. `npm run build` (`vite build`)
 
 > Para o fluxograma de decisão detalhado da pipeline e todos os comandos locais de desenvolvimento e CI/CD, consulte [Procedimentos Operacionais — Ambiente e Desenvolvimento](../ProcedimentosOperacionais/intro.md).

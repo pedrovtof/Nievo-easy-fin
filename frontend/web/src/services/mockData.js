@@ -403,7 +403,450 @@ export const setupMockAdapter = (apiClient, { forceMock = false } = {}) => {
     } else if (url.includes('/auth/forgot-password') || (url.includes('/password-reset') && method === 'post')) {
       error.mockData = { status: 200, data: { success: true, message: "Reset link sent." } };
 
-    // --- DASHBOARD (kept intact per instructions) ---
+    // --- ANALYTICS: SUMMARY BALANCE (/api/public/v1/payment/summary-balance) ---
+    } else if (url.toLowerCase().includes('/payment/summary-balance') && method === 'get') {
+      const allowedKeys = new Set(['page', 'page_size', 'from_date', 'to_date']);
+      const unexpectedKeys = Object.keys(params).filter((k) => !allowedKeys.has(k.toLowerCase()));
+      const page = Number(params.page);
+      const pageSize = Number(params.page_size);
+      const fromDateRaw = String(params.from_date ?? '').trim();
+      const toDateRaw = String(params.to_date ?? '').trim();
+      const isoDateRe = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+
+      if (unexpectedKeys.length > 0) {
+        error.mockData = {
+          status: 400,
+          data: {
+            error: true,
+            messages: ['Unexpected query filter parameter provided.'],
+            errors: 1,
+            code: [368],
+          },
+        };
+      } else if (!Number.isInteger(page) || page <= 0) {
+        error.mockData = {
+          status: 400,
+          data: {
+            error: true,
+            messages: ['Page must be greater than zero.'],
+            errors: 1,
+            code: [364],
+          },
+        };
+      } else if (!Number.isInteger(pageSize) || pageSize <= 0 || pageSize > 50) {
+        error.mockData = {
+          status: 400,
+          data: {
+            error: true,
+            messages: ['Page size must be between 1 and 50.'],
+            errors: 1,
+            code: [365],
+          },
+        };
+      } else if (!isoDateRe.test(fromDateRaw) || !isoDateRe.test(toDateRaw)) {
+        error.mockData = {
+          status: 400,
+          data: {
+            error: true,
+            messages: ['Both from_date and to_date are required in YYYY-MM-DD format.'],
+            errors: 1,
+            code: [366],
+          },
+        };
+      } else {
+        const [fy, fm, fd] = fromDateRaw.split('-').map(Number);
+        const [ty, tm, td] = toDateRaw.split('-').map(Number);
+        const fromDt = new Date(Date.UTC(fy, fm - 1, fd));
+        const toDt = new Date(Date.UTC(ty, tm - 1, td));
+        const maxDay = new Date(Date.UTC(fy + 1, fm, 0)).getUTCDate();
+        const maxToDt = new Date(Date.UTC(fy + 1, fm - 1, Math.min(fd, maxDay)));
+
+        if (fromDt.getTime() > toDt.getTime()) {
+          error.mockData = {
+            status: 400,
+            data: {
+              error: true,
+              messages: ['from_date cannot be greater than to_date.'],
+              errors: 1,
+              code: [369],
+            },
+          };
+        } else if (toDt.getTime() > maxToDt.getTime()) {
+          error.mockData = {
+            status: 400,
+            data: {
+              error: true,
+              messages: ['Date range cannot exceed 1 year.'],
+              errors: 1,
+              code: [370],
+            },
+          };
+        } else {
+          const toExclusiveMs = toDt.getTime() + 86400000;
+          const byDate = new Map();
+
+          for (const tx of mockPaymentTransactions) {
+            const st = String(tx.status ?? '').trim().toLowerCase();
+            if (st === 'cancelado' || st === 'cancelled' || st === 'estornado' || st === 'refunded') {
+              continue;
+            }
+            const payDt = new Date(tx.pay_date);
+            if (Number.isNaN(payDt.getTime())) continue;
+            const payUtcDay = Date.UTC(payDt.getUTCFullYear(), payDt.getUTCMonth(), payDt.getUTCDate());
+            if (payUtcDay < fromDt.getTime() || payUtcDay >= toExclusiveMs) continue;
+
+            const dayKey = new Date(payUtcDay).toISOString().slice(0, 10);
+            const bucket = byDate.get(dayKey) || { income: 0, outcome: 0 };
+            const situationLower = String(tx.situation ?? '').trim().toLowerCase();
+            const absAmt = Math.abs(Number(tx.amount) || 0);
+            if (situationLower === 'entrada' || (!situationLower && Number(tx.amount) >= 0)) {
+              bucket.income = Number((bucket.income + absAmt).toFixed(2));
+            } else {
+              bucket.outcome = Number((bucket.outcome + absAmt).toFixed(2));
+            }
+            byDate.set(dayKey, bucket);
+          }
+
+          const allDays = Array.from(byDate.entries()).sort((a, b) => b[0].localeCompare(a[0]));
+          const totalRecords = allDays.length;
+          const startIdx = (page - 1) * pageSize;
+          const pagedDays = allDays.slice(startIdx, startIdx + pageSize);
+
+          if (pagedDays.length === 0) {
+            error.mockData = {
+              status: 200,
+              data: {
+                success: true,
+                code: [372],
+                data: {
+                  page,
+                  page_size: pageSize,
+                  records: totalRecords,
+                  items: [],
+                },
+              },
+            };
+          } else {
+            const totalIncome = Number(
+              pagedDays.reduce((acc, [, v]) => acc + v.income, 0).toFixed(2)
+            );
+            const totalOutcome = Number(
+              pagedDays.reduce((acc, [, v]) => acc + v.outcome, 0).toFixed(2)
+            );
+            const details = pagedDays.map(([dateKey, v]) => ({
+              [dateKey]: {
+                income: v.income,
+                outcome: v.outcome,
+                total: Number((v.income - v.outcome).toFixed(2)),
+              },
+            }));
+
+            error.mockData = {
+              status: 200,
+              data: {
+                success: true,
+                code: [372],
+                data: {
+                  page,
+                  page_size: pageSize,
+                  records: totalRecords,
+                  items: [
+                    {
+                      from_period: fromDateRaw,
+                      to_period: toDateRaw,
+                      total_income: totalIncome,
+                      total_outcome: totalOutcome,
+                      total: Number((totalIncome - totalOutcome).toFixed(2)),
+                      details,
+                    },
+                  ],
+                },
+              },
+            };
+          }
+        }
+      }
+
+    // --- ANALYTICS: SUMMARY GOALS (/api/public/v1/payment/summary-goals) ---
+    } else if (url.toLowerCase().includes('/payment/summary-goals') && method === 'get') {
+      const allowedKeys = new Set([
+        'page',
+        'page_size',
+        'transaction_status_id',
+        'transaction_situation_id',
+        'start_period',
+        'end_period',
+      ]);
+      const unexpectedKeys = Object.keys(params).filter((k) => !allowedKeys.has(k.toLowerCase()));
+      const page = Number(params.page);
+      const pageSize = Number(params.page_size);
+      const startPeriodRaw = String(params.start_period ?? '').trim();
+      const endPeriodRaw = String(params.end_period ?? '').trim();
+      const ymRe = /^\d{4}-(0[1-9]|1[0-2])$/;
+      const statusFilter =
+        params.transaction_status_id !== undefined && params.transaction_status_id !== ''
+          ? Number(params.transaction_status_id)
+          : null;
+      const situationFilter =
+        params.transaction_situation_id !== undefined && params.transaction_situation_id !== ''
+          ? Number(params.transaction_situation_id)
+          : null;
+
+      const statusNameToId = (statusName) => {
+        const lower = String(statusName ?? '').trim().toLowerCase();
+        if (lower === 'completed' || lower === 'efetivado') return 1;
+        if (lower === 'pending' || lower === 'pendente') return 2;
+        if (lower === 'scheduled' || lower === 'agendado') return 3;
+        if (lower === 'overdue' || lower === 'atrasado') return 4;
+        if (lower === 'cancelled' || lower === 'cancelado') return 5;
+        if (lower === 'refunded' || lower === 'estornado') return 6;
+        return 1;
+      };
+
+      const situationNameToId = (situationName, amount) => {
+        const lower = String(situationName ?? '').trim().toLowerCase();
+        if (lower === 'entrada') return 1;
+        if (lower === 'saida' || lower === 'saída') return 2;
+        return Number(amount) >= 0 ? 1 : 2;
+      };
+
+      if (unexpectedKeys.length > 0) {
+        error.mockData = {
+          status: 400,
+          data: {
+            error: true,
+            messages: ['Unexpected query filter parameter provided.'],
+            errors: 1,
+            code: [383],
+          },
+        };
+      } else if (!Number.isInteger(page) || page <= 0) {
+        error.mockData = {
+          status: 400,
+          data: {
+            error: true,
+            messages: ['Page must be greater than zero.'],
+            errors: 1,
+            code: [375],
+          },
+        };
+      } else if (!Number.isInteger(pageSize) || pageSize <= 0 || pageSize > 50) {
+        error.mockData = {
+          status: 400,
+          data: {
+            error: true,
+            messages: ['Page size must be between 1 and 50.'],
+            errors: 1,
+            code: [376],
+          },
+        };
+      } else if (statusFilter !== null && (!Number.isInteger(statusFilter) || statusFilter < 1 || statusFilter > 6)) {
+        error.mockData = {
+          status: 400,
+          data: {
+            error: true,
+            messages: ['Invalid transaction_status_id value.'],
+            errors: 1,
+            code: [377],
+          },
+        };
+      } else if (situationFilter !== null && (!Number.isInteger(situationFilter) || situationFilter < 1 || situationFilter > 2)) {
+        error.mockData = {
+          status: 400,
+          data: {
+            error: true,
+            messages: ['Invalid transaction_situation_id value.'],
+            errors: 1,
+            code: [378],
+          },
+        };
+      } else if (!ymRe.test(startPeriodRaw) || !ymRe.test(endPeriodRaw)) {
+        error.mockData = {
+          status: 400,
+          data: {
+            error: true,
+            messages: ['start_period and end_period must follow YYYY-MM format.'],
+            errors: 1,
+            code: [380],
+          },
+        };
+      } else {
+        const [sy, sm] = startPeriodRaw.split('-').map(Number);
+        const [ey, em] = endPeriodRaw.split('-').map(Number);
+        const startIdxMonth = sy * 12 + (sm - 1);
+        const endIdxMonth = ey * 12 + (em - 1);
+        const nowUtc = new Date();
+        const earliestIdxMonth = (nowUtc.getUTCFullYear() - 2) * 12 + nowUtc.getUTCMonth();
+
+        if (startIdxMonth > endIdxMonth) {
+          error.mockData = {
+            status: 400,
+            data: {
+              error: true,
+              messages: ['start_period cannot be greater than end_period.'],
+              errors: 1,
+              code: [384],
+            },
+          };
+        } else if (endIdxMonth - startIdxMonth + 1 > 12) {
+          error.mockData = {
+            status: 400,
+            data: {
+              error: true,
+              messages: ['Grouped months cannot exceed 12.'],
+              errors: 1,
+              code: [385],
+            },
+          };
+        } else if (startIdxMonth < earliestIdxMonth) {
+          error.mockData = {
+            status: 400,
+            data: {
+              error: true,
+              messages: ['start_period exceeds maximum 2-year lookback.'],
+              errors: 1,
+              code: [386],
+            },
+          };
+        } else {
+          const activeGoalsByName = new Map(
+            mockUserGoals
+              .filter((g) => g.active !== false)
+              .map((g) => [String(g.name).toLowerCase(), g])
+          );
+          const categoriesById = new Map(
+            mockUserCategories.map((c) => [Number(c.id), c])
+          );
+          const categoriesByName = new Map(
+            mockUserCategories.map((c) => [String(c.name).toLowerCase(), c])
+          );
+
+          const resolveCategoryGoal = (categoryName) => {
+            let current = categoriesByName.get(String(categoryName ?? '').toLowerCase());
+            const visited = new Set();
+            while (current && !visited.has(Number(current.id))) {
+              visited.add(Number(current.id));
+              if (current.goal_name) {
+                const matchedGoal = activeGoalsByName.get(String(current.goal_name).toLowerCase());
+                if (matchedGoal) return matchedGoal;
+              }
+              if (current.parent_category) {
+                current = categoriesById.get(Number(current.parent_category));
+              } else {
+                break;
+              }
+            }
+            return null;
+          };
+
+          const goalGroups = new Map();
+
+          for (const tx of mockPaymentTransactions) {
+            const txStatusId = statusNameToId(tx.status);
+            if (statusFilter !== null) {
+              if (txStatusId !== statusFilter) continue;
+            } else if (txStatusId === 5 || txStatusId === 6) {
+              continue;
+            }
+
+            const txSituationId = situationNameToId(tx.situation, tx.amount);
+            if (situationFilter !== null && txSituationId !== situationFilter) {
+              continue;
+            }
+
+            const payDt = new Date(tx.pay_date);
+            if (Number.isNaN(payDt.getTime())) continue;
+            const periodKey = `${payDt.getUTCFullYear()}-${String(payDt.getUTCMonth() + 1).padStart(2, '0')}`;
+            const txMonthIdx = payDt.getUTCFullYear() * 12 + payDt.getUTCMonth();
+            if (txMonthIdx < startIdxMonth || txMonthIdx > endIdxMonth) continue;
+
+            const resolvedGoal = resolveCategoryGoal(tx.category);
+            if (!resolvedGoal) continue;
+
+            if (!goalGroups.has(resolvedGoal.id)) {
+              goalGroups.set(resolvedGoal.id, {
+                goal: resolvedGoal,
+                periods: new Map(),
+              });
+            }
+            const group = goalGroups.get(resolvedGoal.id);
+            if (!group.periods.has(periodKey)) {
+              group.periods.set(periodKey, new Map());
+            }
+            const periodCats = group.periods.get(periodKey);
+            const catName = String(tx.category);
+            const prevSum = periodCats.get(catName) || 0;
+            periodCats.set(catName, Number((prevSum + (Number(tx.amount) || 0)).toFixed(2)));
+          }
+
+          const sortedGoals = Array.from(goalGroups.values()).sort((a, b) =>
+            a.goal.name.localeCompare(b.goal.name, undefined, { sensitivity: 'base' }) ||
+            a.goal.id - b.goal.id
+          );
+          const totalGoals = sortedGoals.length;
+          const startIdx = (page - 1) * pageSize;
+          const pagedGoals = sortedGoals.slice(startIdx, startIdx + pageSize);
+
+          if (pagedGoals.length === 0) {
+            error.mockData = {
+              status: 200,
+              data: {
+                success: true,
+                code: [388],
+                data: {
+                  page,
+                  page_size: pageSize,
+                  records: totalGoals,
+                  items: [],
+                },
+              },
+            };
+          } else {
+            const details = pagedGoals.map((entry) => {
+              const detailObj = {
+                goal_name: entry.goal.name,
+                is_percent: Boolean(entry.goal.is_percent),
+                goal_amount: Number(entry.goal.amount),
+              };
+              const sortedPeriodKeys = Array.from(entry.periods.keys()).sort((a, b) =>
+                b.localeCompare(a)
+              );
+              for (const periodKey of sortedPeriodKeys) {
+                const catsMap = entry.periods.get(periodKey);
+                detailObj[periodKey] = Array.from(catsMap.entries())
+                  .sort((a, b) => a[0].localeCompare(b[0], undefined, { sensitivity: 'base' }))
+                  .map(([categoryName, amountSum]) => ({
+                    transaction_amount_sum: amountSum,
+                    category_name: categoryName,
+                  }));
+              }
+              return detailObj;
+            });
+
+            error.mockData = {
+              status: 200,
+              data: {
+                success: true,
+                code: [388],
+                data: {
+                  page,
+                  page_size: pageSize,
+                  records: totalGoals,
+                  items: [
+                    {
+                      from_period: startPeriodRaw,
+                      to_period: endPeriodRaw,
+                      details,
+                    },
+                  ],
+                },
+              },
+            };
+          }
+        }
+      }
+
+    // --- DASHBOARD (kept intact for legacy mock reference) ---
     } else if (url.includes('/dashboard')) {
       error.mockData = { status: 200, data: mockResponses.dashboard };
 

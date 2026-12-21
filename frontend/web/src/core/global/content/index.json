@@ -1,0 +1,308 @@
+{
+  "pt-br": {
+    "COMMON": {
+      "localeLabel": "Idioma",
+      "locales": {
+        "pt-br": "PT-BR",
+        "en-us": "EN-US"
+      },
+      "theme": {
+        "switchToDark": "Ativar modo escuro",
+        "switchToLight": "Ativar modo claro",
+        "lightLabel": "Claro",
+        "darkLabel": "Escuro"
+      },
+      "actions": {
+        "apply": "Aplicar",
+        "reset": "Limpar",
+        "refresh": "Atualizar",
+        "retry": "Tentar novamente"
+      },
+      "pagination": {
+        "showing": "Exibindo",
+        "of": "de",
+        "records": "registros",
+        "page": "Página",
+        "previous": "Anterior",
+        "next": "Próxima",
+        "rowsPerPage": "Por página"
+      },
+      "states": {
+        "loading": "Carregando dados analíticos...",
+        "unexpectedError": "Não foi possível carregar os dados analíticos. Tente novamente."
+      }
+    },
+    "DASHBOARD": {
+      "HEADER": {
+        "title": "Painel Analítico Financeiro",
+        "subtitle": "Acompanhe seu saldo diário consolidado e a evolução mensal das suas metas ativas em tempo real.",
+        "periodBadgePrefix": "Período",
+        "refreshAria": "Atualizar indicadores analíticos"
+      },
+      "FILTERS": {
+        "balanceSectionTitle": "Filtro de Saldo Diário",
+        "fromDateLabel": "Data inicial",
+        "toDateLabel": "Data final",
+        "pageSizeLabel": "Dias por página",
+        "presets": {
+          "7d": "7 dias",
+          "30d": "30 dias",
+          "90d": "90 dias",
+          "365d": "1 ano"
+        },
+        "goalsSectionTitle": "Filtros de Metas Mensais",
+        "startPeriodLabel": "Mês inicial",
+        "endPeriodLabel": "Mês final",
+        "statusLabel": "Status da transação",
+        "situationLabel": "Situação",
+        "goalsPageSizeLabel": "Metas por página",
+        "allStatuses": "Padrão (exclui canceladas/estornadas)",
+        "allSituations": "Todas as situações",
+        "statuses": {
+          "1": "Efetivado",
+          "2": "Pendente",
+          "3": "Agendado",
+          "4": "Atrasado",
+          "5": "Cancelado",
+          "6": "Estornado"
+        },
+        "situations": {
+          "1": "Entrada",
+          "2": "Saída"
+        },
+        "validation": {
+          "missingBalanceDates": "Informe a data inicial e a data final para consultar o saldo.",
+          "invalidBalanceRange": "A data inicial não pode ser posterior à data final.",
+          "balanceExceedsOneYear": "O intervalo máximo para consulta de saldo diário é de 1 ano.",
+          "invalidPageSize": "O tamanho da página deve estar entre 1 e 50.",
+          "missingGoalsPeriod": "Informe o mês inicial e o mês final no formato AAAA-MM.",
+          "invalidGoalsPeriodFormat": "Informe meses válidos no formato AAAA-MM.",
+          "invalidGoalsRange": "O mês inicial não pode ser posterior ao mês final.",
+          "goalsExceedsTwelveMonths": "O agrupamento máximo permitido para metas é de 12 meses.",
+          "goalsExceedsLookback": "O mês inicial não pode ultrapassar 2 anos retroativos."
+        }
+      },
+      "SUMMARY_KPI": {
+        "ariaLabel": "Indicadores consolidados de saldo",
+        "netBalance": {
+          "label": "Saldo Líquido",
+          "positiveBadge": "Saldo positivo",
+          "negativeBadge": "Saldo negativo",
+          "neutralBadge": "Equilibrado",
+          "captionSuffix": "dias com movimentação na página"
+        },
+        "totalIncome": {
+          "label": "Total de Entradas",
+          "badge": "Receitas",
+          "caption": "Soma de entradas no recorte exibido"
+        },
+        "totalOutcome": {
+          "label": "Total de Saídas",
+          "badge": "Despesas",
+          "caption": "Soma de saídas no recorte exibido"
+        }
+      },
+      "EVOLUTION": {
+        "title": "Evolução de Fluxo de Caixa",
+        "subtitle": "Comparativo diário de entradas, saídas e saldo líquido no período selecionado",
+        "incomeSeries": "Entradas",
+        "outcomeSeries": "Saídas",
+        "netSeries": "Saldo líquido",
+        "emptyMessage": "Nenhuma movimentação encontrada para o intervalo de datas selecionado.",
+        "hoverHint": "Passe o cursor ou selecione um ponto para detalhes do dia",
+        "ariaLabel": "Gráfico de evolução diária de entradas e saídas"
+      },
+      "ALLOCATION": {
+        "title": "Distribuição por Categoria",
+        "subtitle": "Participação das categorias vinculadas às metas ativas no período",
+        "centerLabel": "Volume Total",
+        "emptyMessage": "Sem dados de categorias vinculadas a metas ativas neste período.",
+        "ariaLabel": "Gráfico de distribuição por categoria"
+      },
+      "DAILY_BREAKDOWN": {
+        "title": "Detalhamento Diário de Saldo",
+        "subtitle": "Consolidação diária ordenada da data mais recente para a mais antiga",
+        "columns": {
+          "date": "Data",
+          "income": "Entradas",
+          "outcome": "Saídas",
+          "net": "Saldo do Dia"
+        },
+        "emptyMessage": "Nenhum registro diário disponível para os filtros atuais.",
+        "errorFallback": "Não foi possível carregar o resumo de saldo diário.",
+        "ariaLabel": "Tabela de detalhamento diário de saldo"
+      },
+      "GOALS_PROGRESS": {
+        "title": "Desempenho de Metas Ativas",
+        "subtitle": "Acompanhamento mensal de categorias vinculadas às suas metas financeiras",
+        "fixedBadge": "Meta Fixa",
+        "percentBadge": "Meta Percentual",
+        "overLimitBadge": "ACIMA DO LIMITE",
+        "warningBadge": "PRÓXIMO DO LIMITE",
+        "healthyBadge": "NO PLANO",
+        "targetLabel": "Alvo",
+        "realizedLabel": "Realizado no período",
+        "remainingLabel": "Restante",
+        "exceededLabel": "Excedido em",
+        "percentTargetNote": "Alvo definido como percentual da renda",
+        "monthCategoriesHeading": "Categorias no mês",
+        "emptyMessage": "Nenhuma meta ativa com movimentações encontrada para os filtros selecionados.",
+        "errorFallback": "Não foi possível carregar o resumo de metas.",
+        "ariaLabel": "Painel de metas financeiras ativas e categorias mensais"
+      }
+    }
+  },
+  "en-us": {
+    "COMMON": {
+      "localeLabel": "Language",
+      "locales": {
+        "pt-br": "PT-BR",
+        "en-us": "EN-US"
+      },
+      "theme": {
+        "switchToDark": "Switch to dark mode",
+        "switchToLight": "Switch to light mode",
+        "lightLabel": "Light",
+        "darkLabel": "Dark"
+      },
+      "actions": {
+        "apply": "Apply",
+        "reset": "Reset",
+        "refresh": "Refresh",
+        "retry": "Try again"
+      },
+      "pagination": {
+        "showing": "Showing",
+        "of": "of",
+        "records": "records",
+        "page": "Page",
+        "previous": "Previous",
+        "next": "Next",
+        "rowsPerPage": "Per page"
+      },
+      "states": {
+        "loading": "Loading analytics data...",
+        "unexpectedError": "Unable to load analytics data. Please try again."
+      }
+    },
+    "DASHBOARD": {
+      "HEADER": {
+        "title": "Financial Analytics Dashboard",
+        "subtitle": "Monitor your consolidated daily cash flow and monthly progress across active financial goals.",
+        "periodBadgePrefix": "Window",
+        "refreshAria": "Refresh analytics metrics"
+      },
+      "FILTERS": {
+        "balanceSectionTitle": "Daily Balance Filter",
+        "fromDateLabel": "From date",
+        "toDateLabel": "To date",
+        "pageSizeLabel": "Days per page",
+        "presets": {
+          "7d": "7 Days",
+          "30d": "30 Days",
+          "90d": "90 Days",
+          "365d": "1 Year"
+        },
+        "goalsSectionTitle": "Monthly Goals Filters",
+        "startPeriodLabel": "Start month",
+        "endPeriodLabel": "End month",
+        "statusLabel": "Transaction status",
+        "situationLabel": "Cash-flow situation",
+        "goalsPageSizeLabel": "Goals per page",
+        "allStatuses": "Default (excludes cancelled/refunded)",
+        "allSituations": "All situations",
+        "statuses": {
+          "1": "Completed",
+          "2": "Pending",
+          "3": "Scheduled",
+          "4": "Overdue",
+          "5": "Cancelled",
+          "6": "Refunded"
+        },
+        "situations": {
+          "1": "Income",
+          "2": "Expense"
+        },
+        "validation": {
+          "missingBalanceDates": "Please provide both start and end dates for the balance summary.",
+          "invalidBalanceRange": "Start date cannot be later than end date.",
+          "balanceExceedsOneYear": "Daily balance queries support a maximum window of 1 year.",
+          "invalidPageSize": "Page size must be between 1 and 50.",
+          "missingGoalsPeriod": "Please provide start and end months in YYYY-MM format.",
+          "invalidGoalsPeriodFormat": "Please provide valid months formatted as YYYY-MM.",
+          "invalidGoalsRange": "Start month cannot be later than end month.",
+          "goalsExceedsTwelveMonths": "Monthly goals grouping supports a maximum of 12 months.",
+          "goalsExceedsLookback": "Start month cannot be older than 2 years from today."
+        }
+      },
+      "SUMMARY_KPI": {
+        "ariaLabel": "Consolidated balance metrics",
+        "netBalance": {
+          "label": "Net Balance",
+          "positiveBadge": "Positive balance",
+          "negativeBadge": "Negative balance",
+          "neutralBadge": "Balanced",
+          "captionSuffix": "active days on this page"
+        },
+        "totalIncome": {
+          "label": "Total Income",
+          "badge": "Inflows",
+          "caption": "Sum of inflows within current slice"
+        },
+        "totalOutcome": {
+          "label": "Total Expenses",
+          "badge": "Outflows",
+          "caption": "Sum of outflows within current slice"
+        }
+      },
+      "EVOLUTION": {
+        "title": "Cash Flow Evolution",
+        "subtitle": "Daily comparison of inflows, outflows, and net balance across the selected window",
+        "incomeSeries": "Income",
+        "outcomeSeries": "Expenses",
+        "netSeries": "Net Balance",
+        "emptyMessage": "No payment movements found for the selected date range.",
+        "hoverHint": "Hover or select a day point to inspect exact values",
+        "ariaLabel": "Daily inflows and outflows evolution chart"
+      },
+      "ALLOCATION": {
+        "title": "Budget Allocation",
+        "subtitle": "Category share linked to active financial goals in the selected months",
+        "centerLabel": "Total Volume",
+        "emptyMessage": "No category movements linked to active goals for this period.",
+        "ariaLabel": "Category allocation ring chart"
+      },
+      "DAILY_BREAKDOWN": {
+        "title": "Daily Balance Breakdown",
+        "subtitle": "Daily summary ordered from most recent to oldest period",
+        "columns": {
+          "date": "Date",
+          "income": "Income",
+          "outcome": "Expenses",
+          "net": "Net Total"
+        },
+        "emptyMessage": "No daily balance records available for the current filters.",
+        "errorFallback": "Failed to load daily balance summary.",
+        "ariaLabel": "Daily balance breakdown table"
+      },
+      "GOALS_PROGRESS": {
+        "title": "Active Financial Goals",
+        "subtitle": "Monthly category totals grouped under each active financial goal",
+        "fixedBadge": "Fixed Target",
+        "percentBadge": "Percentage Target",
+        "overLimitBadge": "OVER LIMIT",
+        "warningBadge": "NEAR LIMIT",
+        "healthyBadge": "ON TRACK",
+        "targetLabel": "Target",
+        "realizedLabel": "Period volume",
+        "remainingLabel": "Left",
+        "exceededLabel": "Exceeded by",
+        "percentTargetNote": "Target configured as percentage of income",
+        "monthCategoriesHeading": "Monthly categories",
+        "emptyMessage": "No active goals with transactions found for the selected filters.",
+        "errorFallback": "Failed to load goals summary.",
+        "ariaLabel": "Active financial goals and monthly category breakdown panel"
+      }
+    }
+  }
+}
