@@ -8,6 +8,8 @@
 @import '@fontsource/inter/500.css';
 @import '@fontsource/inter/700.css';
 
+@import './core/theme/globals.css';
+
 :root {
   --app-background-default: #f4f6f8;
 }

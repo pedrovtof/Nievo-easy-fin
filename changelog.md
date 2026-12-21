@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-21 - [NEW] - Integrate frontend Dashboard with NievoEasyFin.Analytics summary-balance and summary-goals endpoints, Stitch dual themes, and bilingual i18n (#92)
+
+Detalhes:
+
+- Replace legacy /dashboard mock in frontend/web root Dashboard (/) with real read-only integration against NievoEasyFin.Analytics via analyticsApi in src/services/api.js (VITE_BASE_ANALYTICS_URL="http://localhost:5204" in frontend/web/.env-example) consuming GET /api/public/v1/payment/summary-balance (balance/income/outcome KPIs, 7d/30d/90d/365d period presets with max 1-year window validation, paginated daily breakdown, and evolution chart) and GET /api/public/v1/payment/summary-goals (goal progress cards with OVER LIMIT indicator, category allocation donut chart, YYYY-MM monthly filters enforcing max 12 months and 2-year lookback, status/situation filters, and pagination) plus updated in-memory mock handlers in src/services/mockData.js; organize dual Stitch themes (Ethos Clarity Light and Nocturnal Calm Dark) under src/core/theme/ (globals.css, lightTheme.js, darkTheme.js, index.jsx) synchronized with ThemeContext.jsx and index.css; add reactive bilingual i18n (pt-br default and en-us, 107 keys with 1:1 parity via LanguageContext.jsx and src/core/global/content/index.json preserving useText() compatibility), 3 reusable templates in src/core/templates/ (AnalyticsPanelTemplate, MetricSummaryGridTemplate, PaginationBarTemplate), and 7 modular Dashboard sections in src/pages/Dashboard/components/ (DashboardHeaderBar, BalanceFiltersBar, BalanceKpiSection, BalanceEvolutionChart, CategoryAllocationChart, DailyBalanceSection, GoalsSummarySection) with helpers.js; configure hybrid test runner (node --test "src/**/*.test.js" && vitest run) with Vitest 5, React Testing Library, and jsdom in package.json/vite.config.js and add unit/UI tests in Dashboard.test.js, Dashboard.test.jsx, and Templates.test.jsx (83/83 passing: 73 Node unit/contract + 10 Vitest UI, 0 lint errors/warnings, vite build passing) - pedrovotf - 2026-12-21 - #92 - PENDING
+
 2026-12-20 - [BUILD] - Update Nievo-AI submodule on develop to 880c5c6 and configure multi-AI directives and hub-and-spoke symlinks
 
 Detalhes:

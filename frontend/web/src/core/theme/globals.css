@@ -1,0 +1,43 @@
+/* Synchronized dual-theme CSS variables derived from Google Stitch Design Systems:
+   Ethos Clarity (Light) & Nocturnal Calm (Dark) — "The Silent Navigator". */
+
+:root,
+[data-theme='light'] {
+  --bg-default: #f4f6f8;
+  --bg-paper: #ffffff;
+  --surface-low: #f2f4f4;
+  --surface-container: #ebeeef;
+  --surface-high: #eef0f4;
+  --surface-highest: #e2e5ea;
+  --text-primary: #1a1c1e;
+  --text-secondary: #43474e;
+  --brand-primary: #555f71;
+  --brand-secondary: #5a6064;
+  --accent-income: #146c2e;
+  --accent-essential: #00639e;
+  --accent-discretionary: #c96414;
+  --accent-danger: #ba1a1a;
+  --border-subtle: rgba(172, 179, 180, 0.18);
+  --radius-md: 16px;
+  --radius-lg: 24px;
+}
+
+[data-theme='dark'] {
+  --bg-default: #1a1c1e;
+  --bg-paper: #232527;
+  --surface-low: #181c23;
+  --surface-container: #1c2027;
+  --surface-high: #262a32;
+  --surface-highest: #31353d;
+  --text-primary: #e3e2e6;
+  --text-secondary: #c3c6cf;
+  --brand-primary: #bec6dc;
+  --brand-secondary: #c2c7ce;
+  --accent-income: #48bb78;
+  --accent-essential: #4299e1;
+  --accent-discretionary: #ed8936;
+  --accent-danger: #f56565;
+  --border-subtle: rgba(143, 160, 184, 0.14);
+  --radius-md: 16px;
+  --radius-lg: 24px;
+}
