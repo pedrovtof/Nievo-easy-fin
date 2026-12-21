@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-21 - [CHG] - Update Nievo-AI submodule on develop to 1084f6c, sync multi-AI directives, and add dotnet skill symlinks (#92)
+
+Detalhes:
+
+- Advance Nievo-AI submodule pointer on branch develop from 880c5c6 to 1084f6c (fixing broken AI references, lean session start, single-template directives, decoupled .NET services without Controller/ControllerBase inheritance, and new dotnet-gen-context and dotnet-gen-startup skills); synchronize all 8 multi-AI directive files (AGENTS.md, CLAUDE.md, DEEPSEEK.md, GEMINI.md, .github/copilot-instructions.md, .cursor/rules/nievo-rules.mdc, .windsurf/rules/nievo-rules.md, and .clinerules/nievo-rules.md) to reflect lean AI/Default.md startup and root Design/ lookup; add relative skill symlinks .agents/skills/dotnet-gen-context and .agents/skills/dotnet-gen-startup pointing to ../../Nievo-AI/.agents/skills/ - pedrovotf - 2026-12-21 - #92 - PENDING
+
 2026-12-21 - [DOC] - Document frontend Analytics Dashboard architecture, Mermaid diagrams, hybrid tests, and bilingual README (#92)
 
 Detalhes:
