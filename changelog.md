@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-21 - [DOC] - Document frontend Analytics Dashboard architecture, Mermaid diagrams, hybrid tests, and bilingual README (#92)
+
+Detalhes:
+
+- Create docs/config/docs/content/Frontend/dashboard_analitico.md documenting the root Dashboard (/) integration with NievoEasyFin.Analytics (summary-balance and summary-goals), Stitch dual themes (Ethos Clarity / Nocturnal Calm), bilingual i18n, 3 reusable templates, 7 modular sections, and 3 Mermaid diagrams (use case, sequence, and decision flow); register the new page in docs/config/mkdocs.yml (22/22 valid entries) and synchronize docs/config/docs/index.md, docs/config/docs/content/Frontend/intro.md, docs/config/docs/content/ArquiteturaSistema/intro.md, docs/config/docs/content/ProcedimentosOperacionais/intro.md, docs/config/docs/content/BoasPraticas/intro.md, and README.MD (PT-BR and EN-US), alongside read-only Postman LOCAL collection verification confirming summary-balance and summary-goals already synchronized (42/42 valid URLs) - pedrovotf - 2026-12-21 - #92 - PENDING
+
 2026-12-21 - [NEW] - Integrate frontend Dashboard with NievoEasyFin.Analytics summary-balance and summary-goals endpoints, Stitch dual themes, and bilingual i18n (#92)
 
 Detalhes:

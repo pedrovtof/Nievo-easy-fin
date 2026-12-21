@@ -26,7 +26,7 @@ make envs
 
 Este comando executará a cópia dos modelos para os diretórios:
 - `backend/.env`
-- `frontend/web/.env`
+- `frontend/web/.env` (a partir de `frontend/web/.env-example`, incluindo `VITE_BASE_AUTH_URL="http://localhost:5090"`, `VITE_BASE_CORE_URL="http://localhost:5203"`, `VITE_BASE_ANALYTICS_URL="http://localhost:5204"`, `VITE_TIMEOUT_API="10000"` e `VITE_USE_MOCK=false`)
 - `infraestrutura/docker/.env`
 
 ---
@@ -80,13 +80,16 @@ make dotnet-test
 dotnet test backend/NievoEasyFin.Tests/test.csproj
 ```
 
-#### Frontend Web (React / Vite / `node --test`)
-Para rodar a suíte completa de testes automatizados do frontend (10 arquivos / 67 testes em `frontend/web/src/`):
+#### Frontend Web (React / Vite / `node --test` + Vitest 5 / RTL)
+Para rodar a suíte híbrida completa de testes automatizados do frontend (**13 arquivos / 83 testes** em `frontend/web/src/`: 11 arquivos `*.test.js` com 73 testes `node --test` + 2 arquivos `*.test.jsx` com 10 testes Vitest 5 / React Testing Library / jsdom):
 
 ```bash
 make web-test
 # ou diretamente via NPM:
 npm --prefix ./frontend/web test
+# execução isolada por camada:
+npm --prefix ./frontend/web run test:unit   # node --test "src/**/*.test.js"
+npm --prefix ./frontend/web run test:ui     # vitest run (src/**/*.test.jsx)
 ```
 
 Para replicar localmente todas as etapas de validação executadas pela pipeline de CI do frontend:
@@ -98,7 +101,7 @@ make web-test
 npm --prefix ./frontend/web run build
 ```
 
-> **Portabilidade do script de teste (`frontend/web/package.json`):** O comando `"test": "node --test \"src/**/*.test.js\""` mantém o padrão glob entre aspas para impedir que shells POSIX (`/bin/sh`) façam expansão parcial em apenas 1 nível de subdiretório, garantindo que o próprio test runner nativo do Node.js descubra recursivamente todas as suítes `*.test.js` em Linux, macOS e Windows.
+> **Portabilidade do script de teste (`frontend/web/package.json`):** O comando `"test": "node --test \"src/**/*.test.js\" && vitest run"` mantém o padrão glob entre aspas para impedir que shells POSIX (`/bin/sh`) façam expansão parcial em apenas 1 nível de subdiretório, garantindo descoberta recursiva idêntica em Linux, macOS e Windows antes de acionar os testes de renderização UI do Vitest configurados em `frontend/web/vite.config.js`.
 
 ### Integração Contínua (CI/CD no GitHub Actions):
 
@@ -113,7 +116,7 @@ npm --prefix ./frontend/web run build
 - **Ambiente e Etapas (Fail-Fast):** Provisiona o runner `ubuntu-latest` com `defaults.run.working-directory: frontend/web`, realiza `actions/checkout@v4`, configura **Node.js `24.x`** via `actions/setup-node@v4` com cache `npm` baseado em `frontend/web/package-lock.json` e executa sequencialmente:
   1. `npm ci` (instalação limpa e determinística a partir do lockfile)
   2. `npm run lint` (validação estática via ESLint)
-  3. `npm test` (execução recursiva dos testes nativos via `node --test "src/**/*.test.js"`)
+  3. `npm test` (execução da suíte híbrida: `node --test "src/**/*.test.js" && vitest run`)
   4. `npm run build` (validação do bundle de produção via `vite build`)
 
 #### Fluxo de Decisão da Pipeline de CI do Frontend
@@ -141,7 +144,7 @@ flowchart TD
 
     run_lint --> check_lint{"Lint sem erros?"}
     check_lint -->|"Não"| fail_lint(["Fim: Falha no CI — Violação de Lint"])
-    check_lint -->|"Sim"| run_test["Executa npm test (node --test com glob protegido)"]
+    check_lint -->|"Sim"| run_test["Executa npm test (node --test + vitest run)"]
 
     run_test --> check_test{"Todos os testes unitários passaram?"}
     check_test -->|"Não"| fail_test(["Fim: Falha no CI — Falha na Suíte de Testes"])
