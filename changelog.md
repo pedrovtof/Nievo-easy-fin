@@ -4,6 +4,42 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-22 - [BUILD] - Upgrade backend projects to .NET 11 and standardize multi-stage Docker single-deploy stack (#94)
+
+Detalhes:
+
+- Upgrade TargetFramework from net10.0 to net11.0 and update NuGet dependencies across backend/NievoEasyFin.Analytics/analytics.csproj, backend/NievoEasyFin.Application/application.csproj, backend/NievoEasyFin.Auth/auth.csproj, backend/NievoEasyFin.Core/core.csproj, and backend/NievoEasyFin.Tests/test.csproj (Microsoft.AspNetCore.* 11.0.1, Microsoft.EntityFrameworkCore* 11.0.1, Swashbuckle.AspNetCore 11.0.1, Npgsql* 11.0.0, Dapper 2.1.100, MailKit 5.2.0, NRedisStack 1.9.0, FluentAssertions 8.12.1, WireMock.Net 2.38.0, Moq.EntityFrameworkCore 11.0.0.2, Microsoft.NET.Test.Sdk 18.13.0, xunit.runner.visualstudio 4.0.2, coverlet.collector 10.1.1; remove redundant System.ComponentModel.Annotations 5.0.0); add missing `using MailKit;` in backend/NievoEasyFin.Application/Infrastructure/Auth/SmtpProvider.cs and keep generated .agents/skills/fluentassertions/.gitignore; remove root placeholder docker-compose.yml, add docker-bake.hcl (`analytics`, `auth`, `core`, `web`) and per-service makefile Docker build targets, and restructure infraestrutura/docker/docker-compose.yml and infraestrutura/docker/.env-example to run auth, core, analytics, and web alongside PostgreSQL/Redis/Kong while removing legacy ClickHouse and Zookeeper services - pedrovotf - 2026-12-22 - #94 - PENDING
+
+2026-12-22 - [NEW] - Add frontend web multi-stage Docker build and compose service on port 8080 (#94)
+
+Detalhes:
+
+- Add builder_web (node:22-alpine, npm ci, npm run build) and runner_web (nginx:1.27-alpine exposing port 80) stages to Dockerfile; exclude **/dist in .dockerignore; register web target in docker-bake.hcl and docker-build-web in makefile; add NGINX_DEFAULT_PORT=80, WEB_DEFAULT_PORT=8080, and VITE_* defaults to infraestrutura/docker/.env-example; add web service (nievo-web:${NIEVO_VERSION}, environment VITE_*, port ${WEB_DEFAULT_PORT}:${NGINX_DEFAULT_PORT}) to infraestrutura/docker/docker-compose.yml - pedrovotf - 2026-12-22 - #94 - PENDING
+
+2026-12-22 - [CHG] - Map backend/env-example.txt variables into analytics environment in docker-compose.yml (#94)
+
+Detalhes:
+
+- Populate services.analytics.environment in infraestrutura/docker/docker-compose.yml with all 40 environment variables from backend/env-example.txt using KEY: ${KEY} mapping format (Crypto, Google SSO, JWT, Redis, PostgreSQL, Python migrations, SMTP, mail templates, and terms/app metadata), preserving exact key names - pedrovotf - 2026-12-22 - #94 - PENDING
+
+2026-12-22 - [FIX] - Fix Dockerfile per-service publish, container entrypoints, makefile GITHUB_SA tag, and add .dockerignore (#94)
+
+Detalhes:
+
+- Refactor Dockerfile to replace solution-level publish (which included NievoEasyFin.Tests and triggered FluentAssertions.targets MSB4086 without .git and NETSDK1194) with isolated per-service builder stages sharing builder_base (analytics.csproj, auth.csproj, core.csproj publishing to /App/out) and correct runner ENTRYPOINT assembly names (analytics.dll, auth.dll, core.dll); fix GITHUB_SA in makefile to use `:= $(shell git rev-parse HEAD)` instead of broken `echo"$(git rev-parse HEAD)"`; add .dockerignore excluding .git, bin/obj, node_modules, .env/.env.*, mcp_secrets.env, backend/venv, and backend/NievoEasyFin.Tests - pedrovotf - 2026-12-22 - #94 - PENDING
+
+2026-12-22 - [FIX] - Fix SQLite double-to-decimal parsing precision in AnalyticsServiceTestBase for .NET 11 (#94)
+
+Detalhes:
+
+- Update SqliteDecimalTypeHandler.Parse in backend/NievoEasyFin.Tests/API/Analytics/Public/AnalyticsServiceTestBase.cs to parse SQLite REAL (double/float) values via G15/G7 invariant formatting before decimal.Parse, preventing .NET 11 exact binary64-to-decimal conversion artifacts (300.24999999999999289457264240M vs 300.25M) in GetPaymentSummaryBalanceAsyncTest (dotnet test: 482/482 passing, 0 warnings) - pedrovotf - 2026-12-22 - #94 - PENDING
+
+2026-12-22 - [SEC] - Pin Microsoft.Bcl.Cryptography to 11.0.1 to resolve GHSA-jhxf-6qff-p2jg (#94)
+
+Detalhes:
+
+- Add direct PackageReference for Microsoft.Bcl.Cryptography 11.0.1 in backend/NievoEasyFin.Application/application.csproj to override the vulnerable transitive 10.0.2 dependency (GHSA-jhxf-6qff-p2jg / CVE-2026-128145) across NievoEasyFin.Application, NievoEasyFin.Auth, NievoEasyFin.Analytics, NievoEasyFin.Core, and NievoEasyFin.Tests, eliminating all 4 NU1903 restore/build warnings with dotnet restore and dotnet build passing with 0 warnings - pedrovotf - 2026-12-22 - #94 - PENDING
+
 2026-12-21 - [CHG] - Update Nievo-AI submodule on develop to 1084f6c, sync multi-AI directives, and add dotnet skill symlinks (#92)
 
 Detalhes:

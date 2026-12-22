@@ -1,0 +1,11 @@
+**/.git
+**/.gitignore
+**/bin
+**/obj
+**/node_modules
+**/.env
+**/.env.*
+mcp_secrets.env
+backend/venv
+backend/NievoEasyFin.Tests
+**/dist

@@ -6,7 +6,7 @@ INFRA_PATH_DOCKER=$(INFRA_PATH)/docker
 VENV_PATH=./backend/venv
 VENV_PATH_ACTIVATE=$(VENV_PATH)/bin/activate
 
-GITHUB_SA=
+GITHUB_SA := $(shell git rev-parse HEAD)
 PYTHONPATH=.
 
 ENVIRONMENT_VARIABLE_FILE=.env
@@ -16,9 +16,6 @@ DOCKER_NAME_ANALYTICS=analytics
 DOCKER_NAME_AUTH=auth
 DOCKER_NAME_CORE=core
 DOCKER_NAME_WEB=web
-
-DOCKER_TAG=xxxxxxxxx # https://generate-random.org/hashes md5 128 -> lower
-
 
 define find.functions
 	@fgrep -h "##" $(MAKEFILE_LIST) | fgrep -v fgrep | sed -e 's/\\$$//' | sed -e 's/##//'
@@ -83,9 +80,21 @@ web-exec: ## Initialize the web application
 web-test: ## Execute test for web
 	npm --prefix $(FRONTEND_PATH) test
 
-docker-build: ## Build images
-		@echo "Not implemented" # docker build -t 
+docker-build-all: ## Build all apis
+	docker buildx bake --load
+
+docker-build-analytics: ## Build analytics service api
+	docker buildx build --target runner_analytics --no-cache -t nievo-analytics:$(GITHUB_SA) .
 	
+docker-build-core: ## Build core service api
+	docker buildx build --target runner_core --no-cache -t nievo-core:$(GITHUB_SA) .
+
+docker-build-auth: ## Build auth service api
+	docker buildx build --target runner_auth --no-cache -t nievo-auth:$(GITHUB_SA) .
+
+docker-build-web: ## Build web frontend application
+	docker buildx build --target runner_web --no-cache -t nievo-web:$(GITHUB_SA) .
+
 docker-nievo: ## Up the nievo app
 	infra-up
 	docker compose up -d
