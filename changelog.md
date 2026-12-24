@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-24 - [BUILD] - Add CI/CD Docker build and infra validation workflow, upgrade backend CI to .NET 11, and expand docker-bake targets (#94)
+
+Detalhes:
+
+- Create .github/workflows/docker-build.yml (`Docker Build & Infra Validation` on `pull_request` and `workflow_dispatch` with `permissions: contents: read` and `concurrency`) running `docker-build` (shell/Node syntax validation of infraestrutura/docker/web/40-env-config.sh and `docker/bake-action@v6` building all 8 `docker-bake.hcl` targets with isolated per-target GHA cache scopes and `push: false`) and `infra-validate` (`docker compose config --quiet`, `kong config parse` against Kong 3.7, and `kubectl kustomize --load-restrictor=LoadRestrictionsNone` + PyYAML integrity checks across all 29 Kubernetes resources and Secret/ConfigMap references) - pedrovotf - 2026-12-24 - #94 - PENDING
+- Update .github/workflows/backend-tests.yml to upgrade `dotnet-version` from `'10.0.x'` to `'11.0.x'` and add `workflow_dispatch`, `permissions: contents: read`, and `concurrency`; expand docker-bake.hcl with `alembic_core_downgrade` and `alembic_auth_downgrade` targets plus `group "all"` covering all 8 Dockerfile runner targets while keeping `group "default"` backwards-compatible (verified locally: `docker buildx bake all --load` 8/8 images, `40-env-config.sh`, `docker compose config`, `kong config parse`, Kustomize 29 resources, `dotnet test` 482/482 with 0 warnings, `npm run lint` 0 errors, `npm test` 87/87, and `npm run build`) - pedrovotf - 2026-12-24 - #94 - PENDING
+
 2026-12-24 - [CHG] - Optimize Alembic Docker images using python:3.15-slim-trixie and shared runtime base (#94)
 
 Detalhes:

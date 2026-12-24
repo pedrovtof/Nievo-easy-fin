@@ -1,0 +1,176 @@
+name: Docker Build & Infra Validation
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docker-build:
+    name: Build Docker Images (All Targets)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate web entrypoint script
+        run: |
+          sh -n infraestrutura/docker/web/40-env-config.sh
+          TMPDIR="$(mktemp -d)"
+          trap 'rm -rf "$TMPDIR"' EXIT
+          ENV_CONFIG_OUTPUT="$TMPDIR/env-config.js" \
+            VITE_GOOGLE_CLIENT_ID="ci-client-id" \
+            VITE_BASE_AUTH_URL="http://localhost:8000/auth" \
+            VITE_BASE_CORE_URL="http://localhost:8000/core" \
+            VITE_BASE_ANALYTICS_URL="http://localhost:8000/analytics" \
+            VITE_TIMEOUT_API="10000" \
+            VITE_USE_MOCK="false" \
+            sh infraestrutura/docker/web/40-env-config.sh
+          node --check "$TMPDIR/env-config.js"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Build all 8 Dockerfile runner targets defined in docker-bake.hcl without pushing.
+      # Distinct per-target GHA cache scopes prevent targets from overwriting each other's cache.
+      - name: Build all container images
+        uses: docker/bake-action@v6
+        with:
+          files: docker-bake.hcl
+          targets: all
+          push: false
+          load: false
+          set: |
+            analytics.cache-from=type=gha,scope=analytics
+            analytics.cache-to=type=gha,mode=max,scope=analytics
+            auth.cache-from=type=gha,scope=auth
+            auth.cache-to=type=gha,mode=max,scope=auth
+            core.cache-from=type=gha,scope=core
+            core.cache-to=type=gha,mode=max,scope=core
+            web.cache-from=type=gha,scope=web
+            web.cache-to=type=gha,mode=max,scope=web
+            alembic_core.cache-from=type=gha,scope=alembic_core
+            alembic_core.cache-to=type=gha,mode=max,scope=alembic_core
+            alembic_core_downgrade.cache-from=type=gha,scope=alembic_core_downgrade
+            alembic_core_downgrade.cache-to=type=gha,mode=max,scope=alembic_core_downgrade
+            alembic_auth.cache-from=type=gha,scope=alembic_auth
+            alembic_auth.cache-to=type=gha,mode=max,scope=alembic_auth
+            alembic_auth_downgrade.cache-from=type=gha,scope=alembic_auth_downgrade
+            alembic_auth_downgrade.cache-to=type=gha,mode=max,scope=alembic_auth_downgrade
+
+  infra-validate:
+    name: Validate Compose, Kong & Kubernetes
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # Render Docker Compose inside a temporary directory using .env-example so env_file
+      # references resolve cleanly in CI without creating tracked or untracked .env files.
+      - name: Validate Docker Compose configuration
+        run: |
+          TMPDIR="$(mktemp -d)"
+          trap 'rm -rf "$TMPDIR"' EXIT
+          mkdir -p "$TMPDIR/docker"
+          cp infraestrutura/docker/docker-compose.yml "$TMPDIR/docker/docker-compose.yml"
+          cp infraestrutura/docker/.env-example "$TMPDIR/docker/.env-example"
+          cp infraestrutura/docker/.env-example "$TMPDIR/docker/.env"
+          docker compose \
+            --env-file "$TMPDIR/docker/.env-example" \
+            -f "$TMPDIR/docker/docker-compose.yml" \
+            config --quiet
+
+      - name: Validate Kong declarative configuration
+        run: |
+          docker run --rm \
+            -e KONG_DATABASE=off \
+            -v "$PWD/infraestrutura/docker/tools/kong/kong.yml:/kong.yml:ro" \
+            kong/kong-gateway:3.7 \
+            kong config parse /kong.yml
+
+      # Render Kustomize manifests in a temporary workspace populated from .env-example
+      # and verify YAML validity plus Secret/ConfigMap key references.
+      - name: Validate Kubernetes manifests and Kustomize rendering
+        run: |
+          TMPDIR="$(mktemp -d)"
+          trap 'rm -rf "$TMPDIR"' EXIT
+          mkdir -p "$TMPDIR/docker/tools/kong" "$TMPDIR/kubernets"
+          cp infraestrutura/docker/.env-example "$TMPDIR/docker/.env"
+          cp infraestrutura/docker/tools/kong/kong.yml "$TMPDIR/docker/tools/kong/kong.yml"
+          cp infraestrutura/kubernets/kustomization.yaml "$TMPDIR/kubernets/kustomization.yaml"
+          cp infraestrutura/kubernets/manifest.yaml "$TMPDIR/kubernets/manifest.yaml"
+
+          kubectl kustomize --load-restrictor=LoadRestrictionsNone "$TMPDIR/kubernets" > "$TMPDIR/rendered.yaml"
+
+          if python3 -c "import yaml" 2>/dev/null; then
+            PYTHON_BIN="python3"
+          else
+            python3 -m venv "$TMPDIR/venv"
+            "$TMPDIR/venv/bin/pip" install --quiet pyyaml
+            PYTHON_BIN="$TMPDIR/venv/bin/python"
+          fi
+
+          "$PYTHON_BIN" - "$TMPDIR/rendered.yaml" <<'PY'
+          import sys
+          import yaml
+
+          with open(sys.argv[1], "r", encoding="utf-8") as handle:
+              docs = [doc for doc in yaml.safe_load_all(handle) if doc is not None]
+
+          if not docs:
+              raise SystemExit("Kustomize produced zero Kubernetes resources.")
+
+          secrets = {}
+          configmaps = {}
+          for doc in docs:
+              if not all(k in doc for k in ("apiVersion", "kind", "metadata")) or "name" not in doc["metadata"]:
+                  raise SystemExit(f"Invalid Kubernetes resource document: {doc}")
+              if doc["kind"] == "Secret":
+                  secrets[doc["metadata"]["name"]] = (
+                      set((doc.get("data") or {}).keys())
+                      | set((doc.get("stringData") or {}).keys())
+                  )
+              elif doc["kind"] == "ConfigMap":
+                  configmaps[doc["metadata"]["name"]] = set((doc.get("data") or {}).keys())
+
+          if "nievo-env-secret" not in secrets:
+              raise SystemExit("Expected generated Secret 'nievo-env-secret' was not found.")
+          if "kong-declarative-config" not in configmaps:
+              raise SystemExit("Expected generated ConfigMap 'kong-declarative-config' was not found.")
+
+          def validate_refs(node, owner):
+              if isinstance(node, dict):
+                  if "secretKeyRef" in node:
+                      ref = node["secretKeyRef"]
+                      secret_name, key = ref["name"], ref["key"]
+                      if secret_name not in secrets:
+                          raise SystemExit(f"{owner}: missing Secret '{secret_name}'")
+                      if key not in secrets[secret_name]:
+                          raise SystemExit(f"{owner}: missing key '{key}' in Secret '{secret_name}'")
+                  if "secretRef" in node:
+                      secret_name = node["secretRef"]["name"]
+                      if secret_name not in secrets:
+                          raise SystemExit(f"{owner}: missing Secret '{secret_name}'")
+                  if "configMap" in node and isinstance(node["configMap"], dict) and "name" in node["configMap"]:
+                      cm_name = node["configMap"]["name"]
+                      if cm_name not in configmaps:
+                          raise SystemExit(f"{owner}: missing ConfigMap '{cm_name}'")
+                  for value in node.values():
+                      validate_refs(value, owner)
+              elif isinstance(node, list):
+                  for item in node:
+                      validate_refs(item, owner)
+
+          for doc in docs:
+              validate_refs(doc, f"{doc['kind']}/{doc['metadata']['name']}")
+
+          print(f"Validated {len(docs)} Kubernetes resources ({len(secrets)} Secret, {len(configmaps)} ConfigMaps).")
+          PY

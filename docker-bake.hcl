@@ -1,5 +1,20 @@
+# Default application runtime images (kept backwards-compatible for local builds)
 group "default" {
   targets = ["analytics", "auth", "core", "web"]
+}
+
+# Complete container matrix covering all application services and Alembic migration runners
+group "all" {
+  targets = [
+    "analytics",
+    "auth",
+    "core",
+    "web",
+    "alembic_core",
+    "alembic_core_downgrade",
+    "alembic_auth",
+    "alembic_auth_downgrade"
+  ]
 }
 
 target "analytics" {
@@ -27,7 +42,17 @@ target "alembic_core" {
   tags   = ["runner-alembic-core-upgrade:latest"]
 }
 
+target "alembic_core_downgrade" {
+  target = "runner_alembic_core_downgrade"
+  tags   = ["runner-alembic-core-downgrade:latest"]
+}
+
 target "alembic_auth" {
   target = "runner_alembic_auth_upgrade"
   tags   = ["runner-alembic-auth-upgrade:latest"]
+}
+
+target "alembic_auth_downgrade" {
+  target = "runner_alembic_auth_downgrade"
+  tags   = ["runner-alembic-auth-downgrade:latest"]
 }
