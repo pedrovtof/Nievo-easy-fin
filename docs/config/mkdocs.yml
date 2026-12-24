@@ -27,6 +27,7 @@ nav:
   - Procedimentos Operacionais:
     - Ambiente e Desenvolvimento: content/ProcedimentosOperacionais/intro.md
     - Docker, Clusters e Migrações: content/ProcedimentosOperacionais/docker_migracoes.md
+    - Deploy em Kubernetes (K8s): content/ProcedimentosOperacionais/deploy_kubernetes.md
   - Boas Práticas:
     - Padrões Técnicos e Arquitetura: content/BoasPraticas/intro.md
   - Atualizações e Histórico:

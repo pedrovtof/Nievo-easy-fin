@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-24 - [DOC] - Document Kubernetes deployment guide, Mermaid architecture diagrams, MkDocs pages, and bilingual README (#94)
+
+Detalhes:
+
+- Create docs/config/docs/content/ProcedimentosOperacionais/deploy_kubernetes.md providing a complete step-by-step Kubernetes deployment guide for namespace `nievo-easy-fin` (29 resources, `.env` formatting and DNS-1035 hostnames, building and loading all 8 Docker images, Option 1 Kustomize `--load-restrictor=LoadRestrictionsNone` and Option 2 manual `kubectl`, Alembic upgrade and suspended downgrade Jobs, NGINX Ingress `*.nievo.br`, `minikube tunnel`, `make k8s-forward-*`, health checks, troubleshooting, cleanup, CI/CD validation, and 2 Mermaid diagrams) and register it in docs/config/mkdocs.yml (23/23 valid nav paths) - pedrovotf - 2026-12-24 - #94 - PENDING
+- Synchronize 14 existing MkDocs pages (ArquiteturaSistema/infraestrutura.md, ArquiteturaSistema/intro.md, ArquiteturaSistema/banco_de_dados.md, ProcedimentosOperacionais/docker_migracoes.md, ProcedimentosOperacionais/intro.md, ApiIntegracoes/intro.md, ApiIntegracoes/auth_endpoints.md, ApiIntegracoes/core_endpoints.md, ApiIntegracoes/analytics_endpoints.md, Frontend/intro.md, BoasPraticas/intro.md, FluxosNegocio/about.md, AtualizacoesHistorico/intro.md, and docs/config/docs/index.md) and bilingual README.MD (PT-BR and EN-US) with the .NET 11, Kong 3.7 DB-less, runtime web env, CI/CD, and Kubernetes deployment pattern; Postman audit confirmed zero backend HTTP contract changes in branch (no Postman upsert required, zero HTTP executions, zero non-LOCAL touches) - pedrovotf - 2026-12-24 - #94 - PENDING
+
 2026-12-24 - [BUILD] - Add CI/CD Docker build and infra validation workflow, upgrade backend CI to .NET 11, and expand docker-bake targets (#94)
 
 Detalhes:

@@ -4,18 +4,18 @@ A comunicação entre os clientes (Frontend React/Vite, aplicativos móbiles ou 
 
 ---
 
-## 🌐 1. Base URLs e Roteamento
+## 🌐 1. Base URLs e Roteamento (Kong Gateway 3.7 DB-less)
 
-Todas as chamadas devem utilizar o endereço público do Kong Gateway (Porta `8000`). O Gateway intercepta os prefixos de URL e roteia internamente para os respectivos serviços:
+Em ambientes containerizados (Docker Compose e Kubernetes), todas as chamadas utilizam o endereço público do **Kong API Gateway 3.7** (`http://localhost:8000` localmente ou `http://api.nievo.br` via NGINX Ingress no Kubernetes). O arquivo declarativo `infraestrutura/docker/tools/kong/kong.yml` define **36 rotas explícitas cobrindo todos os 52 endpoints** com reescrita de URI por serviço via `request-transformer` (`$(uri_captures[1])`), suporte a preflight `OPTIONS`, CORS global e rate-limiting em Redis 8.2 (a validação JWT é executada diretamente pelos microsserviços `.NET 11`):
 
+```text
+http://localhost:8000 (ou http://api.nievo.br no Kubernetes Ingress)
+├── /auth/api/...       --> Roteado para auth-service      (http://nievo-auth:8080      — 13 rotas / 14 endpoints)
+├── /core/api/...       --> Roteado para core-service      (http://nievo-core:8080      — 20 rotas / 35 endpoints)
+└── /analytics/api/...  --> Roteado para analytics-service (http://nievo-analytics:8080 — 3 rotas / 3 endpoints)
 ```
-https://api.nievo.com.br/
-├── /api/auth/...   --> Roteado para Auth Service (Porta 8081)
-├── /api/core/...   --> Roteado para Core Service (Porta 8082)
-└── /api/data/...   --> Roteado para Data Service Python (Porta 8083)
-```
 
-> **Execução Local dos Serviços .NET (`launchSettings.json`):** `NievoEasyFin.Auth` (`http://localhost:5090`), `NievoEasyFin.Core` (`http://localhost:5203`) e `NievoEasyFin.Analytics` (`http://localhost:5204` / `https://localhost:7282`, via `make dotnet-run-analytics`).
+> **Execução Local Direta dos Serviços `.NET 11` (`launchSettings.json`):** `NievoEasyFin.Auth` (`http://localhost:5090`), `NievoEasyFin.Core` (`http://localhost:5203`) e `NievoEasyFin.Analytics` (`http://localhost:5204` / `https://localhost:7282`, via `make dotnet-run-analytics`).
 
 ---
 

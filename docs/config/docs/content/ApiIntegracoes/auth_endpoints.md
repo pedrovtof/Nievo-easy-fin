@@ -1,9 +1,9 @@
 # Endpoints de Autenticação (Auth Service)
 
-O microsserviço `NievoEasyFin.Auth` (Porta interna `8081`, rota de entrada Kong `/api/auth`) gerencia todo o ciclo de vida da identidade do usuário, tokens JWT, termos de uso e recuperação de credenciais.
+O microsserviço `NievoEasyFin.Auth` (`.NET 11`, porta container `8080` / porta local dev `5090`, prefixo de entrada Kong `/auth`) gerencia todo o ciclo de vida da identidade do usuário, tokens JWT, termos de uso e recuperação de credenciais.
 
 Em conformidade com os princípios **SOLID** (Princípio da Responsabilidade Única - *SRP* e Princípio da Segregação de Interfaces - *ISP*) e padrões **RESTful**, as responsabilidades foram organizadas entre:
-- **`UsersController`** (`/api/public/v1/Users`): Consome `IAuthUserService` para criação de usuários (tradicional e SSO) e fluxo de redefinição de senha (`password-reset`).
+- **`UserController`** (`/api/public/v1/User`): Consome `IAuthUserService` para criação de usuários (tradicional e SSO) e fluxo de redefinição de senha (`password-reset`).
 - **`AuthenticatorController`** (`/api/public/v1/Authenticator`): Consome `IAuthenticatorService` para operações de autenticação de sessão (`singin`), validação de e-mail por PIN e consulta aos termos de uso vigentes.
 - **`HealthCheckController`** (`/api/admin/v1/HealthCheck`): Endpoints administrativos de verificação de nós de banco de dados, cache Redis e serviço SMTP.
 
@@ -11,9 +11,9 @@ Em conformidade com os princípios **SOLID** (Princípio da Responsabilidade Ún
 
 ---
 
-## 👤 1. Endpoints de Usuários e Recuperação (`/api/public/v1/Users`)
+## 👤 1. Endpoints de Usuários e Recuperação (`/api/public/v1/User`)
 
-### 1. `POST /api/public/v1/Users/singup`
+### 1. `POST /api/public/v1/User/singup`
 Cria uma nova conta de usuário tradicional por e-mail e senha.
 
 - **Headers Obrigatórios:**
@@ -41,7 +41,7 @@ Cria uma nova conta de usuário tradicional por e-mail e senha.
 
 ---
 
-### 2. `POST /api/public/v1/Users/singup-sso`
+### 2. `POST /api/public/v1/User/singup-sso`
 Cria ou vincula uma conta de usuário utilizando login social (Google OAuth, mapeado pelo enumerador `EnumSsoProvider.GOOGLE = 1` com ID determinístico semeado na migração `cfc9672516f6_insert_basicos.py` em `journey.sso_provider`, assim como `EnumUserStatus` `1..3` em `user_details.user_status`). A consulta do provedor ativo em `journey.sso_provider` e a validação do token Google OAuth2 são realizadas pela instância *scoped* de `SSoProviderAuth` vinculada ao `AuthReplica` da requisição.
 
 - **Headers Obrigatórios:** `User-Agent`, `Host`.
@@ -60,7 +60,7 @@ Cria ou vincula uma conta de usuário utilizando login social (Google OAuth, map
 
 ---
 
-### 3. `POST /api/public/v1/Users/password-reset`
+### 3. `POST /api/public/v1/User/password-reset`
 Inicia o processo de recuperação de conta solicitando um PIN numérico de 6 dígitos para o e-mail do usuário.
 
 - **Corpo da Requisição:**
@@ -76,7 +76,7 @@ Inicia o processo de recuperação de conta solicitando um PIN numérico de 6 d�
 
 ---
 
-### 4. `PATCH /api/public/v1/Users/password-reset`
+### 4. `PATCH /api/public/v1/User/password-reset`
 Conclui a redefinição de senha informando o PIN recebido por e-mail e a nova senha.
 
 - **Corpo da Requisição:**

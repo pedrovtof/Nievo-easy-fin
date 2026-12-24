@@ -812,15 +812,16 @@ As operações de remoção (`DELETE`) das 5 entidades do Core também utilizam 
 
 ---
 
-## ⚡ 3. Redis (Cache e Dados Voláteis)
+## ⚡ 3. Redis 8.2 (Cache e Dados Voláteis)
 
 - **Entidades Bancárias (`BankCacheEntity`):** Cache com a chave `bank:{name}:{type}` para evitar reconsultas no PostgreSQL.
 - **Tipos de Banco (`BankTypeCacheEntity`):** Cache com a chave `bank_type:{id}`.
 - **PINs de Ativação (`TokenSingupUserEntity`):** Chave `singup_token:{email}` (TTL de 15 min).
 - **PINs de Redefinição (`TokenPasswordResetEntity`):** Chave `reset_password:{email}` (TTL curto).
+- **Rate Limiting do Kong Gateway 3.7:** Contadores por IP armazenados no database `1` (`redis-main:6379`).
 
 ---
 
-## 📊 4. ClickHouse (OLAP)
+## 📊 4. Nota Histórica — Remoção do ClickHouse / Zookeeper
 
-Cluster colunar de 2 nós (`clickhouse_nodea` e `clickhouse_nodeb`) sincronizados via **Zookeeper** (`zookeeper:2181`) para agregação de relatórios analíticos de alta performance.
+Os serviços legados **ClickHouse** (`clickhouse_nodea` / `clickhouse_nodeb`) e **Apache Zookeeper** foram descontinuados e removidos da infraestrutura Docker Compose e Kubernetes. Todas as agregações analíticas do produto são executadas pelo microsserviço `NievoEasyFin.Analytics` (`.NET 11`) em arquitetura **somente-réplica** diretamente sobre `AuthReplica` e `CoreReplica` no PostgreSQL 16.9 (`postgres-nodeb`).
