@@ -9,3 +9,5 @@ mcp_secrets.env
 backend/venv
 backend/NievoEasyFin.Tests
 **/dist
+**/__pycache__
+**/*.pyc

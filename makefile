@@ -3,6 +3,10 @@ BACKEND_PATH=./backend
 FRONTEND_PATH=./frontend/web
 INFRA_PATH=./infraestrutura
 INFRA_PATH_DOCKER=$(INFRA_PATH)/docker
+INFRA_PATH_K8S=$(INFRA_PATH)/kubernets
+K8S_NAMESPACE=nievo-easy-fin
+K8S_WEB_LOCAL_PORT=8080
+K8S_KONG_LOCAL_PORT=8000
 VENV_PATH=./backend/venv
 VENV_PATH_ACTIVATE=$(VENV_PATH)/bin/activate
 
@@ -95,6 +99,42 @@ docker-build-auth: ## Build auth service api
 docker-build-web: ## Build web frontend application
 	docker buildx build --target runner_web --no-cache -t nievo-web:$(GITHUB_SA) .
 
-docker-nievo: ## Up the nievo app
-	infra-up
-	docker compose up -d
+docker-build-alembic-auth: ## Build alembic auth service
+	docker buildx build --target runner_alembic_auth_downgrade --no-cache -t runner-alembic-auth-downgrade:$(GITHUB_SA) .
+	docker buildx build --target runner_alembic_auth_upgrade --no-cache -t runner-alembic-auth-upgrade:$(GITHUB_SA) .
+
+docker-build-alembic-core: ## Build alembic core service
+	docker buildx build --target runner_alembic_core_downgrade --no-cache -t runner-alembic-core-downgrade:$(GITHUB_SA) .
+	docker buildx build --target runner_alembic_core_upgrade --no-cache -t runner-alembic-core-upgrade:$(GITHUB_SA) .
+
+.PHONY: k8s-tunnel k8s-forward-web k8s-forward-kong k8s-forward-all
+
+k8s-tunnel: ## Expose LoadBalancer services (nievo-web :8080 and kong-proxy :8000) to localhost via minikube tunnel
+	minikube tunnel
+
+k8s-forward-web: ## Auto-reconnecting port-forward from svc/nievo-web (8080 -> container 80) to localhost
+	@echo "Forwarding http://localhost:$(K8S_WEB_LOCAL_PORT) -> svc/nievo-web:8080 (namespace $(K8S_NAMESPACE)). Press Ctrl+C to stop."
+	@trap 'exit 0' INT TERM; \
+	while true; do \
+		kubectl rollout status deployment/nievo-web -n $(K8S_NAMESPACE) --timeout=60s || true; \
+		kubectl port-forward svc/nievo-web $(K8S_WEB_LOCAL_PORT):8080 -n $(K8S_NAMESPACE) --address 127.0.0.1 || true; \
+		echo "Connection lost for svc/nievo-web. Reconnecting in 2s..."; \
+		sleep 2; \
+	done
+
+k8s-forward-kong: ## Auto-reconnecting port-forward from svc/kong-proxy (:8000) to localhost
+	@echo "Forwarding http://localhost:$(K8S_KONG_LOCAL_PORT) -> svc/kong-proxy:8000 (namespace $(K8S_NAMESPACE)). Press Ctrl+C to stop."
+	@trap 'exit 0' INT TERM; \
+	while true; do \
+		kubectl rollout status deployment/kong -n $(K8S_NAMESPACE) --timeout=60s || true; \
+		kubectl port-forward svc/kong-proxy $(K8S_KONG_LOCAL_PORT):8000 -n $(K8S_NAMESPACE) --address 127.0.0.1 || true; \
+		echo "Connection lost for svc/kong-proxy. Reconnecting in 2s..."; \
+		sleep 2; \
+	done
+
+k8s-forward-all: ## Auto-reconnecting port-forward for both nievo-web (:8080) and kong-proxy (:8000)
+	@echo "Forwarding http://localhost:$(K8S_WEB_LOCAL_PORT) -> svc/nievo-web:8080 and http://localhost:$(K8S_KONG_LOCAL_PORT) -> svc/kong-proxy:8000. Press Ctrl+C to stop."
+	@trap 'kill 0; exit 0' INT TERM; \
+	$(MAKE) --no-print-directory k8s-forward-web & \
+	$(MAKE) --no-print-directory k8s-forward-kong & \
+	wait

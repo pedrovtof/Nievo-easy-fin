@@ -1,13 +1,13 @@
 import { authApi } from '../../services/api';
 
 // Step 1: Create user (sends verification token via email, user status = INVALID)
-export const createUser = (data) => authApi.post('/api/public/v1/Users/singup', data);
+export const createUser = (data) => authApi.post('/api/public/v1/User/singup', data);
 
 // Step 2: Validate email with the PIN token received in the inbox
 export const validateEmailToken = (data) => authApi.post('/api/public/v1/Authenticator/validate:email', data);
 
 // SSO signup (unchanged)
-export const createUserSSO = (data) => authApi.post('/api/public/v1/Users/singup-sso', data);
+export const createUserSSO = (data) => authApi.post('/api/public/v1/User/singup-sso', data);
 
 // Fetch terms of use content (returns { content, version, ... })
 export const getAcceptTerms = () => authApi.get('/api/public/v1/Authenticator/accept-terms:singup');

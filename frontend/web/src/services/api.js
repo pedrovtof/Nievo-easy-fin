@@ -1,23 +1,24 @@
 import axios from 'axios';
+import { getEnv, isMockEnabled } from '../config/env.js';
 import { setupMockAdapter } from './mockData';
 
 const baseAuthUrl =
-  import.meta.env.VITE_BASE_AUTH_URL ||
-  import.meta.env.VITE_API_AUTH_URL ||
-  import.meta.env.VITE_API_BASE_URL ||
+  getEnv('VITE_BASE_AUTH_URL') ||
+  getEnv('VITE_API_AUTH_URL') ||
+  getEnv('VITE_API_BASE_URL') ||
   'http://localhost:5090';
 
 const baseCoreUrl =
-  import.meta.env.VITE_BASE_CORE_URL ||
-  import.meta.env.VITE_API_CORE_URL ||
+  getEnv('VITE_BASE_CORE_URL') ||
+  getEnv('VITE_API_CORE_URL') ||
   'http://localhost:5203';
 
 const baseAnalyticsUrl =
-  import.meta.env.VITE_BASE_ANALYTICS_URL ||
-  import.meta.env.VITE_API_ANALYTICS_URL ||
+  getEnv('VITE_BASE_ANALYTICS_URL') ||
+  getEnv('VITE_API_ANALYTICS_URL') ||
   'http://localhost:5204';
 
-const apiTimeout = Number(import.meta.env.VITE_TIMEOUT_API) || 10000;
+const apiTimeout = Number(getEnv('VITE_TIMEOUT_API')) || 10000;
 
 /**
  * Attaches the JWT Bearer token from localStorage to outgoing Axios requests
@@ -37,7 +38,7 @@ const configureInterceptors = (instance) => {
     return config;
   });
 
-  if (import.meta.env.VITE_USE_MOCK === 'true') {
+  if (isMockEnabled()) {
     setupMockAdapter(instance);
   }
 };
@@ -82,7 +83,7 @@ configureInterceptors(authApi);
 configureInterceptors(coreApi);
 configureInterceptors(analyticsApi);
 
-if (import.meta.env.VITE_USE_MOCK === 'true') {
+if (isMockEnabled()) {
   console.log('Mock Data Adapter enabled for Auth, Core, and Analytics API clients.');
 }
 

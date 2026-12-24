@@ -4,6 +4,47 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-24 - [CHG] - Optimize Alembic Docker images using python:3.15-slim-trixie and shared runtime base (#94)
+
+Detalhes:
+
+- Switch `builder_alembic_lib` and Alembic runner stages in Dockerfile from `python:3.15-trixie` to `python:3.15-slim-trixie`, install dependencies with `--no-cache-dir --no-compile`, strip `pip`, `setuptools`, `wheel`, `__pycache__`, and `.pyc`/`.pyo` files from `/opt/venv`, and introduce shared `runner_alembic_base` stage (`PYTHONDONTWRITEBYTECODE=1`, `PYTHONUNBUFFERED=1`) inherited by `runner_alembic_core_upgrade`, `runner_alembic_core_downgrade`, `runner_alembic_auth_upgrade`, and `runner_alembic_auth_downgrade` while preserving all target names and entrypoints; exclude `**/__pycache__` and `**/*.pyc` in .dockerignore - pedrovotf - 2026-12-24 - #94 - PENDING
+
+2026-12-24 - [NEW] - Add Kubernetes NGINX Ingress for *.nievo.br local routing (#94)
+
+Detalhes:
+
+- Add `Ingress/nievo-ingress` (`networking.k8s.io/v1`, `ingressClassName: nginx`) to infraestrutura/kubernets/manifest.yaml mapping `app.nievo.br` (`nievo-web:8080`), `api.nievo.br` (`kong-proxy:8000`), `auth.nievo.br` (`nievo-auth:8080`), `core.nievo.br` (`nievo-core:8080`), and `analytics.nievo.br` (`nievo-analytics:8080`), keeping `kong-admin` internal only, along with local Minikube/hosts and optional `VITE_BASE_*_URL` usage comments - pedrovotf - 2026-12-24 - #94 - PENDING
+
+2026-12-24 - [FIX] - Inject runtime VITE_* env vars into nievo-web Nginx container and default Docker env example to Kong (#94)
+
+Detalhes:
+
+- Add frontend runtime configuration helper in frontend/web/src/config/env.js (`getEnv` and `isMockEnabled` reading `window.__ENV__` before build-time `import.meta.env.VITE_*`), default frontend/web/public/env-config.js, `<script src="/env-config.js"></script>` in frontend/web/index.html, and unit tests in frontend/web/src/config/env.test.js; switch frontend/web/src/services/api.js, frontend/web/src/main.jsx, frontend/web/src/components/MockGuidePopup/index.jsx, and frontend/web/src/services/mockData.js to use the runtime helper - pedrovotf - 2026-12-24 - #94 - PENDING
+- Add Nginx entrypoint script infraestrutura/docker/web/40-env-config.sh and copy it into `/docker-entrypoint.d/40-env-config.sh` in the `runner_web` stage of Dockerfile so `nievo-env-secret` and Compose `environment` values populate `/usr/share/nginx/html/env-config.js` at container startup; update `VITE_BASE_AUTH_URL`, `VITE_BASE_CORE_URL`, and `VITE_BASE_ANALYTICS_URL` defaults in infraestrutura/docker/.env-example to route through Kong (`http://localhost:8000/{auth,core,analytics}`) - pedrovotf - 2026-12-24 - #94 - PENDING
+
+2026-12-24 - [NEW] - Add Kubernetes local exposure targets (k8s-tunnel, k8s-forward-web, k8s-forward-kong, and k8s-forward-all) (#94)
+
+Detalhes:
+
+- Add `k8s-tunnel` (`minikube tunnel`), auto-reconnecting `k8s-forward-web` (`svc/nievo-web 8080:8080`), `k8s-forward-kong` (`svc/kong-proxy 8000:8000`), and combined `k8s-forward-all` targets to makefile, and document `nievo-web` (`8080 -> containerPort 80`) and `kong-proxy` (`:8000`) local access commands in infraestrutura/kubernets/manifest.yaml - pedrovotf - 2026-12-24 - #94 - PENDING
+
+2026-12-24 - [CHG] - Configure explicit Kong Gateway routes for all Auth, Core, and Analytics endpoints (#94)
+
+Detalhes:
+
+- Update infraestrutura/docker/tools/kong/kong.yml (`_format_version: "3.0"`) to route all 52 backend endpoints across 36 explicit routes under `auth-service` (`http://nievo-auth:8080`, 13 routes / 14 endpoints), `core-service` (`http://nievo-core:8080`, 20 routes / 35 endpoints), and `analytics-service` (`http://nievo-analytics:8080`, 3 routes / 3 endpoints, replacing legacy `data-service`); add service-level `request-transformer` plugins rewriting upstream URIs to `$(uri_captures[1])` with Kong 3.7-compliant case-insensitive regex paths (`~/(?i)api/...`, `strip_path: false`) and `OPTIONS` preflight support on every route; update global `cors` methods to include `PATCH` and `OPTIONS`; migrate global Redis `rate-limiting` from deprecated flat `redis_*` fields to the nested `config.redis.*` object (`host: redis-main`); remove unused Kong `jwt`, `consumers`, and `jwt_secrets` blocks since JWT validation is handled by the .NET services (verified with `kong config parse`: 0 errors, 0 warnings) - pedrovotf - 2026-12-24 - #94 - PENDING
+- Add Kubernetes-compatible `tools_network` DNS aliases (`nievo-auth`, `nievo-core`, `nievo-analytics`, `redis-main`) in infraestrutura/docker/docker-compose.yml so Docker Compose and Kubernetes share the single infraestrutura/docker/tools/kong/kong.yml file - pedrovotf - 2026-12-24 - #94 - PENDING
+- Replace the inline `kong-declarative-config` ConfigMap in infraestrutura/kubernets/manifest.yaml with a Kustomize `configMapGenerator` entry in infraestrutura/kubernets/kustomization.yaml importing `kong.yml=../docker/tools/kong/kong.yml`, remove the unused `KONG_JWT_SECRET` env var, and pin `KONG_NGINX_WORKER_PROCESSES: "1"` in the `kong` Deployment to prevent OOMKills under `1Gi` memory limits (validated live on Minikube v1.37.0: 3 services, 36 routes, Redis rate-limiting, CORS preflight `PATCH`, JWT `401`, and disallowed method `404`) - pedrovotf - 2026-12-24 - #94 - PENDING
+- Add `local all all trust` rule to `pg_hba.conf` in infraestrutura/docker/postgres/node_a/pg_hba.conf and `ConfigMap/postgres-config` in infraestrutura/kubernets/manifest.yaml to permit local Unix-socket connections (`pg_isready` probes and local `psql`) and eliminate `FATAL: no pg_hba.conf entry for host "[local]"` errors - pedrovotf - 2026-12-24 - #94 - PENDING
+- Fix frontend Auth `User` route paths from plural `/api/public/v1/Users/...` to singular `/api/public/v1/User/...` in frontend/web/src/pages/ForgotPassword/api.js (`password-reset` POST/PATCH) and frontend/web/src/pages/Register/api.js (`singup`, `singup-sso`) to match `NievoEasyFin.Auth.Controllers.Public.UserController` - pedrovotf - 2026-12-24 - #94 - PENDING
+
+2026-12-23 - [NEW] - Create Kubernetes manifest from Docker stack (#94)
+
+Detalhes:
+
+- Create multi-document Kubernetes manifest in infraestrutura/kubernets/manifest.yaml mirroring infraestrutura/docker/ (namespace nievo-easy-fin, file-mount ConfigMaps postgres-config and kong-declarative-config, PostgreSQL primary/replica StatefulSets postgres-nodea and postgres-nodeb with PVCs and replica init script, Redis StatefulSet redis-main with PVC, Alembic upgrade Jobs and suspended downgrade Jobs, .NET 11 Deployments and ClusterIP Services for nievo-auth, nievo-core, and nievo-analytics, nievo-web Deployment with LoadBalancer Service on port 8080 -> 80, and DB-less Kong Gateway Deployment with kong-proxy LoadBalancer and internal kong-admin ClusterIP Services); centralize 100% of environment variables in the `.env`-backed Secret `nievo-env-secret` via infraestrutura/kubernets/kustomization.yaml (`secretGenerator`), infraestrutura/kubernets/.env-example (strict unquoted KEY=VALUE Kubernetes env-file format with CHANGE_ME placeholders), and infraestrutura/kubernets/.gitignore - pedrovotf - 2026-12-23 - #94 - PENDING
+
 2026-12-22 - [BUILD] - Upgrade backend projects to .NET 11 and standardize multi-stage Docker single-deploy stack (#94)
 
 Detalhes:
