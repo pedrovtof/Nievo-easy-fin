@@ -10,9 +10,10 @@ import { ThemeContextProvider } from './context/ThemeContext';
 import { LanguageProvider } from './core/global/i18n/LanguageContext';
 import './index.css';
 import App from './App.jsx';
+import { getEnv } from './config/env';
 import MockGuidePopup from './components/MockGuidePopup';
 
-const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || 'dummy_client_id';
+const googleClientId = getEnv('VITE_GOOGLE_CLIENT_ID', 'dummy_client_id');
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

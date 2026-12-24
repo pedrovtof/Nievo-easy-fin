@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import MockGuidePopupView from './View';
+import { isMockEnabled } from '../../config/env';
 import { getMockState } from '../../services/mockData';
 
 /**
@@ -25,7 +26,7 @@ const MockGuidePopup = () => {
   };
 
   // Only render if in mock mode
-  if (import.meta.env.VITE_USE_MOCK !== 'true') return null;
+  if (!isMockEnabled()) return null;
 
   return (
     <MockGuidePopupView

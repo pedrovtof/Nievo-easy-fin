@@ -2,38 +2,337 @@ _format_version: "3.0"
 
 services:
   - name: auth-service
-    url: http://127.0.0.1:8081
+    url: http://nievo-auth:8080
+    plugins:
+      - name: request-transformer
+        enabled: true
+        config:
+          replace:
+            uri: "$(uri_captures[1])"
     routes:
-      - name: route-auth-service
+      - name: auth-admin-healthcheck
+        strip_path: false
+        methods:
+          - GET
+          - OPTIONS
         paths:
-          - /api/auth
-        strip_path: true
-        plugins:
-              - name: jwt
-                enabled: true
-                config:
-                  key_claim_name: kid
-                  claims_to_verify:
-                    - exp
-  
+          - ~/(?i)auth(/api/admin/v1/HealthCheck)/?$
+
+      - name: auth-admin-healthcheck-pgsql-main
+        strip_path: false
+        methods:
+          - GET
+          - OPTIONS
+        paths:
+          - ~/(?i)auth(/api/admin/v1/HealthCheck/pgsql:main-node)/?$
+
+      - name: auth-admin-healthcheck-pgsql-replica
+        strip_path: false
+        methods:
+          - GET
+          - OPTIONS
+        paths:
+          - ~/(?i)auth(/api/admin/v1/HealthCheck/pgsql:replica-node)/?$
+
+      - name: auth-admin-healthcheck-cache-main
+        strip_path: false
+        methods:
+          - GET
+          - OPTIONS
+        paths:
+          - ~/(?i)auth(/api/admin/v1/HealthCheck/cache:main-node)/?$
+
+      - name: auth-admin-healthcheck-smtp
+        strip_path: false
+        methods:
+          - POST
+          - OPTIONS
+        paths:
+          - ~/(?i)auth(/api/admin/v1/HealthCheck/smtp)/?$
+
+      - name: auth-public-authenticator-singin
+        strip_path: false
+        methods:
+          - POST
+          - OPTIONS
+        paths:
+          - ~/(?i)auth(/api/public/v1/Authenticator/singin)/?$
+
+      - name: auth-public-authenticator-singin-sso
+        strip_path: false
+        methods:
+          - POST
+          - OPTIONS
+        paths:
+          - ~/(?i)auth(/api/public/v1/Authenticator/singin-sso)/?$
+
+      - name: auth-public-authenticator-validate-email
+        strip_path: false
+        methods:
+          - POST
+          - OPTIONS
+        paths:
+          - ~/(?i)auth(/api/public/v1/Authenticator/validate:email)/?$
+
+      - name: auth-public-authenticator-send-validate-email
+        strip_path: false
+        methods:
+          - POST
+          - OPTIONS
+        paths:
+          - ~/(?i)auth(/api/public/v1/Authenticator/send-validate:email)/?$
+
+      - name: auth-public-authenticator-accept-terms-singup
+        strip_path: false
+        methods:
+          - GET
+          - OPTIONS
+        paths:
+          - ~/(?i)auth(/api/public/v1/Authenticator/accept-terms:singup)/?$
+
+      - name: auth-public-user-singup
+        strip_path: false
+        methods:
+          - POST
+          - OPTIONS
+        paths:
+          - ~/(?i)auth(/api/public/v1/User/singup)/?$
+
+      - name: auth-public-user-singup-sso
+        strip_path: false
+        methods:
+          - POST
+          - OPTIONS
+        paths:
+          - ~/(?i)auth(/api/public/v1/User/singup-sso)/?$
+
+      - name: auth-public-user-password-reset
+        strip_path: false
+        methods:
+          - POST
+          - PATCH
+          - OPTIONS
+        paths:
+          - ~/(?i)auth(/api/public/v1/User/password-reset)/?$
+
   - name: core-service
-    url: http://127.0.0.1:8082
+    url: http://nievo-core:8080
+    plugins:
+      - name: request-transformer
+        enabled: true
+        config:
+          replace:
+            uri: "$(uri_captures[1])"
     routes:
-      - name: route-core-service
+      - name: core-admin-healthcheck
+        strip_path: false
+        methods:
+          - GET
+          - OPTIONS
         paths:
-          - /api/core
-        strip_path: true
-  
-  - name: data-service
-    url: http://127.0.0.1:8083
+          - ~/(?i)core(/api/admin/v1/HealthCheck)/?$
+
+      - name: core-admin-healthcheck-pgsql-main
+        strip_path: false
+        methods:
+          - GET
+          - OPTIONS
+        paths:
+          - ~/(?i)core(/api/admin/v1/HealthCheck/pgsql:main-node)/?$
+
+      - name: core-admin-healthcheck-pgsql-replica
+        strip_path: false
+        methods:
+          - GET
+          - OPTIONS
+        paths:
+          - ~/(?i)core(/api/admin/v1/HealthCheck/pgsql:replica-node)/?$
+
+      - name: core-private-bank
+        strip_path: false
+        methods:
+          - POST
+          - OPTIONS
+        paths:
+          - ~/(?i)core(/api/private/v1/Bank)/?$
+
+      - name: core-private-bank-card
+        strip_path: false
+        methods:
+          - POST
+          - OPTIONS
+        paths:
+          - ~/(?i)core(/api/private/v1/Bank/card)/?$
+
+      - name: core-public-bank
+        strip_path: false
+        methods:
+          - GET
+          - OPTIONS
+        paths:
+          - ~/(?i)core(/api/public/v1/Bank)/?$
+
+      - name: core-public-bank-card
+        strip_path: false
+        methods:
+          - GET
+          - OPTIONS
+        paths:
+          - ~/(?i)core(/api/public/v1/Bank/card)/?$
+
+      - name: core-public-card-type
+        strip_path: false
+        methods:
+          - GET
+          - OPTIONS
+        paths:
+          - ~/(?i)core(/api/public/v1/Card/type)/?$
+
+      - name: core-public-card-flag
+        strip_path: false
+        methods:
+          - GET
+          - OPTIONS
+        paths:
+          - ~/(?i)core(/api/public/v1/Card/flag)/?$
+
+      - name: core-public-payment
+        strip_path: false
+        methods:
+          - GET
+          - POST
+          - PATCH
+          - DELETE
+          - OPTIONS
+        paths:
+          - ~/(?i)core(/api/public/v1/Payment)/?$
+
+      - name: core-public-payment-status
+        strip_path: false
+        methods:
+          - GET
+          - OPTIONS
+        paths:
+          - ~/(?i)core(/api/public/v1/Payment/status)/?$
+
+      - name: core-public-payment-type
+        strip_path: false
+        methods:
+          - GET
+          - OPTIONS
+        paths:
+          - ~/(?i)core(/api/public/v1/Payment/type)/?$
+
+      - name: core-public-payment-scheduler
+        strip_path: false
+        methods:
+          - GET
+          - OPTIONS
+        paths:
+          - ~/(?i)core(/api/public/v1/Payment/scheduler)/?$
+
+      - name: core-public-payment-situation
+        strip_path: false
+        methods:
+          - GET
+          - OPTIONS
+        paths:
+          - ~/(?i)core(/api/public/v1/Payment/situation)/?$
+
+      - name: core-public-user
+        strip_path: false
+        methods:
+          - PATCH
+          - OPTIONS
+        paths:
+          - ~/(?i)core(/api/public/v1/User)/?$
+
+      - name: core-public-user-details
+        strip_path: false
+        methods:
+          - GET
+          - OPTIONS
+        paths:
+          - ~/(?i)core(/api/public/v1/User/details)/?$
+
+      - name: core-public-user-banks
+        strip_path: false
+        methods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          - OPTIONS
+        paths:
+          - ~/(?i)core(/api/public/v1/User/banks)/?$
+
+      - name: core-public-user-bank-card
+        strip_path: false
+        methods:
+          - GET
+          - POST
+          - PUT
+          - DELETE
+          - OPTIONS
+        paths:
+          - ~/(?i)core(/api/public/v1/User/bank-card)/?$
+
+      - name: core-public-user-goal
+        strip_path: false
+        methods:
+          - GET
+          - POST
+          - PATCH
+          - DELETE
+          - OPTIONS
+        paths:
+          - ~/(?i)core(/api/public/v1/User/goal)/?$
+
+      - name: core-public-user-category
+        strip_path: false
+        methods:
+          - GET
+          - POST
+          - PATCH
+          - DELETE
+          - OPTIONS
+        paths:
+          - ~/(?i)core(/api/public/v1/User/category)/?$
+
+  - name: analytics-service
+    url: http://nievo-analytics:8080
+    plugins:
+      - name: request-transformer
+        enabled: true
+        config:
+          replace:
+            uri: "$(uri_captures[1])"
     routes:
-      - name: route-data-service
+      - name: analytics-admin-healthcheck
+        strip_path: false
+        methods:
+          - GET
+          - OPTIONS
         paths:
-          - /api/data
-        strip_path: true
+          - ~/(?i)analytics(/api/admin/v1/HealthCheck)/?$
+
+      - name: analytics-public-payment-summary-balance
+        strip_path: false
+        methods:
+          - GET
+          - OPTIONS
+        paths:
+          - ~/(?i)analytics(/api/public/v1/payment/summary-balance)/?$
+
+      - name: analytics-public-payment-summary-goals
+        strip_path: false
+        methods:
+          - GET
+          - OPTIONS
+        paths:
+          - ~/(?i)analytics(/api/public/v1/payment/summary-goals)/?$
 
 plugins:
-
   - name: rate-limiting
     enabled: true
     protocols:
@@ -49,14 +348,15 @@ plugins:
       hour: 1500
       second: 5
       policy: redis
-      redis_database: 1
-      redis_host: redish
-      redis_port: 6379
-      redis_ssl: false
-      redis_ssl_verify: false
-      redis_timeout: 2000
+      redis:
+        database: 1
+        host: redis-main
+        port: 6379
+        ssl: false
+        ssl_verify: false
+        timeout: 2000
       sync_rate: -1
-  
+
   - name: cors
     enabled: true
     instance_name: cors-req
@@ -70,7 +370,9 @@ plugins:
         - GET
         - PUT
         - POST
+        - PATCH
         - DELETE
+        - OPTIONS
       origins:
         - "*"
       headers:
@@ -78,13 +380,3 @@ plugins:
         - Content-Type
       preflight_continue: false
       private_network: true
-
-consumers:
-  - username: consumer-auth-server-jwt
-
-jwt_secrets:
-  - consumer: consumer-auth-server-jwt
-    key: "login-api-key"
-    secret: "slug-toke-here-for-jwt"
-    algorithm: HS256
-

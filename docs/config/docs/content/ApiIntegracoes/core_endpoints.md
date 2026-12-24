@@ -1,6 +1,6 @@
 # Endpoints de Usuário, Bancos, Cartões, Metas, Categorias e Pagamentos (Core Service)
 
-O Monólito `NievoEasyFin.Core` (Porta interna `8082`, rota de entrada Kong `/api/core`) gerencia as entidades do domínio financeiro, incluindo instituições bancárias, contas do usuário, cartões de crédito/débito, planejamento de metas, hierarquia de categorias orçamentárias e transações de pagamento (`payment`).
+O Monólito `NievoEasyFin.Core` (`.NET 11`, porta container `8080` / porta local dev `5203`, prefixo de entrada Kong `/core`) gerencia as entidades do domínio financeiro, incluindo instituições bancárias, contas do usuário, cartões de crédito/débito, planejamento de metas, hierarquia de categorias orçamentárias e transações de pagamento (`payment`).
 
 Seguindo os princípios **SOLID** (em especial o Princípio da Responsabilidade Única - *SRP* e o Princípio da Segregação de Interfaces - *ISP*) e as convenções de design de **APIs RESTful**, os serviços e controllers foram desacoplados em contratos granulares:
 - **`UserController`** (`/api/public/v1/User`): Consome `ICoreUserService` para gerenciar recursos vinculados diretamente ao usuário logado (perfil, contas bancárias, cartões, metas e categorias).

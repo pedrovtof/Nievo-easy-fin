@@ -1,51 +1,130 @@
 services:
 
-  zookeeper:
-    image: zookeeper:${ZOOKEEPER_VERSION}
-    restart: always
-    container_name: zookeeper
-    ports:
-      - "${ZOOKEEPER_PORT}:${ZOOKEEPER_PORT}"
-    networks:
-      - cluster_clickhouse
-
-  clickhouse_nodea:
-    image: clickhouse/clickhouse-server:${CLICKHOUSE_VERSION}
-    restart: always
-    container_name: clickhouse_nodea
-    environment:
-      CLICKHOUSE_USER: ${CLICKHOUSE_USER}
-      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_USER_PASSWORD}
-    ports:
-      - "8123:${CLICKHOUSE_PORT_HTTP_NATIVE}"
-      - "9000:${CLICKHOUSE_PORT_NATIVE}"
-    volumes:
-      - ./clickhouse/node_a/config.xml:/etc/clickhouse-server/config.xml
-      - ./clickhouse/node_a/users.xml:/etc/clickhouse-server/users.xml
-      - ./clickhouse/node_a/data:/var/lib/clickhouse
+  alembic-auth-downgrade:
+    image: runner-alembic-auth-downgrade:${NIEVO_VERSION}
+    container_name: runner-alembic-auth-downgrade
+    env_file:
+      - ./.env
     depends_on:
-      - zookeeper
-    networks:
-      - cluster_clickhouse
-
-  clickhouse_nodeb:
-    image: clickhouse/clickhouse-server:${CLICKHOUSE_VERSION}
-    restart: always
-    container_name: clickhouse_nodeb
-    environment:
-      CLICKHOUSE_USER: ${CLICKHOUSE_USER}
-      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_USER_PASSWORD}
+      - postgres_nodea
+      - postgres_nodeb
     ports:
-      - "8124:${CLICKHOUSE_PORT_HTTP_NATIVE}"
-      - "9001:${CLICKHOUSE_PORT_NATIVE}"
-    volumes:
-      - ./clickhouse/node_b/config.xml:/etc/clickhouse-server/config.xml
-      - ./clickhouse/node_b/users.xml:/etc/clickhouse-server/users.xml
-      - ./clickhouse/node_b/data:/var/lib/clickhouse
-    depends_on:
-      - zookeeper
+      - "${ALEMBIC_AUTH_PORT}:${ALEMBIC_AUTH_PORT}"
     networks:
-      - cluster_clickhouse
+      - cluster_postgres
+
+  alembic-auth-upgrade:
+    image: runner-alembic-auth-upgrade:${NIEVO_VERSION}
+    container_name: runner-alembic-auth-upgrade
+    env_file:
+      - ./.env
+    depends_on:
+      - postgres_nodea
+      - postgres_nodeb
+    ports:
+      - "${ALEMBIC_AUTH_PORT}:${ALEMBIC_AUTH_PORT}"
+    networks:
+      - cluster_postgres
+
+  alembic-core-upgrade:
+    image: runner-alembic-core-upgrade:${NIEVO_VERSION}
+    container_name: runner-alembic-core-upgrade
+    env_file:
+      - ./.env
+    depends_on:
+      - postgres_nodea
+      - postgres_nodeb
+    ports:
+      - "${ALEMBIC_CORE_PORT}:${ALEMBIC_CORE_PORT}"
+    networks:
+      - cluster_postgres
+
+  alembic-core-downgrade:
+    image: runner-alembic-core-downgrade:${NIEVO_VERSION}
+    container_name: runner-alembic-core-downgrade
+    env_file:
+      - ./.env
+    depends_on:
+      - postgres_nodea
+      - postgres_nodeb
+    ports:
+      - "${ALEMBIC_CORE_PORT}:${ALEMBIC_CORE_PORT}"
+    networks:
+      - cluster_postgres
+
+  auth:
+    image: nievo-auth:${NIEVO_VERSION}
+    container_name: nievo_auth
+    restart: always
+    env_file:
+      - ./.env
+    depends_on:
+      - postgres_nodea
+      - postgres_nodeb
+      - redis_main
+    ports:
+      - "${AUTH_DEFAULT_PORT}:${DOTNET_DEFAULT_PORT}"
+    networks:
+      cluster_postgres: {}
+      tools_network:
+        aliases:
+          - nievo-auth
+
+  core:
+    image: nievo-core:${NIEVO_VERSION}
+    container_name: nievo_core
+    restart: always
+    env_file:
+      - ./.env
+    depends_on:
+      - postgres_nodea
+      - postgres_nodeb
+      - redis_main
+    ports:
+      - "${CORE_DEFAULT_PORT}:${DOTNET_DEFAULT_PORT}"
+    networks:
+      cluster_postgres: {}
+      tools_network:
+        aliases:
+          - nievo-core
+
+  analytics:
+    image: nievo-analytics:${NIEVO_VERSION}
+    container_name: nievo_analytics
+    restart: always
+    env_file:
+      - ./.env
+    depends_on:
+      - postgres_nodea
+      - postgres_nodeb
+      - redis_main
+    ports:
+      - "${ANALYTICS_DEFAULT_PORT}:${DOTNET_DEFAULT_PORT}"
+    networks:
+      cluster_postgres: {}
+      tools_network:
+        aliases:
+          - nievo-analytics
+
+  web:
+    image: nievo-web:${NIEVO_VERSION}
+    container_name: nievo_web
+    restart: always
+    environment:
+      VITE_GOOGLE_CLIENT_ID: ${VITE_GOOGLE_CLIENT_ID}
+      VITE_BASE_AUTH_URL: ${VITE_BASE_AUTH_URL}
+      VITE_BASE_CORE_URL: ${VITE_BASE_CORE_URL}
+      VITE_BASE_ANALYTICS_URL: ${VITE_BASE_ANALYTICS_URL}
+      VITE_TIMEOUT_API: ${VITE_TIMEOUT_API}
+      VITE_USE_MOCK: ${VITE_USE_MOCK}
+    depends_on:
+      - auth
+      - core
+      - analytics
+    ports:
+      - "${WEB_DEFAULT_PORT}:${NGINX_DEFAULT_PORT}"
+    networks:
+      - tools_network
 
   postgres_nodea:
     image: postgres:${POSTGRES_VERSION}
@@ -92,7 +171,9 @@ services:
     volumes:
       - ./redish/data:/data
     networks:
-      - tools_network
+      tools_network:
+        aliases:
+          - redis-main
 
   kong:
     image: kong/kong-gateway:${KONG_VERSION}
@@ -130,16 +211,12 @@ services:
       - ./tools/kong/kong.yml:/usr/local/kong/declarative/kong.yml
 
 networks:
-  cluster_clickhouse:
-    driver: bridge
   cluster_postgres:
     driver: bridge
   tools_network:
     driver: bridge
 
 volumes:
-  clickhouse_nodea:
-  clickhouse_nodeb:
   postgres_nodeb:
   postgres_nodea:
   redis_main:

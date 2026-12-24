@@ -4,6 +4,97 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-24 - [DOC] - Document Kubernetes deployment guide, Mermaid architecture diagrams, MkDocs pages, and bilingual README (#94)
+
+Detalhes:
+
+- Create docs/config/docs/content/ProcedimentosOperacionais/deploy_kubernetes.md providing a complete step-by-step Kubernetes deployment guide for namespace `nievo-easy-fin` (29 resources, `.env` formatting and DNS-1035 hostnames, building and loading all 8 Docker images, Option 1 Kustomize `--load-restrictor=LoadRestrictionsNone` and Option 2 manual `kubectl`, Alembic upgrade and suspended downgrade Jobs, NGINX Ingress `*.nievo.br`, `minikube tunnel`, `make k8s-forward-*`, health checks, troubleshooting, cleanup, CI/CD validation, and 2 Mermaid diagrams) and register it in docs/config/mkdocs.yml (23/23 valid nav paths) - pedrovotf - 2026-12-24 - #94 - PENDING
+- Synchronize 14 existing MkDocs pages (ArquiteturaSistema/infraestrutura.md, ArquiteturaSistema/intro.md, ArquiteturaSistema/banco_de_dados.md, ProcedimentosOperacionais/docker_migracoes.md, ProcedimentosOperacionais/intro.md, ApiIntegracoes/intro.md, ApiIntegracoes/auth_endpoints.md, ApiIntegracoes/core_endpoints.md, ApiIntegracoes/analytics_endpoints.md, Frontend/intro.md, BoasPraticas/intro.md, FluxosNegocio/about.md, AtualizacoesHistorico/intro.md, and docs/config/docs/index.md) and bilingual README.MD (PT-BR and EN-US) with the .NET 11, Kong 3.7 DB-less, runtime web env, CI/CD, and Kubernetes deployment pattern; Postman audit confirmed zero backend HTTP contract changes in branch (no Postman upsert required, zero HTTP executions, zero non-LOCAL touches) - pedrovotf - 2026-12-24 - #94 - PENDING
+
+2026-12-24 - [BUILD] - Add CI/CD Docker build and infra validation workflow, upgrade backend CI to .NET 11, and expand docker-bake targets (#94)
+
+Detalhes:
+
+- Create .github/workflows/docker-build.yml (`Docker Build & Infra Validation` on `pull_request` and `workflow_dispatch` with `permissions: contents: read` and `concurrency`) running `docker-build` (shell/Node syntax validation of infraestrutura/docker/web/40-env-config.sh and `docker/bake-action@v6` building all 8 `docker-bake.hcl` targets with isolated per-target GHA cache scopes and `push: false`) and `infra-validate` (`docker compose config --quiet`, `kong config parse` against Kong 3.7, and `kubectl kustomize --load-restrictor=LoadRestrictionsNone` + PyYAML integrity checks across all 29 Kubernetes resources and Secret/ConfigMap references) - pedrovotf - 2026-12-24 - #94 - PENDING
+- Update .github/workflows/backend-tests.yml to upgrade `dotnet-version` from `'10.0.x'` to `'11.0.x'` and add `workflow_dispatch`, `permissions: contents: read`, and `concurrency`; expand docker-bake.hcl with `alembic_core_downgrade` and `alembic_auth_downgrade` targets plus `group "all"` covering all 8 Dockerfile runner targets while keeping `group "default"` backwards-compatible (verified locally: `docker buildx bake all --load` 8/8 images, `40-env-config.sh`, `docker compose config`, `kong config parse`, Kustomize 29 resources, `dotnet test` 482/482 with 0 warnings, `npm run lint` 0 errors, `npm test` 87/87, and `npm run build`) - pedrovotf - 2026-12-24 - #94 - PENDING
+
+2026-12-24 - [CHG] - Optimize Alembic Docker images using python:3.15-slim-trixie and shared runtime base (#94)
+
+Detalhes:
+
+- Switch `builder_alembic_lib` and Alembic runner stages in Dockerfile from `python:3.15-trixie` to `python:3.15-slim-trixie`, install dependencies with `--no-cache-dir --no-compile`, strip `pip`, `setuptools`, `wheel`, `__pycache__`, and `.pyc`/`.pyo` files from `/opt/venv`, and introduce shared `runner_alembic_base` stage (`PYTHONDONTWRITEBYTECODE=1`, `PYTHONUNBUFFERED=1`) inherited by `runner_alembic_core_upgrade`, `runner_alembic_core_downgrade`, `runner_alembic_auth_upgrade`, and `runner_alembic_auth_downgrade` while preserving all target names and entrypoints; exclude `**/__pycache__` and `**/*.pyc` in .dockerignore - pedrovotf - 2026-12-24 - #94 - PENDING
+
+2026-12-24 - [NEW] - Add Kubernetes NGINX Ingress for *.nievo.br local routing (#94)
+
+Detalhes:
+
+- Add `Ingress/nievo-ingress` (`networking.k8s.io/v1`, `ingressClassName: nginx`) to infraestrutura/kubernets/manifest.yaml mapping `app.nievo.br` (`nievo-web:8080`), `api.nievo.br` (`kong-proxy:8000`), `auth.nievo.br` (`nievo-auth:8080`), `core.nievo.br` (`nievo-core:8080`), and `analytics.nievo.br` (`nievo-analytics:8080`), keeping `kong-admin` internal only, along with local Minikube/hosts and optional `VITE_BASE_*_URL` usage comments - pedrovotf - 2026-12-24 - #94 - PENDING
+
+2026-12-24 - [FIX] - Inject runtime VITE_* env vars into nievo-web Nginx container and default Docker env example to Kong (#94)
+
+Detalhes:
+
+- Add frontend runtime configuration helper in frontend/web/src/config/env.js (`getEnv` and `isMockEnabled` reading `window.__ENV__` before build-time `import.meta.env.VITE_*`), default frontend/web/public/env-config.js, `<script src="/env-config.js"></script>` in frontend/web/index.html, and unit tests in frontend/web/src/config/env.test.js; switch frontend/web/src/services/api.js, frontend/web/src/main.jsx, frontend/web/src/components/MockGuidePopup/index.jsx, and frontend/web/src/services/mockData.js to use the runtime helper - pedrovotf - 2026-12-24 - #94 - PENDING
+- Add Nginx entrypoint script infraestrutura/docker/web/40-env-config.sh and copy it into `/docker-entrypoint.d/40-env-config.sh` in the `runner_web` stage of Dockerfile so `nievo-env-secret` and Compose `environment` values populate `/usr/share/nginx/html/env-config.js` at container startup; update `VITE_BASE_AUTH_URL`, `VITE_BASE_CORE_URL`, and `VITE_BASE_ANALYTICS_URL` defaults in infraestrutura/docker/.env-example to route through Kong (`http://localhost:8000/{auth,core,analytics}`) - pedrovotf - 2026-12-24 - #94 - PENDING
+
+2026-12-24 - [NEW] - Add Kubernetes local exposure targets (k8s-tunnel, k8s-forward-web, k8s-forward-kong, and k8s-forward-all) (#94)
+
+Detalhes:
+
+- Add `k8s-tunnel` (`minikube tunnel`), auto-reconnecting `k8s-forward-web` (`svc/nievo-web 8080:8080`), `k8s-forward-kong` (`svc/kong-proxy 8000:8000`), and combined `k8s-forward-all` targets to makefile, and document `nievo-web` (`8080 -> containerPort 80`) and `kong-proxy` (`:8000`) local access commands in infraestrutura/kubernets/manifest.yaml - pedrovotf - 2026-12-24 - #94 - PENDING
+
+2026-12-24 - [CHG] - Configure explicit Kong Gateway routes for all Auth, Core, and Analytics endpoints (#94)
+
+Detalhes:
+
+- Update infraestrutura/docker/tools/kong/kong.yml (`_format_version: "3.0"`) to route all 52 backend endpoints across 36 explicit routes under `auth-service` (`http://nievo-auth:8080`, 13 routes / 14 endpoints), `core-service` (`http://nievo-core:8080`, 20 routes / 35 endpoints), and `analytics-service` (`http://nievo-analytics:8080`, 3 routes / 3 endpoints, replacing legacy `data-service`); add service-level `request-transformer` plugins rewriting upstream URIs to `$(uri_captures[1])` with Kong 3.7-compliant case-insensitive regex paths (`~/(?i)api/...`, `strip_path: false`) and `OPTIONS` preflight support on every route; update global `cors` methods to include `PATCH` and `OPTIONS`; migrate global Redis `rate-limiting` from deprecated flat `redis_*` fields to the nested `config.redis.*` object (`host: redis-main`); remove unused Kong `jwt`, `consumers`, and `jwt_secrets` blocks since JWT validation is handled by the .NET services (verified with `kong config parse`: 0 errors, 0 warnings) - pedrovotf - 2026-12-24 - #94 - PENDING
+- Add Kubernetes-compatible `tools_network` DNS aliases (`nievo-auth`, `nievo-core`, `nievo-analytics`, `redis-main`) in infraestrutura/docker/docker-compose.yml so Docker Compose and Kubernetes share the single infraestrutura/docker/tools/kong/kong.yml file - pedrovotf - 2026-12-24 - #94 - PENDING
+- Replace the inline `kong-declarative-config` ConfigMap in infraestrutura/kubernets/manifest.yaml with a Kustomize `configMapGenerator` entry in infraestrutura/kubernets/kustomization.yaml importing `kong.yml=../docker/tools/kong/kong.yml`, remove the unused `KONG_JWT_SECRET` env var, and pin `KONG_NGINX_WORKER_PROCESSES: "1"` in the `kong` Deployment to prevent OOMKills under `1Gi` memory limits (validated live on Minikube v1.37.0: 3 services, 36 routes, Redis rate-limiting, CORS preflight `PATCH`, JWT `401`, and disallowed method `404`) - pedrovotf - 2026-12-24 - #94 - PENDING
+- Add `local all all trust` rule to `pg_hba.conf` in infraestrutura/docker/postgres/node_a/pg_hba.conf and `ConfigMap/postgres-config` in infraestrutura/kubernets/manifest.yaml to permit local Unix-socket connections (`pg_isready` probes and local `psql`) and eliminate `FATAL: no pg_hba.conf entry for host "[local]"` errors - pedrovotf - 2026-12-24 - #94 - PENDING
+- Fix frontend Auth `User` route paths from plural `/api/public/v1/Users/...` to singular `/api/public/v1/User/...` in frontend/web/src/pages/ForgotPassword/api.js (`password-reset` POST/PATCH) and frontend/web/src/pages/Register/api.js (`singup`, `singup-sso`) to match `NievoEasyFin.Auth.Controllers.Public.UserController` - pedrovotf - 2026-12-24 - #94 - PENDING
+
+2026-12-23 - [NEW] - Create Kubernetes manifest from Docker stack (#94)
+
+Detalhes:
+
+- Create multi-document Kubernetes manifest in infraestrutura/kubernets/manifest.yaml mirroring infraestrutura/docker/ (namespace nievo-easy-fin, file-mount ConfigMaps postgres-config and kong-declarative-config, PostgreSQL primary/replica StatefulSets postgres-nodea and postgres-nodeb with PVCs and replica init script, Redis StatefulSet redis-main with PVC, Alembic upgrade Jobs and suspended downgrade Jobs, .NET 11 Deployments and ClusterIP Services for nievo-auth, nievo-core, and nievo-analytics, nievo-web Deployment with LoadBalancer Service on port 8080 -> 80, and DB-less Kong Gateway Deployment with kong-proxy LoadBalancer and internal kong-admin ClusterIP Services); centralize 100% of environment variables in the `.env`-backed Secret `nievo-env-secret` via infraestrutura/kubernets/kustomization.yaml (`secretGenerator`), infraestrutura/kubernets/.env-example (strict unquoted KEY=VALUE Kubernetes env-file format with CHANGE_ME placeholders), and infraestrutura/kubernets/.gitignore - pedrovotf - 2026-12-23 - #94 - PENDING
+
+2026-12-22 - [BUILD] - Upgrade backend projects to .NET 11 and standardize multi-stage Docker single-deploy stack (#94)
+
+Detalhes:
+
+- Upgrade TargetFramework from net10.0 to net11.0 and update NuGet dependencies across backend/NievoEasyFin.Analytics/analytics.csproj, backend/NievoEasyFin.Application/application.csproj, backend/NievoEasyFin.Auth/auth.csproj, backend/NievoEasyFin.Core/core.csproj, and backend/NievoEasyFin.Tests/test.csproj (Microsoft.AspNetCore.* 11.0.1, Microsoft.EntityFrameworkCore* 11.0.1, Swashbuckle.AspNetCore 11.0.1, Npgsql* 11.0.0, Dapper 2.1.100, MailKit 5.2.0, NRedisStack 1.9.0, FluentAssertions 8.12.1, WireMock.Net 2.38.0, Moq.EntityFrameworkCore 11.0.0.2, Microsoft.NET.Test.Sdk 18.13.0, xunit.runner.visualstudio 4.0.2, coverlet.collector 10.1.1; remove redundant System.ComponentModel.Annotations 5.0.0); add missing `using MailKit;` in backend/NievoEasyFin.Application/Infrastructure/Auth/SmtpProvider.cs and keep generated .agents/skills/fluentassertions/.gitignore; remove root placeholder docker-compose.yml, add docker-bake.hcl (`analytics`, `auth`, `core`, `web`) and per-service makefile Docker build targets, and restructure infraestrutura/docker/docker-compose.yml and infraestrutura/docker/.env-example to run auth, core, analytics, and web alongside PostgreSQL/Redis/Kong while removing legacy ClickHouse and Zookeeper services - pedrovotf - 2026-12-22 - #94 - PENDING
+
+2026-12-22 - [NEW] - Add frontend web multi-stage Docker build and compose service on port 8080 (#94)
+
+Detalhes:
+
+- Add builder_web (node:22-alpine, npm ci, npm run build) and runner_web (nginx:1.27-alpine exposing port 80) stages to Dockerfile; exclude **/dist in .dockerignore; register web target in docker-bake.hcl and docker-build-web in makefile; add NGINX_DEFAULT_PORT=80, WEB_DEFAULT_PORT=8080, and VITE_* defaults to infraestrutura/docker/.env-example; add web service (nievo-web:${NIEVO_VERSION}, environment VITE_*, port ${WEB_DEFAULT_PORT}:${NGINX_DEFAULT_PORT}) to infraestrutura/docker/docker-compose.yml - pedrovotf - 2026-12-22 - #94 - PENDING
+
+2026-12-22 - [CHG] - Map backend/env-example.txt variables into analytics environment in docker-compose.yml (#94)
+
+Detalhes:
+
+- Populate services.analytics.environment in infraestrutura/docker/docker-compose.yml with all 40 environment variables from backend/env-example.txt using KEY: ${KEY} mapping format (Crypto, Google SSO, JWT, Redis, PostgreSQL, Python migrations, SMTP, mail templates, and terms/app metadata), preserving exact key names - pedrovotf - 2026-12-22 - #94 - PENDING
+
+2026-12-22 - [FIX] - Fix Dockerfile per-service publish, container entrypoints, makefile GITHUB_SA tag, and add .dockerignore (#94)
+
+Detalhes:
+
+- Refactor Dockerfile to replace solution-level publish (which included NievoEasyFin.Tests and triggered FluentAssertions.targets MSB4086 without .git and NETSDK1194) with isolated per-service builder stages sharing builder_base (analytics.csproj, auth.csproj, core.csproj publishing to /App/out) and correct runner ENTRYPOINT assembly names (analytics.dll, auth.dll, core.dll); fix GITHUB_SA in makefile to use `:= $(shell git rev-parse HEAD)` instead of broken `echo"$(git rev-parse HEAD)"`; add .dockerignore excluding .git, bin/obj, node_modules, .env/.env.*, mcp_secrets.env, backend/venv, and backend/NievoEasyFin.Tests - pedrovotf - 2026-12-22 - #94 - PENDING
+
+2026-12-22 - [FIX] - Fix SQLite double-to-decimal parsing precision in AnalyticsServiceTestBase for .NET 11 (#94)
+
+Detalhes:
+
+- Update SqliteDecimalTypeHandler.Parse in backend/NievoEasyFin.Tests/API/Analytics/Public/AnalyticsServiceTestBase.cs to parse SQLite REAL (double/float) values via G15/G7 invariant formatting before decimal.Parse, preventing .NET 11 exact binary64-to-decimal conversion artifacts (300.24999999999999289457264240M vs 300.25M) in GetPaymentSummaryBalanceAsyncTest (dotnet test: 482/482 passing, 0 warnings) - pedrovotf - 2026-12-22 - #94 - PENDING
+
+2026-12-22 - [SEC] - Pin Microsoft.Bcl.Cryptography to 11.0.1 to resolve GHSA-jhxf-6qff-p2jg (#94)
+
+Detalhes:
+
+- Add direct PackageReference for Microsoft.Bcl.Cryptography 11.0.1 in backend/NievoEasyFin.Application/application.csproj to override the vulnerable transitive 10.0.2 dependency (GHSA-jhxf-6qff-p2jg / CVE-2026-128145) across NievoEasyFin.Application, NievoEasyFin.Auth, NievoEasyFin.Analytics, NievoEasyFin.Core, and NievoEasyFin.Tests, eliminating all 4 NU1903 restore/build warnings with dotnet restore and dotnet build passing with 0 warnings - pedrovotf - 2026-12-22 - #94 - PENDING
+
 2026-12-21 - [CHG] - Update Nievo-AI submodule on develop to 1084f6c, sync multi-AI directives, and add dotnet skill symlinks (#92)
 
 Detalhes:

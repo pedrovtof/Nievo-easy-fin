@@ -8,10 +8,11 @@ Esta seção fornece instruções detalhadas para preparar, configurar, executar
 
 Antes de iniciar, certifique-se de ter as seguintes ferramentas instaladas em seu ambiente (Linux / macOS / Windows Subsystem for Linux):
 
-- **Docker Engine** (v24.0+) e **Docker Compose** (v2.20+)
-- **.NET 10 SDK** (ou .NET 8 SDK mínimo)
+- **Docker Engine** (v24.0+), **Docker Buildx** e **Docker Compose** (v2.20+)
+- **.NET 11 SDK** (`net11.0`, utilizado por todos os 5 projetos `.csproj` e pela pipeline de CI `11.0.x`)
 - **Node.js** (`^20.19.0 || >=22.12.0`, requisito do Vite 7; pipeline de CI executa **v24.x**) e **NPM** (v10.x+)
-- **Python 3.10+** e `venv` (para os serviços de dados e migrações Alembic)
+- **Python 3.10+** e `venv` (para migrações Alembic locais; os runners containerizados utilizam `python:3.15-slim-trixie`)
+- **`kubectl`** e **Minikube** / cluster Kubernetes (opcional, necessário para deploy via `infraestrutura/kubernets/`)
 - **Make** (utilitário de automação de tarefas)
 
 ---
@@ -25,9 +26,11 @@ make envs
 ```
 
 Este comando executará a cópia dos modelos para os diretórios:
-- `backend/.env`
-- `frontend/web/.env` (a partir de `frontend/web/.env-example`, incluindo `VITE_BASE_AUTH_URL="http://localhost:5090"`, `VITE_BASE_CORE_URL="http://localhost:5203"`, `VITE_BASE_ANALYTICS_URL="http://localhost:5204"`, `VITE_TIMEOUT_API="10000"` e `VITE_USE_MOCK=false`)
-- `infraestrutura/docker/.env`
+- `backend/.env` (a partir de `backend/env-example.txt` / `.env-example`)
+- `frontend/web/.env` (a partir de `frontend/web/.env-example`, incluindo `VITE_BASE_AUTH_URL`, `VITE_BASE_CORE_URL`, `VITE_BASE_ANALYTICS_URL`, `VITE_TIMEOUT_API="10000"` e `VITE_USE_MOCK=false`)
+- `infraestrutura/docker/.env` (utilizado pelo Docker Compose e também como base para o `Secret/nievo-env-secret` no Kubernetes; veja as regras estritas de formatação em [Deploy em Kubernetes (K8s)](deploy_kubernetes.md))
+
+> **Injeção de Variáveis `VITE_*` em Runtime (Docker / Kubernetes):** Em containers `nievo-web` (`nginx:1.27-alpine`), o script `/docker-entrypoint.d/40-env-config.sh` gera `/usr/share/nginx/html/env-config.js` (`window.__ENV__`) na inicialização, consumido com prioridade pelo helper `frontend/web/src/config/env.js`. Assim, as URLs do Kong (`http://localhost:8000/{auth,core,analytics}` ou `http://api.nievo.br/{auth,core,analytics}`) podem ser alteradas sem reconstruir o bundle Vite.
 
 ---
 
@@ -35,14 +38,14 @@ Este comando executará a cópia dos modelos para os diretórios:
 
 A execução da aplicação é simplificada por comandos declarativos no `makefile`:
 
-### Etapa 1: Subir a Infraestrutura (Bancos + Gateway)
-Inicia o PostgreSQL (master e replica), ClickHouse (2 nós + Zookeeper), Redis e o Kong API Gateway:
+### Etapa 1: Subir a Infraestrutura (Bancos, Gateway e Serviços Containerizados)
+Inicia o PostgreSQL (master e replica), Redis `8.2`, Kong API Gateway `3.7` (DB-less) e os containers configurados em `infraestrutura/docker/docker-compose.yml` (os serviços legados ClickHouse e Zookeeper foram removidos):
 
 ```bash
 make infra-up
 ```
 
-### Etapa 2: Executar os Microsserviços Backend (.NET)
+### Etapa 2: Executar os Microsserviços Backend (`.NET 11`)
 Em terminais separados (ou em segundo plano), execute os serviços em modo `dotnet watch` para recompilação automática durante edições de código:
 
 - **Microsserviço de Autenticação (`NievoEasyFin.Auth`):**
@@ -65,14 +68,24 @@ Instala as dependências e inicia o servidor de desenvolvimento do Vite com HMR 
 make web-exec
 ```
 
+### Etapa 4 (Opcional): Exposição Local no Kubernetes (Minikube / `makefile`)
+Quando a stack estiver implantada via `infraestrutura/kubernets/` (veja **[Deploy em Kubernetes (K8s)](deploy_kubernetes.md)**), utilize os alvos de automação do `makefile`:
+
+```bash
+make k8s-tunnel        # Expõe Services LoadBalancer (nievo-web :8080 e kong-proxy :8000) via minikube tunnel
+make k8s-forward-web   # Port-forward auto-reconectável para svc/nievo-web (:8080)
+make k8s-forward-kong  # Port-forward auto-reconectável para svc/kong-proxy (:8000)
+make k8s-forward-all   # Port-forward simultâneo para nievo-web (:8080) e kong-proxy (:8000)
+```
+
 ---
 
 ## 🧪 4. Execução de Suíte de Testes e CI/CD
 
 ### Execução Local:
 
-#### Backend (.NET 10)
-Para rodar a suíte completa de testes unitários e de integração do backend:
+#### Backend (`.NET 11` — 482 testes)
+Para rodar a suíte completa de testes unitários e de integração do backend (`482/482` testes passando, 0 warnings):
 
 ```bash
 make dotnet-test
@@ -80,8 +93,8 @@ make dotnet-test
 dotnet test backend/NievoEasyFin.Tests/test.csproj
 ```
 
-#### Frontend Web (React / Vite / `node --test` + Vitest 5 / RTL)
-Para rodar a suíte híbrida completa de testes automatizados do frontend (**13 arquivos / 83 testes** em `frontend/web/src/`: 11 arquivos `*.test.js` com 73 testes `node --test` + 2 arquivos `*.test.jsx` com 10 testes Vitest 5 / React Testing Library / jsdom):
+#### Frontend Web (React / Vite / `node --test` + Vitest 5 / RTL — 87 testes)
+Para rodar a suíte híbrida completa de testes automatizados do frontend (**14 arquivos / 87 testes** em `frontend/web/src/`: 12 arquivos `*.test.js` com 77 testes `node --test`, incluindo `src/config/env.test.js`, + 2 arquivos `*.test.jsx` com 10 testes Vitest 5 / React Testing Library / jsdom):
 
 ```bash
 make web-test
@@ -105,10 +118,20 @@ npm --prefix ./frontend/web run build
 
 ### Integração Contínua (CI/CD no GitHub Actions):
 
-#### Backend (`.github/workflows/backend-tests.yml`)
-- Acionada automaticamente em todo **Pull Request** (`pull_request`).
-- Provisiona o runner `ubuntu-latest`, instala o `.NET 10.0.x`, restaura pacotes NuGet, compila a suíte e executa todos os testes de `backend/NievoEasyFin.Tests/test.csproj` com nível de verbosidade normal.
+#### Backend (`.github/workflows/backend-tests.yml` — Workflow `Backend Tests`)
+- **Gatilhos, Segurança e Concorrência:** Acionada automaticamente em todo **Pull Request** (`pull_request`) e manualmente via **`workflow_dispatch`**, com `permissions: { contents: read }` e política `concurrency` (`cancel-in-progress: true`).
+- Provisiona o runner `ubuntu-latest`, instala o **`.NET 11.0.x`**, restaura pacotes NuGet, compila a suíte e executa todos os 482 testes de `backend/NievoEasyFin.Tests/test.csproj` com nível de verbosidade normal.
 - **Configuração de Ambiente dos Testes:** Os testes utilizam a classe auxiliar `NievoEasyFin.Tests/Mocks/Helpers/TestEnvironment.cs`, que injeta em memória todas as variáveis de ambiente necessárias (JWT Secret, conexões de banco de teste, etc.), eliminando a necessidade de arquivos físicos `.env` no ambiente de CI.
+
+#### Docker & Infraestrutura (`.github/workflows/docker-build.yml` — Workflow `Docker Build & Infra Validation`)
+- **Gatilhos, Segurança e Concorrência:** Acionada em todo **`pull_request`** e sob demanda via **`workflow_dispatch`**, com `permissions: { contents: read }` e `concurrency` (`cancel-in-progress: true`).
+- **Job `docker-build` (`Build Docker Images (All Targets)`):**
+  1. Valida a sintaxe (`sh -n`) e a saída JavaScript (`node --check`) do script `infraestrutura/docker/web/40-env-config.sh`.
+  2. Configura Docker Buildx e executa `docker/bake-action@v6` com `files: docker-bake.hcl`, `targets: all`, `push: false`, validando o build de **todos os 8 targets** (`analytics`, `auth`, `core`, `web`, `alembic_core`, `alembic_core_downgrade`, `alembic_auth`, `alembic_auth_downgrade`) com escopos de cache GitHub Actions isolados por target.
+- **Job `infra-validate` (`Validate Compose, Kong & Kubernetes`):**
+  1. Valida `docker compose config --quiet` em diretório temporário usando `infraestrutura/docker/.env-example`.
+  2. Valida `infraestrutura/docker/tools/kong/kong.yml` via `kong/kong-gateway:3.7` (`KONG_DATABASE=off`, `kong config parse /kong.yml`).
+  3. Renderiza `infraestrutura/kubernets/` com `kubectl kustomize --load-restrictor=LoadRestrictionsNone` (usando `.env-example` temporário) e executa auditoria PyYAML sobre todos os **29 recursos Kubernetes**, garantindo presença de `nievo-env-secret` e `kong-declarative-config` e validando todas as referências `secretKeyRef`, `secretRef` e `configMap`.
 
 #### Frontend (`.github/workflows/frontend-tests.yml` — Workflow `Frontend Tests`)
 - **Gatilhos:** Acionada em todo **Pull Request** (`pull_request`, sem filtro `paths`, espelhando `.github/workflows/backend-tests.yml` para evitar *required checks* pendentes) e sob demanda via **`workflow_dispatch`**.

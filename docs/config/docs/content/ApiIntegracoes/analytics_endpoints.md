@@ -1,6 +1,6 @@
 # Endpoints de Saúde e Analytics (Analytics Service)
 
-O microsserviço `NievoEasyFin.Analytics` (`.NET 10` Web API, portas locais `http://localhost:5204` e `https://localhost:7282` em `Properties/launchSettings.json`, executado via `make dotnet-run-analytics` e alinhado a `DOCKER_NAME_ANALYTICS=analytics`) constitui o serviço backend `.NET` dedicado às operações analíticas somente-leitura e ao monitoramento operacional do **Nievo EasyFin**.
+O microsserviço `NievoEasyFin.Analytics` (`.NET 11` Web API, porta container `8080` / portas locais dev `http://localhost:5204` e `https://localhost:7282` em `Properties/launchSettings.json`, prefixo de entrada Kong `/analytics`, executado via `make dotnet-run-analytics` e alinhado a `DOCKER_NAME_ANALYTICS=analytics`) constitui o serviço backend `.NET` dedicado às operações analíticas somente-leitura e ao monitoramento operacional do **Nievo EasyFin**.
 
 Em conformidade com os princípios **SOLID** (*SRP* e *DIP*), a arquitetura **somente-réplica** (*read-replica only*) e o padrão arquitetural da solução (`backend/NievoEasyFin.slnx`), o projeto referencia `NievoEasyFin.Application` (`application.csproj`), registra exclusivamente os contextos `AuthReplica` e `CoreReplica` (nunca `AuthOrigin` nem `CoreOrigin`) e organiza seus controladores por visibilidade e versão:
 - **`HealthCheckController`** (`/api/admin/v1/HealthCheck`): Consome `IAnalyticsHealthCheckService` (implementado por `AnalyticsHealthCheckService`) para verificação administrativa de disponibilidade (*liveness*) do microsserviço Analytics.

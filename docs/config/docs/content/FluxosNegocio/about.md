@@ -137,20 +137,27 @@ sequenceDiagram
 
 ```mermaid
 sequenceDiagram
-    participant Usuario as Usuário
-    participant Frontend as Frontend (React / Vite)
-    participant Kong as Kong API Gateway
-    participant DataService as DataService (Python / Flask)
-    participant ClickHouse as ClickHouse OLAP Cluster
+    autonumber
+    actor Usuario as Usuario
+    participant Frontend as Frontend (React 19 / Vite 7)
+    participant Kong as Kong API Gateway 3.7
+    participant Analytics as NievoEasyFin.Analytics (.NET 11)
+    participant PgReplica as PostgreSQL Read-Replica (AuthReplica / CoreReplica)
 
-    Usuario->>Frontend: Acessa aba de Insights e Previsões
-    Frontend->>Kong: GET /api/data/v1/analytics/predict (Bearer JWT)
-    Kong->>DataService: Roteia requisição
-    DataService->>ClickHouse: Executa query de agregação temporal (ReplicatedMergeTree)
-    ClickHouse-->>DataService: Retorna série temporal de despesas
-    DataService->>DataService: Executa modelo de média / regressão de tendência
-    DataService-->>Frontend: Retorna JSON com dados históricos e previstos
-    Frontend-->>Usuario: Renderiza gráfico dinâmico no Dashboard
+    Usuario ->>+ Frontend: Acessa Dashboard Analitico (/)
+    Frontend ->>+ Kong: GET /analytics/api/public/v1/payment/summary-balance (Bearer JWT)
+    Kong ->>+ Analytics: Reescreve URI para /api/public/v1/payment/summary-balance
+    alt Token JWT ausente ou invalido
+        Analytics -->> Kong: 401 Unauthorized (ResponseApiError code [358])
+        Kong -->> Frontend: 401 Unauthorized
+        Frontend -->> Usuario: Redireciona para login / exibe alerta
+    else Token valido
+        Analytics ->>+ PgReplica: Valida usuario ativo (AuthReplica) e agrega saldos diarios (CoreReplica)
+        PgReplica -->>- Analytics: Serie diaria agregada (YYYY-MM-DD)
+        Analytics -->>- Kong: 200 OK (ResponseApiSucess paginado)
+        Kong -->>- Frontend: Retorna JSON com resumo diario
+        Frontend -->>- Usuario: Renderiza KPIs e grafico dinamico no Dashboard
+    end
 ```
 
 ---
@@ -159,42 +166,44 @@ sequenceDiagram
 
 ```mermaid
 flowchart TD
-    subgraph ClientLayer["Camada de Apresentação"]
-        ReactApp["React 18 / Vite / MUI (Single Page Application)"]
+    subgraph ClientLayer["Camada de Apresentacao"]
+        ReactApp["React 19 / Vite 7 / MUI (Nginx 1.27 + window.__ENV__)"]
     end
 
-    subgraph GatewayLayer["Camada de Entrada & Segurança"]
-        KongGW["Kong API Gateway"]
-        RedisLimit[("Redis (Rate Limiting & Session Cache)")]
+    subgraph GatewayLayer["Camada de Entrada & Seguranca"]
+        KongGW["Kong API Gateway 3.7 (DB-less - 36 rotas / 52 endpoints)"]
+        RedisLimit[("Redis 8.2 (Rate Limiting DB 1 & Cache)")]
         KongGW --> RedisLimit
     end
 
-    subgraph ServiceLayer["Camada de Serviços (Backend)"]
-        AuthApp["NievoEasyFin.Auth (C# .NET 10)"]
-        CoreApp["NievoEasyFin.Core (C# .NET 10)"]
-        AnalyticsApp["NievoEasyFin.Analytics (C# .NET 10)"]
-        DataApp["Data Service (Python Flask)"]
+    subgraph ServiceLayer["Camada de Servicos (Backend .NET 11 + Runners Alembic)"]
+        AuthApp["NievoEasyFin.Auth (C# .NET 11)"]
+        CoreApp["NievoEasyFin.Core (C# .NET 11)"]
+        AnalyticsApp["NievoEasyFin.Analytics (C# .NET 11)"]
+        AlembicApp["Alembic Runners (Python 3.15 - Auth & Core)"]
     end
 
-    subgraph StorageLayer["Camada de Dados (Persistência Poliglota)"]
-        PostgresDB[("PostgreSQL Master/Replica (journey & bank)")]
-        ClickHouseDB[("ClickHouse OLAP Cluster")]
+    subgraph StorageLayer["Camada de Dados (Persistencia Poliglota)"]
+        PostgresPrimary[("PostgreSQL 16.9 Primary (postgres-nodea)")]
+        PostgresReplica[("PostgreSQL 16.9 Read-Replica (postgres-nodeb)")]
     end
 
-    ReactApp -->|HTTP REST| KongGW
-    KongGW -->|/api/auth| AuthApp
-    KongGW -->|/api/core| CoreApp
-    KongGW -->|/api/data| DataApp
+    ReactApp -->|"HTTP REST"| KongGW
+    KongGW -->|"/auth/api/..."| AuthApp
+    KongGW -->|"/core/api/..."| CoreApp
+    KongGW -->|"/analytics/api/..."| AnalyticsApp
 
-    AuthApp -->|EF Core / Npgsql| PostgresDB
-    AuthApp -->|StackExchange.Redis| RedisLimit
+    AuthApp -->|"EF Core / Npgsql (Escrita)"| PostgresPrimary
+    AuthApp -->|"Read-Replica"| PostgresReplica
+    AuthApp -->|"Cache / PINs"| RedisLimit
 
-    CoreApp -->|EF Core / Npgsql| PostgresDB
-    CoreApp -->|Cache Bancos| RedisLimit
+    CoreApp -->|"EF Core / Dapper (Escrita)"| PostgresPrimary
+    CoreApp -->|"Read-Replica"| PostgresReplica
+    CoreApp -->|"Cache Bancos"| RedisLimit
 
-    AnalyticsApp -->|Somente Réplica: AuthReplica / CoreReplica| PostgresDB
-
-    DataApp -->|HTTP Native / Driver| ClickHouseDB
+    AnalyticsApp -->|"Somente Replica: AuthReplica / CoreReplica"| PostgresReplica
+    AlembicApp -->|"alembic upgrade / downgrade"| PostgresPrimary
+    PostgresPrimary -.->|"Streaming Replication"| PostgresReplica
 ```
 
 ---
@@ -203,44 +212,44 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    subgraph LocalMachine["Máquina Local / Ambiente Dev"]
-        DockerCompose["Docker Compose Engine"]
+    subgraph RuntimeCluster["Docker Compose / Kubernetes (Namespace nievo-easy-fin)"]
+        Ingress["NGINX Ingress (*.nievo.br) / LoadBalancers"]
 
         subgraph InfraContainers["Containers de Infraestrutura"]
-            PostgresMasterC["postgres_nodea (Master Port 5432)"]
-            PostgresReplicaC["postgres_nodeb (Replica Port 5433)"]
-            ClickHouseAC["clickhouse_nodea (Port 8123)"]
-            ClickHouseBC["clickhouse_nodeb (Port 8124)"]
-            ZookeeperC["zookeeper (Port 2181)"]
-            RedisC["redish (Port 6379)"]
-            KongC["kong-cp (Port 8000)"]
+            PostgresMasterC[("postgres-nodea (PostgreSQL 16.9 Master :5432)")]
+            PostgresReplicaC[("postgres-nodeb (PostgreSQL 16.9 Replica :5433)")]
+            RedisC[("redis-main (Redis 8.2 :6379)")]
+            KongC["kong (Kong Gateway 3.7 DB-less :8000)"]
         end
 
-        subgraph AppContainers["Containers / Processos de Aplicação"]
-            AuthC["NievoEasyFin.Auth (.NET 10 - Port 8081)"]
-            CoreC["NievoEasyFin.Core (.NET 10 - Port 8082)"]
-            AnalyticsC["NievoEasyFin.Analytics (.NET 10 - Local Port 5204)"]
-            DataC["Data Service (Python - Port 8083)"]
-            WebC["Frontend React/Vite (Port 5173)"]
-            DocsC["MkDocs Material (Port 6030)"]
+        subgraph AppContainers["Containers de Aplicacao e Migracao (docker-bake.hcl - 8 targets)"]
+            AuthC["nievo-auth (.NET 11 - :8080)"]
+            CoreC["nievo-core (.NET 11 - :8080)"]
+            AnalyticsC["nievo-analytics (.NET 11 - :8080)"]
+            AlembicC["runner-alembic-auth/core (upgrade & downgrade)"]
+            WebC["nievo-web (Nginx 1.27 + React/Vite :8080 -> :80)"]
+            DocsC["MkDocs Material (:6030 - Local)"]
         end
     end
 
+    Ingress --> WebC
+    Ingress --> KongC
+    WebC --> KongC
     KongC --> AuthC
     KongC --> CoreC
-    KongC --> DataC
-    WebC --> KongC
+    KongC --> AnalyticsC
+    KongC --> RedisC
 
     AuthC --> PostgresMasterC
+    AuthC --> PostgresReplicaC
     AuthC --> RedisC
     CoreC --> PostgresMasterC
+    CoreC --> PostgresReplicaC
     CoreC --> RedisC
     AnalyticsC --> PostgresReplicaC
-    DataC --> ClickHouseAC
+    AlembicC --> PostgresMasterC
 
-    ClickHouseAC --> ZookeeperC
-    ClickHouseBC --> ZookeeperC
-    PostgresMasterC -.-> PostgresReplicaC
+    PostgresMasterC -.->|"Streaming Replication"| PostgresReplicaC
 ```
 
 ---

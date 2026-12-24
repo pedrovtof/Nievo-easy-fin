@@ -1,4 +1,5 @@
 // This file intercepts the Axios requests when VITE_USE_MOCK is true.
+import { isMockEnabled } from '../config/env.js';
 
 let mockUsers = [
   { id: 1, name: 'Mock User', email: 'demo@nievo.com', phone: 11987654321, status: 'ACTIVE', budget_alert: false, password: 'password123' }
@@ -335,7 +336,7 @@ export const getMockState = () => ({
 
 export const setupMockAdapter = (apiClient, { forceMock = false } = {}) => {
   apiClient.interceptors.request.use((config) => {
-    if (!forceMock && import.meta.env?.VITE_USE_MOCK !== 'true') return config;
+    if (!forceMock && !isMockEnabled()) return config;
 
     const method = (config.method || 'get').toLowerCase();
     const url = config.url || '';

@@ -25,8 +25,12 @@ public abstract class AnalyticsServiceTestBase : IDisposable
         public override void SetValue(System.Data.IDbDataParameter parameter, decimal value)
             => parameter.Value = value;
 
-        public override decimal Parse(object value)
-            => Convert.ToDecimal(value, CultureInfo.InvariantCulture);
+        public override decimal Parse(object value) => value switch
+        {
+            double d => decimal.Parse(d.ToString("G15", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture),
+            float f => decimal.Parse(f.ToString("G7", CultureInfo.InvariantCulture), CultureInfo.InvariantCulture),
+            _ => Convert.ToDecimal(value, CultureInfo.InvariantCulture)
+        };
     }
 
     static AnalyticsServiceTestBase()

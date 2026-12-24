@@ -1,0 +1,1131 @@
+# Kubernetes manifest for the Nievo Easy Fin stack.
+# Mirrors infraestrutura/docker/ (docker-compose.yml, .env-example, postgres/, and tools/kong/kong.yml).
+#
+# All environment variables are loaded exclusively from the Secret `nievo-env-secret`,
+# which is generated from infraestrutura/docker/.env (copy .env-example to .env first).
+# The ConfigMap `kong-declarative-config` is generated directly from
+# infraestrutura/docker/tools/kong/kong.yml via kustomization.yaml (`configMapGenerator`).
+#
+# Option 1 (recommended, via Kustomize):
+#   kubectl kustomize --load-restrictor=LoadRestrictionsNone infraestrutura/kubernets/ | kubectl apply -f -
+#
+# Option 2 (kubectl directly):
+#   kubectl create secret generic nievo-env-secret \
+#     --from-env-file=infraestrutura/docker/.env \
+#     -n nievo-easy-fin --dry-run=client -o yaml | kubectl apply -f -
+#   kubectl create configmap kong-declarative-config \
+#     --from-file=kong.yml=infraestrutura/docker/tools/kong/kong.yml \
+#     -n nievo-easy-fin --dry-run=client -o yaml | kubectl apply -f -
+#   kubectl apply -f infraestrutura/kubernets/manifest.yaml
+#
+# Before applying to a cluster, replace every CHANGE_ME_* value in your .env file
+# and adjust image tags/registries and VITE_* URLs to match your target environment.
+#
+# IMPORTANT (.env formatting):
+#   Remove spaces around "=" (use KEY=value, NOT KEY = "value") and remove inline "#"
+#   comments from the .env file used to generate `nievo-env-secret`, because
+#   kubectl/kustomize env-file parsing does not strip whitespace or inline comments.
+#
+# DNS / Naming & Ports (Kubernetes DNS-1035):
+#   Kubernetes Service names cannot contain underscores ("_"), so hyphens ("-") are used:
+#     - postgres-nodea (ClusterIP :5432, headless: postgres-nodea-headless)
+#     - postgres-nodeb (ClusterIP :5432 and :5433 -> targetPort 5432, headless: postgres-nodeb-headless)
+#     - redis-main     (ClusterIP :6379, headless: redis-main-headless)
+
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nievo-easy-fin
+  labels:
+    app.kubernetes.io/part-of: nievo-easy-fin
+
+---
+# PostgreSQL configuration and replica bootstrap script adapted from infraestrutura/docker/postgres/.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-config
+  namespace: nievo-easy-fin
+  labels:
+    app.kubernetes.io/part-of: nievo-easy-fin
+data:
+  postgresql.conf: |
+    wal_level = replica
+    max_wal_senders = 10
+    wal_keep_size = 64
+    listen_addresses = '*'
+  pg_hba.conf: |
+    local all all trust
+
+    host replication all 0.0.0.0/0 trust
+
+    host all all 0.0.0.0/0 md5
+  01-init.sh: |
+    set -e
+
+    until pg_isready -h postgres-nodea -p 5432; do
+      echo "Waiting for PostgreSQL primary (postgres-nodea)..."
+      sleep 15
+    done
+
+    rm -rf /var/lib/postgresql/data/*
+    PGPASSWORD=${POSTGRES_DEFAULT_USER_PASSWORD} pg_basebackup -h postgres-nodea -D /var/lib/postgresql/data -U postgres -Fp -Xs -P -R
+
+    touch /var/lib/postgresql/data/standby.signal
+
+    echo "Replica configured successfully"
+
+---
+# PostgreSQL Primary node (Service + Headless Service + StatefulSet)
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-nodea
+  namespace: nievo-easy-fin
+  labels:
+    app: postgres-nodea
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  type: ClusterIP
+  selector:
+    app: postgres-nodea
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-nodea-headless
+  namespace: nievo-easy-fin
+  labels:
+    app: postgres-nodea
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  clusterIP: None
+  selector:
+    app: postgres-nodea
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres-nodea
+  namespace: nievo-easy-fin
+  labels:
+    app: postgres-nodea
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  serviceName: postgres-nodea-headless
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres-nodea
+  template:
+    metadata:
+      labels:
+        app: postgres-nodea
+        app.kubernetes.io/part-of: nievo-easy-fin
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16.9-bullseye
+          imagePullPolicy: IfNotPresent
+          args:
+            - postgres
+            - -c
+            - config_file=/etc/postgresql/postgresql.conf
+            - -c
+            - hba_file=/etc/postgresql/pg_hba.conf
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: "postgres"
+            - name: POSTGRES_DB
+              valueFrom:
+                secretKeyRef:
+                  name: nievo-env-secret
+                  key: POSTGRES_DEFAULT_DB
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nievo-env-secret
+                  key: POSTGRES_DEFAULT_USER_PASSWORD
+          volumeMounts:
+            - name: postgres-nodea-data
+              mountPath: /var/lib/postgresql/data
+              subPath: pgdata
+            - name: postgres-config
+              mountPath: /etc/postgresql/postgresql.conf
+              subPath: postgresql.conf
+              readOnly: true
+            - name: postgres-config
+              mountPath: /etc/postgresql/pg_hba.conf
+              subPath: pg_hba.conf
+              readOnly: true
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres"]
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres"]
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+      volumes:
+        - name: postgres-config
+          configMap:
+            name: postgres-config
+  volumeClaimTemplates:
+    - metadata:
+        name: postgres-nodea-data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 5Gi
+
+---
+# PostgreSQL Read Replica node (Service + Headless Service + StatefulSet)
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-nodeb
+  namespace: nievo-easy-fin
+  labels:
+    app: postgres-nodeb
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  type: ClusterIP
+  selector:
+    app: postgres-nodeb
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+    - name: postgres-replica
+      port: 5433
+      targetPort: 5432
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-nodeb-headless
+  namespace: nievo-easy-fin
+  labels:
+    app: postgres-nodeb
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  clusterIP: None
+  selector:
+    app: postgres-nodeb
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: postgres-nodeb
+  namespace: nievo-easy-fin
+  labels:
+    app: postgres-nodeb
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  serviceName: postgres-nodeb-headless
+  replicas: 1
+  selector:
+    matchLabels:
+      app: postgres-nodeb
+  template:
+    metadata:
+      labels:
+        app: postgres-nodeb
+        app.kubernetes.io/part-of: nievo-easy-fin
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16.9-bullseye
+          imagePullPolicy: IfNotPresent
+          args:
+            - postgres
+            - -c
+            - hba_file=/etc/postgresql/pg_hba.conf
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: "postgres"
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nievo-env-secret
+                  key: POSTGRES_DEFAULT_USER_PASSWORD
+            - name: POSTGRES_DEFAULT_USER_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nievo-env-secret
+                  key: POSTGRES_DEFAULT_USER_PASSWORD
+          volumeMounts:
+            - name: postgres-nodeb-data
+              mountPath: /var/lib/postgresql/data
+              subPath: pgdata
+            - name: postgres-replica-init
+              mountPath: /docker-entrypoint-initdb.d/01-init.sh
+              subPath: 01-init.sh
+              readOnly: true
+            - name: postgres-config
+              mountPath: /etc/postgresql/pg_hba.conf
+              subPath: pg_hba.conf
+              readOnly: true
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "256Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["pg_isready", "-U", "postgres"]
+            initialDelaySeconds: 45
+            periodSeconds: 20
+            timeoutSeconds: 5
+      volumes:
+        - name: postgres-config
+          configMap:
+            name: postgres-config
+        - name: postgres-replica-init
+          configMap:
+            name: postgres-config
+            defaultMode: 0755
+  volumeClaimTemplates:
+    - metadata:
+        name: postgres-nodeb-data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 5Gi
+
+---
+# Redis cache instance (Service + Headless Service + StatefulSet)
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-main
+  namespace: nievo-easy-fin
+  labels:
+    app: redis-main
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  type: ClusterIP
+  selector:
+    app: redis-main
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: 6379
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis-main-headless
+  namespace: nievo-easy-fin
+  labels:
+    app: redis-main
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  clusterIP: None
+  selector:
+    app: redis-main
+  ports:
+    - name: redis
+      port: 6379
+      targetPort: 6379
+
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: redis-main
+  namespace: nievo-easy-fin
+  labels:
+    app: redis-main
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  serviceName: redis-main-headless
+  replicas: 1
+  selector:
+    matchLabels:
+      app: redis-main
+  template:
+    metadata:
+      labels:
+        app: redis-main
+        app.kubernetes.io/part-of: nievo-easy-fin
+    spec:
+      containers:
+        - name: redis
+          image: redis:8.2-m01-bookworm
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: redis
+              containerPort: 6379
+          volumeMounts:
+            - name: redis-main-data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          readinessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+          livenessProbe:
+            exec:
+              command: ["redis-cli", "ping"]
+            initialDelaySeconds: 15
+            periodSeconds: 20
+            timeoutSeconds: 3
+  volumeClaimTemplates:
+    - metadata:
+        name: redis-main-data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 2Gi
+
+---
+# Database migration Jobs (Python Alembic)
+# Upgrade jobs run automatically when applied.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: alembic-auth-upgrade
+  namespace: nievo-easy-fin
+  labels:
+    app: alembic-auth-upgrade
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app: alembic-auth-upgrade
+        app.kubernetes.io/part-of: nievo-easy-fin
+    spec:
+      restartPolicy: OnFailure
+      initContainers:
+        - name: wait-for-postgres
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - "until nc -z postgres-nodea 5432; do echo 'Waiting for postgres-nodea:5432...'; sleep 3; done"
+      containers:
+        - name: alembic-auth-upgrade
+          image: runner-alembic-auth-upgrade:latest
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: nievo-env-secret
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: alembic-core-upgrade
+  namespace: nievo-easy-fin
+  labels:
+    app: alembic-core-upgrade
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app: alembic-core-upgrade
+        app.kubernetes.io/part-of: nievo-easy-fin
+    spec:
+      restartPolicy: OnFailure
+      initContainers:
+        - name: wait-for-postgres
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - "until nc -z postgres-nodea 5432; do echo 'Waiting for postgres-nodea:5432...'; sleep 3; done"
+      containers:
+        - name: alembic-core-upgrade
+          image: runner-alembic-core-upgrade:latest
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: nievo-env-secret
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+
+---
+# Downgrade jobs are suspended by default so `kubectl apply` only runs upgrades.
+# Trigger a manual rollback with:
+#   kubectl patch job alembic-auth-downgrade -n nievo-easy-fin -p '{"spec":{"suspend":false}}'
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: alembic-auth-downgrade
+  namespace: nievo-easy-fin
+  labels:
+    app: alembic-auth-downgrade
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  suspend: true
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app: alembic-auth-downgrade
+        app.kubernetes.io/part-of: nievo-easy-fin
+    spec:
+      restartPolicy: OnFailure
+      initContainers:
+        - name: wait-for-postgres
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - "until nc -z postgres-nodea 5432; do echo 'Waiting for postgres-nodea:5432...'; sleep 3; done"
+      containers:
+        - name: alembic-auth-downgrade
+          image: runner-alembic-auth-downgrade:latest
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: nievo-env-secret
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+
+---
+# Trigger a manual rollback with:
+#   kubectl patch job alembic-core-downgrade -n nievo-easy-fin -p '{"spec":{"suspend":false}}'
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: alembic-core-downgrade
+  namespace: nievo-easy-fin
+  labels:
+    app: alembic-core-downgrade
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  suspend: true
+  backoffLimit: 3
+  template:
+    metadata:
+      labels:
+        app: alembic-core-downgrade
+        app.kubernetes.io/part-of: nievo-easy-fin
+    spec:
+      restartPolicy: OnFailure
+      initContainers:
+        - name: wait-for-postgres
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - "until nc -z postgres-nodea 5432; do echo 'Waiting for postgres-nodea:5432...'; sleep 3; done"
+      containers:
+        - name: alembic-core-downgrade
+          image: runner-alembic-core-downgrade:latest
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - secretRef:
+                name: nievo-env-secret
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+
+---
+# Backend Microservice: NievoEasyFin.Auth (.NET 11)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nievo-auth
+  namespace: nievo-easy-fin
+  labels:
+    app: nievo-auth
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nievo-auth
+  template:
+    metadata:
+      labels:
+        app: nievo-auth
+        app.kubernetes.io/part-of: nievo-easy-fin
+    spec:
+      initContainers:
+        - name: wait-for-dependencies
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - "until nc -z postgres-nodea 5432 && nc -z redis-main 6379; do echo 'Waiting for postgres-nodea and redis-main...'; sleep 3; done"
+      containers:
+        - name: nievo-auth
+          image: nievo-auth:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - secretRef:
+                name: nievo-env-secret
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 20
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nievo-auth
+  namespace: nievo-easy-fin
+  labels:
+    app: nievo-auth
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  type: ClusterIP
+  selector:
+    app: nievo-auth
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+
+---
+# Backend Microservice: NievoEasyFin.Core (.NET 11)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nievo-core
+  namespace: nievo-easy-fin
+  labels:
+    app: nievo-core
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nievo-core
+  template:
+    metadata:
+      labels:
+        app: nievo-core
+        app.kubernetes.io/part-of: nievo-easy-fin
+    spec:
+      initContainers:
+        - name: wait-for-dependencies
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - "until nc -z postgres-nodea 5432 && nc -z redis-main 6379; do echo 'Waiting for postgres-nodea and redis-main...'; sleep 3; done"
+      containers:
+        - name: nievo-core
+          image: nievo-core:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - secretRef:
+                name: nievo-env-secret
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 20
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nievo-core
+  namespace: nievo-easy-fin
+  labels:
+    app: nievo-core
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  type: ClusterIP
+  selector:
+    app: nievo-core
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+
+---
+# Backend Microservice: NievoEasyFin.Analytics (.NET 11)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nievo-analytics
+  namespace: nievo-easy-fin
+  labels:
+    app: nievo-analytics
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nievo-analytics
+  template:
+    metadata:
+      labels:
+        app: nievo-analytics
+        app.kubernetes.io/part-of: nievo-easy-fin
+    spec:
+      initContainers:
+        - name: wait-for-dependencies
+          image: busybox:1.36
+          command:
+            - sh
+            - -c
+            - "until nc -z postgres-nodea 5432 && nc -z redis-main 6379; do echo 'Waiting for postgres-nodea and redis-main...'; sleep 3; done"
+      containers:
+        - name: nievo-analytics
+          image: nievo-analytics:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - secretRef:
+                name: nievo-env-secret
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 30
+            periodSeconds: 20
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nievo-analytics
+  namespace: nievo-easy-fin
+  labels:
+    app: nievo-analytics
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  type: ClusterIP
+  selector:
+    app: nievo-analytics
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+
+---
+# Frontend Web Application (Nginx serving built React/Vite bundle)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nievo-web
+  namespace: nievo-easy-fin
+  labels:
+    app: nievo-web
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: nievo-web
+  template:
+    metadata:
+      labels:
+        app: nievo-web
+        app.kubernetes.io/part-of: nievo-easy-fin
+    spec:
+      containers:
+        - name: nievo-web
+          image: nievo-web:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 80
+          envFrom:
+            - secretRef:
+                name: nievo-env-secret
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "64Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 80
+            initialDelaySeconds: 15
+            periodSeconds: 20
+
+---
+# Local access: Nginx inside the nievo-web pod listens on port 80, and this
+# LoadBalancer Service maps 8080 -> 80.
+# For automatic local access on Minikube, run:
+#   make k8s-tunnel       (exposes LoadBalancer services via `minikube tunnel`)
+#   make k8s-forward-web  (auto-reconnecting `kubectl port-forward svc/nievo-web 8080:8080 -n nievo-easy-fin`)
+#   make k8s-forward-all  (forwards both nievo-web :8080 and kong-proxy :8000)
+# If forwarding directly to a pod, use 8080:80 instead of 8080:8080.
+apiVersion: v1
+kind: Service
+metadata:
+  name: nievo-web
+  namespace: nievo-easy-fin
+  labels:
+    app: nievo-web
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  type: LoadBalancer
+  selector:
+    app: nievo-web
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 80
+
+---
+# API Gateway: Kong Gateway (DB-less declarative mode)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kong
+  namespace: nievo-easy-fin
+  labels:
+    app: kong
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kong
+  template:
+    metadata:
+      labels:
+        app: kong
+        app.kubernetes.io/part-of: nievo-easy-fin
+    spec:
+      containers:
+        - name: kong
+          image: kong/kong-gateway:3.7
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: proxy
+              containerPort: 8000
+            - name: proxy-ssl
+              containerPort: 8443
+            - name: admin
+              containerPort: 8001
+            - name: admin-ssl
+              containerPort: 8444
+            - name: admin-gui
+              containerPort: 8002
+            - name: admin-gui-ssl
+              containerPort: 8445
+          env:
+            - name: KONG_DATABASE
+              value: "off"
+            - name: KONG_NGINX_WORKER_PROCESSES
+              value: "1"
+            - name: KONG_DECLARATIVE_CONFIG
+              value: "/usr/local/kong/declarative/kong.yml"
+            - name: KONG_ADMIN_LISTEN
+              value: "0.0.0.0:8001, 0.0.0.0:8444 ssl"
+            - name: KONG_ADMIN_GUI_LISTEN
+              value: "0.0.0.0:8002, 0.0.0.0:8445 ssl"
+            - name: KONG_ADMIN_GUI_URL
+              value: "http://localhost:8002"
+            - name: KONG_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: nievo-env-secret
+                  key: KONG_PASSWORD
+            - name: KONG_PROXY_ACCESS_LOG
+              value: "/dev/stdout"
+            - name: KONG_ADMIN_ACCESS_LOG
+              value: "/dev/stdout"
+            - name: KONG_PROXY_ERROR_LOG
+              value: "/dev/stderr"
+            - name: KONG_ADMIN_ERROR_LOG
+              value: "/dev/stderr"
+          volumeMounts:
+            - name: kong-declarative-config
+              mountPath: /usr/local/kong/declarative/kong.yml
+              subPath: kong.yml
+              readOnly: true
+            - name: kong-data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1"
+              memory: "1Gi"
+          readinessProbe:
+            exec:
+              command: ["kong", "health"]
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["kong", "health"]
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+      volumes:
+        - name: kong-declarative-config
+          configMap:
+            name: kong-declarative-config
+        - name: kong-data
+          emptyDir: {}
+
+---
+# External proxy Service for Kong traffic
+# For automatic local access on Minikube (port 8000), run:
+#   make k8s-tunnel        (exposes LoadBalancer services via `minikube tunnel`)
+#   make k8s-forward-kong  (auto-reconnecting `kubectl port-forward svc/kong-proxy 8000:8000 -n nievo-easy-fin`)
+#   make k8s-forward-all   (forwards both nievo-web :8080 and kong-proxy :8000)
+apiVersion: v1
+kind: Service
+metadata:
+  name: kong-proxy
+  namespace: nievo-easy-fin
+  labels:
+    app: kong
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  type: LoadBalancer
+  selector:
+    app: kong
+  ports:
+    - name: proxy
+      port: 8000
+      targetPort: 8000
+    - name: proxy-ssl
+      port: 8443
+      targetPort: 8443
+
+---
+# Internal Admin API and Manager GUI Service for Kong
+apiVersion: v1
+kind: Service
+metadata:
+  name: kong-admin
+  namespace: nievo-easy-fin
+  labels:
+    app: kong
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  type: ClusterIP
+  selector:
+    app: kong
+  ports:
+    - name: admin
+      port: 8001
+      targetPort: 8001
+    - name: admin-ssl
+      port: 8444
+      targetPort: 8444
+    - name: admin-gui
+      port: 8002
+      targetPort: 8002
+    - name: admin-gui-ssl
+      port: 8445
+      targetPort: 8445
+
+---
+# Ingress for local host-based routing on port 80 (*.nievo.br).
+# Note: kong-admin stays internal (ClusterIP only) and is intentionally not exposed here.
+#
+# Local setup (Minikube):
+#   1. Enable the NGINX Ingress Controller:
+#        minikube addons enable ingress
+#   2. Map the hostnames in /etc/hosts to 127.0.0.1 (with `make k8s-tunnel` / `minikube tunnel`)
+#      or to $(minikube ip):
+#        127.0.0.1 app.nievo.br api.nievo.br auth.nievo.br core.nievo.br analytics.nievo.br
+#   3. Optional: when accessing the frontend via http://app.nievo.br, set in your .env:
+#        VITE_BASE_AUTH_URL=http://api.nievo.br/auth
+#        VITE_BASE_CORE_URL=http://api.nievo.br/core
+#        VITE_BASE_ANALYTICS_URL=http://api.nievo.br/analytics
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: nievo-ingress
+  namespace: nievo-easy-fin
+  labels:
+    app: nievo-ingress
+    app.kubernetes.io/part-of: nievo-easy-fin
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: app.nievo.br
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: nievo-web
+                port:
+                  number: 8080
+    - host: api.nievo.br
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: kong-proxy
+                port:
+                  number: 8000
+    - host: auth.nievo.br
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: nievo-auth
+                port:
+                  number: 8080
+    - host: core.nievo.br
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: nievo-core
+                port:
+                  number: 8080
+    - host: analytics.nievo.br
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: nievo-analytics
+                port:
+                  number: 8080

@@ -56,8 +56,8 @@ flowchart TD
 | Rota | Componente | Tipo | Proteção | Endpoints Integrados | Descrição |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `/login` | `Login` | Pública | `PublicRoute` | `POST /api/public/v1/Authenticator/singin`<br>`POST /api/public/v1/Authenticator/singin-sso` | Autenticação por e-mail/senha e login SSO Google. |
-| `/register` | `Register` | Pública | `PublicRoute` | `POST /api/public/v1/Users/singup`<br>`POST /api/public/v1/Users/singup-sso` | Criação de conta com validação de termos. |
-| `/forgot-password`| `ForgotPassword`| Pública | `PublicRoute` | `POST /api/public/v1/Users/password-reset`<br>`PATCH /api/public/v1/Users/password-reset` | Solicitação e confirmação de PIN de redefinição de senha. |
+| `/register` | `Register` | Pública | `PublicRoute` | `POST /api/public/v1/User/singup`<br>`POST /api/public/v1/User/singup-sso` | Criação de conta com validação de termos. |
+| `/forgot-password`| `ForgotPassword`| Pública | `PublicRoute` | `POST /api/public/v1/User/password-reset`<br>`PATCH /api/public/v1/User/password-reset` | Solicitação e confirmação de PIN de redefinição de senha. |
 | `/confirm-email` | `ConfirmEmail` | Pública | `PublicRoute` | `POST /api/public/v1/Authenticator/validate:email` | Validação de PIN de ativação de conta. |
 | `/terms` | `Terms` | Pública | Livre | `GET /api/public/v1/Authenticator/accept-terms:singup` | Exibição pública dos Termos de Uso vigentes no sistema. |
 | `/` | `Dashboard` | Protegida| `ProtectedRoute` | `GET /api/public/v1/payment/summary-balance`<br>`GET /api/public/v1/payment/summary-goals` | Dashboard Analítico integrado ao serviço `NievoEasyFin.Analytics` (`analyticsApi`, porta `5204`), com presets de período (`7d`/`30d`/`90d`/`365d`), KPIs em Real Brasileiro (`R$`), gráfico SVG de evolução diária, detalhamento diário paginado, alocação por categoria (Donut Ring), cards de metas mensais paginados com indicador `OVER LIMIT`, alternância bilíngue (`pt-br`/`en-us`) e tema dual Light/Dark. Consulte [Dashboard Analítico (Analytics)](dashboard_analitico.md). |
@@ -72,10 +72,10 @@ flowchart TD
 
 ## 🔄 4. Fluxo de Integração Frontend ↔ Auth API (`5090`), Core API (`5203`) & Analytics API (`5204`)
 
-O módulo [`src/services/api.js`](../../../../../frontend/web/src/services/api.js) expõe três instâncias Axios pré-configuradas com interceptors de JWT (`Authorization: Bearer`) e suporte a Mock (`VITE_USE_MOCK=true`):
-- **`authApi` (`VITE_BASE_AUTH_URL`, padrão `http://localhost:5090`):** Utilizada pelas páginas `Login`, `Register`, `ForgotPassword`, `ConfirmEmail`, `Terms` e `Settings` (troca de senha) para comunicação com o serviço `NievoEasyFin.Auth`.
-- **`coreApi` (`VITE_BASE_CORE_URL`, padrão `http://localhost:5203`):** Utilizada pelo `Header` e pelas páginas `Settings` (`GET /api/public/v1/User/details` e `PATCH /api/public/v1/User`), `Transactions`, `Banks`, `Cards`, `Budget` e `Categories` para comunicação com o serviço `NievoEasyFin.Core`.
-- **`analyticsApi` (`VITE_BASE_ANALYTICS_URL`, padrão `http://localhost:5204`):** Utilizada pela página `Dashboard` (`/`) para consultas analíticas somente-leitura (`GET /api/public/v1/payment/summary-balance` e `GET /api/public/v1/payment/summary-goals`) junto ao serviço `NievoEasyFin.Analytics`.
+O módulo [`src/services/api.js`](../../../../../frontend/web/src/services/api.js) resolve todas as URLs e flags com precedência **runtime-first** por meio de [`src/config/env.js`](../../../../../frontend/web/src/config/env.js) (`getEnv` / `isMockEnabled`), lendo primeiro `window.__ENV__` (carregado via [`public/env-config.js`](../../../../../frontend/web/public/env-config.js) e gerado dinamicamente no startup do container Nginx por `infraestrutura/docker/web/40-env-config.sh`) antes de recorrer a `import.meta.env` ou aos fallbacks locais. Isso permite apontar a mesma imagem Docker `nievo-web:latest` para o Kong (`http://localhost:8000/{auth,core,analytics}` ou `http://api.nievo.br/{auth,core,analytics}`) sem rebuild. O módulo expõe três instâncias Axios pré-configuradas com interceptors de JWT (`Authorization: Bearer`) e suporte a Mock (`VITE_USE_MOCK=true`):
+- **`authApi` (`VITE_BASE_AUTH_URL`, fallback local `http://localhost:5090`, via Kong `http://localhost:8000/auth`):** Utilizada pelas páginas `Login`, `Register`, `ForgotPassword`, `ConfirmEmail`, `Terms` e `Settings` (troca de senha) para comunicação com o serviço `NievoEasyFin.Auth`.
+- **`coreApi` (`VITE_BASE_CORE_URL`, fallback local `http://localhost:5203`, via Kong `http://localhost:8000/core`):** Utilizada pelo `Header` e pelas páginas `Settings` (`GET /api/public/v1/User/details` e `PATCH /api/public/v1/User`), `Transactions`, `Banks`, `Cards`, `Budget` e `Categories` para comunicação com o serviço `NievoEasyFin.Core`.
+- **`analyticsApi` (`VITE_BASE_ANALYTICS_URL`, fallback local `http://localhost:5204`, via Kong `http://localhost:8000/analytics`):** Utilizada pela página `Dashboard` (`/`) para consultas analíticas somente-leitura (`GET /api/public/v1/payment/summary-balance` e `GET /api/public/v1/payment/summary-goals`) junto ao serviço `NievoEasyFin.Analytics`.
 
 ```mermaid
 sequenceDiagram
@@ -422,10 +422,11 @@ A qualidade estática, comportamental, de renderização UI e de empacotamento d
 
 ### Cobertura das Suítes Atuais (`frontend/web/src/`)
 
-Atualmente a suíte híbrida reúne **13 arquivos de teste (83 testes automatizados)** — sendo **11 arquivos `*.test.js` (73 testes `node --test`)** e **2 arquivos `*.test.jsx` (10 testes Vitest 5 + React Testing Library + jsdom)**:
+Atualmente a suíte híbrida reúne **14 arquivos de teste (87 testes automatizados)** — sendo **12 arquivos `*.test.js` (77 testes `node --test`)** e **2 arquivos `*.test.jsx` (10 testes Vitest 5 + React Testing Library + jsdom)**:
 
 | Escopo | Runner | Arquivos de Teste |
 | :--- | :--- | :--- |
+| **Configuração em Runtime (`src/config/`)** | `node --test` | `env.test.js` (4 testes cobrindo precedência `window.__ENV__`, fallback e `isMockEnabled`) |
 | **Componentes Reutilizáveis (`src/components/`)** | `node --test` | `EntityDeleteModal/EntityDeleteModal.test.js`, `EntityEditModal/EntityEditModal.test.js`, `Header/Header.test.js`, `NotificationPopup/NotificationPopup.test.js` |
 | **Páginas — Contratos & Helpers (`src/pages/`)** | `node --test` | `Banks/Banks.test.js`, `Budget/Budget.test.js`, `Cards/Cards.test.js`, `Categories/Categories.test.js`, `Dashboard/Dashboard.test.js`, `Settings/Settings.test.js`, `Transactions/Transactions.test.js` |
 | **Templates & Páginas — Renderização UI (`src/core/`, `src/pages/`)** | `Vitest 5 + RTL (jsdom)` | `core/templates/Templates.test.jsx` (3 testes), `pages/Dashboard/Dashboard.test.jsx` (7 testes) |

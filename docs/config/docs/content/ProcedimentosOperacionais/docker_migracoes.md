@@ -4,13 +4,26 @@ Este documento descreve os procedimentos operacionais avançados para gestão da
 
 ---
 
-## 🐳 1. Gestão da Infraestrutura Containerizada
+## 🐳 1. Build Multi-Stage (`Dockerfile` + `docker-bake.hcl`) e Docker Compose
 
-A infraestrutura completa é gerenciada via Docker Compose na pasta `infraestrutura/docker/`.
+As imagens da stack são compiladas a partir de um único **`Dockerfile` multi-stage** na raiz do repositório (protegido pelo `.dockerignore`) e orquestradas via **`docker-bake.hcl`** com **8 alvos de execução**:
+
+- **`group "default"` (4 imagens de aplicação):** `analytics` (`nievo-analytics:latest`), `auth` (`nievo-auth:latest`), `core` (`nievo-core:latest`, todos em `mcr.microsoft.com/dotnet/aspnet:11.0`) e `web` (`nievo-web:latest` em `nginx:1.27-alpine`, com `/docker-entrypoint.d/40-env-config.sh` gerando `/usr/share/nginx/html/env-config.js` / `window.__ENV__` no startup).
+- **`group "all"` (8 imagens completas):** adiciona os 4 runners de migração Alembic (`alembic_core`, `alembic_core_downgrade`, `alembic_auth`, `alembic_auth_downgrade`), construídos sobre `python:3.15-slim-trixie` e um estágio compartilhado `runner_alembic_base` otimizado (`--no-cache-dir --no-compile`, remoção de `pip`/`setuptools`/`wheel`/`__pycache__`).
+
+A infraestrutura containerizada local é gerenciada via Docker Compose em `infraestrutura/docker/docker-compose.yml` (executando `auth`, `core`, `analytics`, `web`, `alembic-*`, `postgres_nodea`, `postgres_nodeb`, `redis_main` e `kong`).
 
 ### 📌 Comandos Principais:
 
 ```bash
+# Compilar as 4 imagens padrão da aplicação (group "default")
+make docker-build-all
+# ou diretamente:
+docker buildx bake --load
+
+# Compilar todas as 8 imagens (aplicação + 4 runners Alembic — group "all")
+docker buildx bake all --load
+
 # Subir toda a infraestrutura em segundo plano
 make infra-up
 
@@ -27,45 +40,66 @@ docker logs -f postgres_nodea
 make infra-down
 ```
 
+> **Deploy em Kubernetes:** Para implantar as 8 imagens geradas pelo `docker-bake.hcl` em um cluster Kubernetes (Minikube, `kind` ou cluster remoto) utilizando `infraestrutura/kubernets/`, consulte o guia completo **[Deploy em Kubernetes (K8s)](deploy_kubernetes.md)**.
+
 ---
 
 ## 🗄️ 2. Cluster PostgreSQL e Replicação Streaming
 
-O PostgreSQL utiliza uma arquitetura com dois nós:
+O PostgreSQL (`postgres:16.9-bullseye`) utiliza uma arquitetura com dois nós configurada em `infraestrutura/docker/postgres/` (com `pg_hba.conf` incluindo `local all all trust`, replicação e autenticação `md5`):
 
-1. **`postgres_nodea` (Master - Porta 5432):** Recebe todas as operações de escrita (INSERT, UPDATE, DELETE) e consultas de leitura.
-2. **`postgres_nodeb` (Read-Replica - Porta 5433):** Recebe replicação contínua em tempo real via *Streaming Replication*.
+1. **`postgres_nodea` (Master - Porta 5432):** Recebe todas as operações de escrita (INSERT, UPDATE, DELETE), migrações Alembic e consultas de leitura.
+2. **`postgres_nodeb` (Read-Replica - Porta 5433):** Recebe replicação contínua em tempo real via *Streaming Replication* (inicializada por `pg_basebackup`) e atende consultas de leitura dos serviços Auth, Core e, exclusivamente, do serviço somente-réplica `NievoEasyFin.Analytics`.
 
 ### 🔄 Verificação do Status de Replicação:
 
 Para confirmar se a réplica está sincronizada com o Master, execute a consulta no container Master:
 
 ```bash
-docker exec -it postgres_nodea psql -U postgres -d postgres_nievo_easy_fin -c "SELECT client_addr, state, sync_state, sync_priority FROM pg_stat_replication;"
+docker exec -it postgres_nodea psql -U postgres -c "SELECT client_addr, state, sync_state, sync_priority FROM pg_stat_replication;"
 ```
 
 ---
 
-## 📊 3. Cluster ClickHouse e Zookeeper
+## ⚡ 3. Redis 8.2 e Kong Gateway 3.7 (DB-less)
 
-O ClickHouse é utilizado para consultas analíticas pesadas (OLAP).
+> **Remoção do ClickHouse e Zookeeper:** Os serviços legados de ClickHouse (`clickhouse_nodea`, `clickhouse_nodeb`) e Zookeeper (`infraestrutura/docker/clickhouse/`) foram removidos da infraestrutura. As consultas analíticas são atendidas pelo microsserviço `NievoEasyFin.Analytics` (`.NET 11`) diretamente sobre as réplicas de leitura do PostgreSQL (`AuthReplica` e `CoreReplica`).
 
-- **Nós Activos:** `clickhouse_nodea` (Porta HTTP 8123) e `clickhouse_nodeb` (Porta HTTP 8124).
-- **Coordenação Zookeeper:** O serviço `zookeeper` escuta na porta 2181 e garante a sincronização das tabelas de motor `ReplicatedMergeTree`.
+- **Redis (`redis:8.2-m01-bookworm`, container `redish` / alias DNS `redis-main`, porta `6379`):** Utilizado para cache de entidades bancárias, PINs temporários e backend do plugin `rate-limiting` do Kong (database `1`).
+- **Kong Gateway (`kong/kong-gateway:3.7`, container `kong-cp`, modo DB-less):** Carrega `infraestrutura/docker/tools/kong/kong.yml` com **36 rotas explícitas / 52 endpoints** (`auth-service`, `core-service`, `analytics-service`), `request-transformer` por serviço e CORS + Rate Limiting globais (sem plugin JWT, validado pelos microsserviços `.NET 11`).
 
-### 🔍 Teste de Conectividade com ClickHouse:
+### 🔍 Validação da Configuração Declarativa do Kong e Conectividade Redis:
 
 ```bash
-curl "http://localhost:8123/?query=SELECT%201"
+# Validar sintaxe do kong.yml sem subir o stack
+docker run --rm -e KONG_DATABASE=off \
+  -v "$PWD/infraestrutura/docker/tools/kong/kong.yml:/kong.yml:ro" \
+  kong/kong-gateway:3.7 kong config parse /kong.yml
+
+# Testar conectividade com o Redis
+docker exec -it redish redis-cli ping
 ```
 
 ---
 
 ## 📜 4. Migrações de Banco de Dados
 
-As migrações de esquema são separadas por microsserviço:
+As migrações de esquema são separadas por microsserviço e podem ser executadas tanto localmente via CLI Python quanto via **containers Alembic otimizados** (`python:3.15-slim-trixie` com `alembic`, `python-dotenv`, `psycopg2-binary` e `psycopg[binary]==3.3.11` em `backend/requirements.txt`).
 
-### 🐍 Migrações via Alembic (Python) - Schemas `journey`, `accounts` e `goals`
+### 🐳 Migrações via Runners Containerizados (Docker / Kubernetes)
+
+Após compilar `docker buildx bake all --load`, as 4 imagens dedicadas aplicam ou revertem revisões de forma determinística:
+
+| Imagem | Comando (`ENTRYPOINT`) | Escopo |
+| :--- | :--- | :--- |
+| `runner-alembic-auth-upgrade:latest` | `alembic upgrade head` | Schemas `user_details` e `journey` (banco `signup`) |
+| `runner-alembic-auth-downgrade:latest` | `alembic downgrade -1` | Rollback de 1 revisão em Auth |
+| `runner-alembic-core-upgrade:latest` | `alembic upgrade head` | Schemas `accounts`, `goals` e `payment` (banco `core`) |
+| `runner-alembic-core-downgrade:latest` | `alembic downgrade -1` | Rollback de 1 revisão em Core |
+
+> No Kubernetes, os Jobs `alembic-auth-upgrade` e `alembic-core-upgrade` rodam automaticamente no deploy, enquanto `alembic-auth-downgrade` e `alembic-core-downgrade` ficam suspensos (`suspend: true`) até liberação manual — veja os detalhes em **[Deploy em Kubernetes (K8s)](deploy_kubernetes.md)**.
+
+### 🐍 Migrações via Alembic CLI Local (Python) - Schemas `user_details`, `journey`, `accounts`, `goals` e `payment`
 
 Nos projetos `NievoEasyFin.Auth` e `NievoEasyFin.Core`, as alterações de esquema do PostgreSQL são estritamente versionadas via scripts Python do **Alembic**:
 
@@ -80,7 +114,7 @@ alembic upgrade head
 # Gerar uma nova migração após alterar entidades no Auth
 alembic revision --autogenerate -m "nome_da_migracao"
 
-# Aplicar migrações no microsserviço Core (schemas accounts e goals)
+# Aplicar migrações no microsserviço Core (schemas accounts, goals e payment)
 cd ../NievoEasyFin.Core
 alembic upgrade head
 ```
