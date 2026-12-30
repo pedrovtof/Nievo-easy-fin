@@ -81,6 +81,8 @@ A aplicação opera de forma containerizada via **Docker Buildx Bake**, **Docker
   * `backend-tests.yml`: `.NET 11.0.x`, restore, build e `dotnet test` (`482/482` testes passando, 0 warnings), acionado em `pull_request` e `workflow_dispatch`.
   * `frontend-tests.yml`: Node.js `24.x`, `npm ci`, `npm run lint`, `npm test` (`87/87` testes passando) e `npm run build`.
   * `docker-build.yml` (`Docker Build & Infra Validation`): valida `40-env-config.sh`, compila os 8 targets via `docker/bake-action@v6` (`targets: all`, `push: false`, caches GHA isolados) e valida `docker compose config`, `kong config parse` e `kubectl kustomize --load-restrictor=LoadRestrictionsNone` + auditoria PyYAML dos 29 recursos Kubernetes.
+  * `gemini-pr-review.yml` (`Gemini PR Review`): revisão automatizada de Pull Requests com `gemini-2.5-flash` verificando princípios SOLID/DI, segurança, performance, boas práticas, tratamento de exceções e otimização de consultas.
+* **Governança Multi-IA (`Nievo-AI`):** Submódulo `Nievo-AI` na branch `develop` (`192e77b`) provendo 6 agentes especializados (incluindo `devops-admin`), 56 skills linkadas em `.agents/skills/` (incluindo 25 skills DevOps e `locust`, além da skill local `fluentassertions`) e 8 arquivos de diretrizes Multi-IA sincronizados (`AGENTS.md`, `CLAUDE.md`, `DEEPSEEK.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `.cursor/rules/nievo-rules.mdc`, `.windsurf/rules/nievo-rules.md` e `.clinerules/nievo-rules.md`).
 
 ### Front-end
 
@@ -224,6 +226,8 @@ The application runs fully containerized across **Docker Buildx Bake**, **Docker
   * `backend-tests.yml`: `.NET 11.0.x`, restore, build, and `dotnet test` (`482/482` tests passing, 0 warnings), triggered on `pull_request` and `workflow_dispatch`.
   * `frontend-tests.yml`: Node.js `24.x`, `npm ci`, `npm run lint`, `npm test` (`87/87` tests passing), and `npm run build`.
   * `docker-build.yml` (`Docker Build & Infra Validation`): validates `40-env-config.sh`, builds all 8 targets via `docker/bake-action@v6` (`targets: all`, `push: false`, isolated per-target GHA caches), and validates `docker compose config`, `kong config parse`, and `kubectl kustomize --load-restrictor=LoadRestrictionsNone` + PyYAML integrity across all 29 Kubernetes resources.
+  * `gemini-pr-review.yml` (`Gemini PR Review`): automated Pull Request code review powered by `gemini-2.5-flash` checking SOLID/DI, security issues, performance optimizations, best practices, exception handling, and query optimization.
+* **Multi-AI Governance (`Nievo-AI`):** Submodule `Nievo-AI` on branch `develop` (`192e77b`) providing 6 specialized agents (including `devops-admin`), 56 linked skills under `.agents/skills/` (including 25 DevOps skills and `locust`, alongside local `fluentassertions`), and 8 synchronized Multi-AI directive files (`AGENTS.md`, `CLAUDE.md`, `DEEPSEEK.md`, `GEMINI.md`, `.github/copilot-instructions.md`, `.cursor/rules/nievo-rules.mdc`, `.windsurf/rules/nievo-rules.md`, and `.clinerules/nievo-rules.md`).
 
 ### Front-end
 
