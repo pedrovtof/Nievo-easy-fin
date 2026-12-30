@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ### Changelog
 
+2026-12-30 - [CHG] - Update Nievo-AI submodule on develop to 192e77b, sync multi-AI directives, add devops/locust symlinks, and update gemini-pr-review workflow (#96)
+
+Detalhes:
+
+- Advance Nievo-AI submodule pointer on branch develop from 1084f6c to 192e77b (adding devops-admin agent, 25 modular DevOps skills, and per-endpoint Locust load-testing skill); add relative symlinks .agents/agents/devops-admin.md and 26 skill symlinks under .agents/skills/ (56 Nievo-AI skill symlinks total) while preserving .agents/skills/fluentassertions and all 15 multi-AI virtual links; synchronize all 8 multi-AI directive files (AGENTS.md, CLAUDE.md, DEEPSEEK.md, GEMINI.md, .github/copilot-instructions.md, .cursor/rules/nievo-rules.mdc, .windsurf/rules/nievo-rules.md, and .clinerules/nievo-rules.md) via generate_directives.py; align .github/workflows/gemini-pr-review.yml review prompt with security, performance, best-practices, and conciseness checks; update MkDocs documentation (ProcedimentosOperacionais/intro.md, BoasPraticas/intro.md, AtualizacoesHistorico/intro.md, and docs/config/docs/index.md) and bilingual README.MD (PT-BR and EN-US) - pedrovotf - 2026-12-30 - #96 - PENDING
+
 2026-12-24 - [DOC] - Document Kubernetes deployment guide, Mermaid architecture diagrams, MkDocs pages, and bilingual README (#94)
 
 Detalhes:

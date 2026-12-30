@@ -142,6 +142,10 @@ npm --prefix ./frontend/web run build
   3. `npm test` (execução da suíte híbrida: `node --test "src/**/*.test.js" && vitest run`)
   4. `npm run build` (validação do bundle de produção via `vite build`)
 
+#### Code Review Automatizado com IA (`.github/workflows/gemini-pr-review.yml` — Workflow `Gemini PR Review`)
+- **Gatilho e Segurança:** Acionada em todo **`pull_request`** com `permissions: { contents: read, pull-requests: write }`.
+- **Análise Automatizada (`sshnaidm/gemini-code-review-action@v2`):** Utiliza o modelo `gemini-2.5-flash` (via `secrets.GEMINI_API_KEY`) para publicar revisão técnica concisa em Português do Brasil cobrindo princípios SOLID, ciclo de vida e injeção de dependência, *security issues*, *performance optimizations*, *best practices*, tratamento de exceções e otimização de consultas com sugestões de código.
+
 #### Fluxo de Decisão da Pipeline de CI do Frontend
 
 ```mermaid
